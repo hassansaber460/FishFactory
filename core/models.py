@@ -29,30 +29,12 @@ class Currency(TimeStampedModel, ActiveModel):
     class Meta:
         ordering = ["code"]
         constraints = [
-            models.UniqueConstraint(fields=["is_base_currency"], condition=Q(is_base_currency=True), name="one_base_currency")
+            models.UniqueConstraint(fields=["is_base_currency"], condition=Q(is_base_currency=True),
+                                    name="one_base_currency")
         ]
 
     def __str__(self):
         return self.code
-
-
-class ExchangeRate(TimeStampedModel):
-    from_currency = models.ForeignKey(Currency, on_delete=models.PROTECT, related_name="rates_from")
-    to_currency = models.ForeignKey(Currency, on_delete=models.PROTECT, related_name="rates_to")
-    effective_date = models.DateField(db_index=True)
-    rate = models.DecimalField(max_digits=20, decimal_places=8, validators=[MinValueValidator(Decimal("0.00000001"))])
-    source = models.CharField(max_length=120, blank=True)
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["from_currency", "to_currency", "effective_date"], name="uq_exchange_pair_date"),
-            models.CheckConstraint(condition=~Q(from_currency=F("to_currency")), name="exchange_currencies_differ"),
-            models.CheckConstraint(condition=Q(rate__gt=0), name="exchange_rate_positive"),
-        ]
-        indexes = [models.Index(fields=["from_currency", "to_currency", "-effective_date"])]
-
-    def __str__(self):
-        return f"{self.from_currency} → {self.to_currency}: {self.rate}"
 
 
 class UnitOfMeasure(TimeStampedModel, ActiveModel):
@@ -81,7 +63,8 @@ class UnitOfMeasure(TimeStampedModel, ActiveModel):
 class UnitConversion(TimeStampedModel, ActiveModel):
     from_unit = models.ForeignKey(UnitOfMeasure, on_delete=models.PROTECT, related_name="conversions_from")
     to_unit = models.ForeignKey(UnitOfMeasure, on_delete=models.PROTECT, related_name="conversions_to")
-    factor = models.DecimalField(max_digits=20, decimal_places=9, validators=[MinValueValidator(Decimal("0.000000001"))])
+    factor = models.DecimalField(max_digits=20, decimal_places=9,
+                                 validators=[MinValueValidator(Decimal("0.000000001"))])
 
     class Meta:
         constraints = [
@@ -112,7 +95,9 @@ class FishSize(TimeStampedModel, ActiveModel):
     class Meta:
         ordering = ["sort_order", "name"]
         constraints = [
-            models.CheckConstraint(condition=Q(max_weight__isnull=True) | Q(min_weight__isnull=True) | Q(max_weight__gte=F("min_weight")), name="fish_size_max_gte_min")
+            models.CheckConstraint(
+                condition=Q(max_weight__isnull=True) | Q(min_weight__isnull=True) | Q(max_weight__gte=F("min_weight")),
+                name="fish_size_max_gte_min")
         ]
 
 
@@ -154,13 +139,15 @@ class ProductPackaging(TimeStampedModel, ActiveModel):
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="packaging_options")
     packaging_type = models.ForeignKey(PackagingType, on_delete=models.PROTECT)
     unit = models.ForeignKey(UnitOfMeasure, on_delete=models.PROTECT)
-    quantity_per_pack = models.DecimalField(max_digits=20, decimal_places=6, validators=[MinValueValidator(Decimal("0.000001"))])
+    quantity_per_pack = models.DecimalField(max_digits=20, decimal_places=6,
+                                            validators=[MinValueValidator(Decimal("0.000001"))])
     is_default = models.BooleanField(default=False)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["product", "packaging_type", "unit"], name="uq_product_packaging"),
-            models.UniqueConstraint(fields=["product"], condition=Q(is_default=True), name="one_default_packaging_per_product"),
+            models.UniqueConstraint(fields=["product"], condition=Q(is_default=True),
+                                    name="one_default_packaging_per_product"),
             models.CheckConstraint(condition=Q(quantity_per_pack__gt=0), name="pack_quantity_positive"),
         ]
 
@@ -193,7 +180,8 @@ class StorageLocation(TimeStampedModel, ActiveModel):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["warehouse", "code"], name="uq_storage_location_code"),
-            models.CheckConstraint(condition=Q(temperature_max__isnull=True) | Q(temperature_min__isnull=True) | Q(temperature_max__gte=F("temperature_min")), name="storage_temp_max_gte_min")
+            models.CheckConstraint(condition=Q(temperature_max__isnull=True) | Q(temperature_min__isnull=True) | Q(
+                temperature_max__gte=F("temperature_min")), name="storage_temp_max_gte_min")
         ]
 
 
