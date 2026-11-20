@@ -73,15 +73,17 @@ class UnitConversion(TimeStampedModel, ActiveModel):
             models.CheckConstraint(condition=Q(factor__gt=0), name="conversion_factor_positive"),
         ]
 
+    def __str__(self):
+        return f'{self.from_unit.name} to {self.to_unit.name}'
+
 
 class FishSpecies(TimeStampedModel, ActiveModel):
     code = models.CharField(max_length=30, unique=True)
-    name = models.CharField(max_length=120)
+    name_en = models.CharField(max_length=120)
     name_ar = models.CharField(max_length=120, blank=True)
-    name_en = models.CharField(max_length=120, blank=True)
 
     def __str__(self):
-        return self.name
+        return self.name_ar
 
 
 class FishSize(TimeStampedModel, ActiveModel):
@@ -100,11 +102,17 @@ class FishSize(TimeStampedModel, ActiveModel):
                 name="fish_size_max_gte_min")
         ]
 
+    def __str__(self):
+        return self.name
+
 
 class FishGrade(TimeStampedModel, ActiveModel):
     code = models.CharField(max_length=30, unique=True)
     name = models.CharField(max_length=80)
     description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
 
 
 class Product(TimeStampedModel, ActiveModel):
@@ -123,7 +131,6 @@ class Product(TimeStampedModel, ActiveModel):
     grade = models.ForeignKey(FishGrade, on_delete=models.PROTECT, null=True, blank=True)
     base_unit = models.ForeignKey(UnitOfMeasure, on_delete=models.PROTECT, related_name="products")
     description = models.TextField(blank=True)
-    barcode = models.CharField(max_length=80, blank=True, db_index=True)
 
     def __str__(self):
         return f"{self.code} - {self.name}"
@@ -133,6 +140,9 @@ class PackagingType(TimeStampedModel, ActiveModel):
     code = models.CharField(max_length=30, unique=True)
     name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
 
 
 class ProductPackaging(TimeStampedModel, ActiveModel):
@@ -151,6 +161,9 @@ class ProductPackaging(TimeStampedModel, ActiveModel):
             models.CheckConstraint(condition=Q(quantity_per_pack__gt=0), name="pack_quantity_positive"),
         ]
 
+    def __str__(self):
+        return self.product.name
+
 
 class Warehouse(TimeStampedModel, ActiveModel):
     class WarehouseType(models.TextChoices):
@@ -166,6 +179,9 @@ class Warehouse(TimeStampedModel, ActiveModel):
     warehouse_type = models.CharField(max_length=20, choices=WarehouseType.choices)
     location = models.CharField(max_length=255, blank=True)
     description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
 
 
 class StorageLocation(TimeStampedModel, ActiveModel):
@@ -184,6 +200,9 @@ class StorageLocation(TimeStampedModel, ActiveModel):
                 temperature_max__gte=F("temperature_min")), name="storage_temp_max_gte_min")
         ]
 
+    def __str__(self):
+        return self.name
+
 
 class ExpenseCategory(TimeStampedModel, ActiveModel):
     code = models.CharField(max_length=30, unique=True)
@@ -192,11 +211,17 @@ class ExpenseCategory(TimeStampedModel, ActiveModel):
     requires_operation = models.BooleanField(default=False)
     description = models.TextField(blank=True)
 
+    def __str__(self):
+        return self.name
+
 
 class PaymentMethod(TimeStampedModel, ActiveModel):
     code = models.CharField(max_length=30, unique=True)
     name = models.CharField(max_length=80)
     requires_reference = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.name
 
 
 class OperationStatus(TimeStampedModel, ActiveModel):
@@ -208,3 +233,6 @@ class OperationStatus(TimeStampedModel, ActiveModel):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["code", "applies_to"], name="uq_status_scope_code")]
+
+    def __str__(self):
+        return self.name
