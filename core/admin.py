@@ -3,10 +3,6 @@ from .models import *
 
 # Register your models here.
 admin.site.register(Currency)
-<<<<<<< HEAD
-=======
-admin.site.register(ExchangeRate)
->>>>>>> 59f0187 (Merge remote-tracking branch 'origin/main')
 admin.site.register(UnitOfMeasure)
 admin.site.register(UnitConversion)
 admin.site.register(FishSpecies)
