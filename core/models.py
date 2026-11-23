@@ -28,6 +28,7 @@ class Currency(TimeStampedModel, ActiveModel):
 
     class Meta:
         ordering = ["code"]
+        # constraint for set a base currency
         constraints = [
             models.UniqueConstraint(fields=["is_base_currency"], condition=Q(is_base_currency=True),
                                     name="one_base_currency")
@@ -41,8 +42,6 @@ class UnitOfMeasure(TimeStampedModel, ActiveModel):
     class UnitType(models.TextChoices):
         WEIGHT = "weight", "Weight"
         COUNT = "count", "Count"
-        PACKAGING = "packaging", "Packaging"
-        VOLUME = "volume", "Volume"
 
     unit_type = models.CharField(max_length=20, choices=UnitType.choices, db_index=True)
     code = models.CharField(max_length=20, unique=True)
