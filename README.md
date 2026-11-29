@@ -44,7 +44,6 @@ FishFactory/
 ├── fleet/
 ├── purchasing/
 ├── inventory/
-├── production/
 ├── sales/
 ├── finance/
 ├── partnerships/
