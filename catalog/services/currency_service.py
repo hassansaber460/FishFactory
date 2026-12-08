@@ -20,9 +20,9 @@ def _validate_currency_rules(
         raise CatalogValidationError("اسم العملة مطلوب.", field="name")
     if not symbol:
         raise CatalogValidationError("رمز العرض المختصر مطلوب.", field="symbol")
-    if decimal_places is None or decimal_places < 0 or decimal_places > 3:
+    if decimal_places is None or decimal_places < 0 or decimal_places > Currency.MAX_DECIMAL_PLACES:
         raise CatalogValidationError(
-            "عدد المنازل العشرية يجب أن يكون بين 0 و 3.",
+            f"عدد المنازل العشرية يجب أن يكون بين 0 و {Currency.MAX_DECIMAL_PLACES}.",
             field="decimal_places",
         )
 
@@ -65,8 +65,7 @@ def create_currency(*, code: str, name: str, symbol: str, decimal_places: int, i
         is_base_currency=bool(is_base_currency),
     )
     try:
-        currency.full_clean()
-        currency.save()
+        currency.save()  # save() runs full_clean()
     except IntegrityError as exc:
         raise CatalogValidationError("تعذر حفظ العملة بسبب تعارض مع قيود قاعدة البيانات.") from exc
     return currency
@@ -102,8 +101,7 @@ def update_currency(
     currency.is_base_currency = bool(is_base_currency)
 
     try:
-        currency.full_clean()
-        currency.save()
+        currency.save()  # save() runs full_clean()
     except IntegrityError as exc:
         raise CatalogValidationError("تعذر تحديث العملة بسبب تعارض مع قيود قاعدة البيانات.") from exc
     return currency

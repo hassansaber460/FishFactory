@@ -71,75 +71,12 @@ class MovementType(models.TextChoices):
 _ROOT_LOCATION_TYPES = [LocationType.FREEZER, LocationType.COLD_ROOM]
 
 
-class StorageLocation(models.Model):
-    id = models.BigAutoField(primary_key=True)
-    parent = models.ForeignKey(
-        "self", verbose_name="الموقع الأب", null=True, blank=True,
-        on_delete=models.PROTECT, related_name="children",
-    )
-    code = models.CharField(verbose_name="الكود الكامل للموقع", max_length=60, unique=True)
-    name = models.CharField(verbose_name="الاسم", max_length=125)
-    location_type = models.CharField(
-        verbose_name="نوع الموقع", max_length=20, choices=LocationType.choices
-    )
-    capacity_kg = models.DecimalField(
-        verbose_name="السعة (كجم)", max_digits=14, decimal_places=3, null=True, blank=True
-    )
-    temperature_min = models.DecimalField(
-        verbose_name="درجة الحرارة الدنيا", max_digits=5, decimal_places=2, null=True, blank=True
-    )
-    temperature_max = models.DecimalField(
-        verbose_name="درجة الحرارة القصوى", max_digits=5, decimal_places=2, null=True, blank=True
-    )
-    is_active = models.BooleanField(verbose_name="نشط")
-
-    class Meta:
-        verbose_name = "موقع تخزين"
-        verbose_name_plural = "مواقع التخزين"
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(location_type__in=[t.value for t in LocationType]),
-                name="chk_storagelocation_type_allowed",
-            ),
-            # (location_type IN (FREEZER, COLD_ROOM)) = (parent_id IS NULL)
-            models.CheckConstraint(
-                condition=(
-                    (Q(location_type__in=_ROOT_LOCATION_TYPES) & Q(parent__isnull=True))
-                    | (~Q(location_type__in=_ROOT_LOCATION_TYPES) & Q(parent__isnull=False))
-                ),
-                name="chk_storagelocation_root_iff_no_parent",
-            ),
-            models.CheckConstraint(
-                condition=~Q(parent=F("id")),
-                name="chk_storagelocation_parent_ne_self",
-            ),
-            models.CheckConstraint(
-                condition=(
-                    Q(temperature_min__isnull=True)
-                    | Q(temperature_max__isnull=True)
-                    | Q(temperature_min__lte=F("temperature_max"))
-                ),
-                name="chk_storagelocation_temp_min_lte_max",
-            ),
-            # temperature_min/max are NULL unless the type is FREEZER or COLD_ROOM
-            models.CheckConstraint(
-                condition=(
-                    Q(location_type__in=_ROOT_LOCATION_TYPES)
-                    | (Q(temperature_min__isnull=True) & Q(temperature_max__isnull=True))
-                ),
-                name="chk_storagelocation_temp_only_on_roots",
-            ),
-        ]
-
-    def __str__(self):
-        return self.code
-
 
 class ProductionBatch(AuditMixin):
     id = models.BigAutoField(primary_key=True)
     batch_code = models.CharField(verbose_name="رقم دفعة الإنتاج", max_length=60, unique=True)
     freezing_location = models.ForeignKey(
-        "inventory.StorageLocation", verbose_name="موقع التجميد",
+        "catalog.StorageLocation", verbose_name="موقع التجميد",
         on_delete=models.PROTECT, related_name="production_batches",
     )
     started_at = models.DateTimeField(verbose_name="وقت البدء")
@@ -235,7 +172,7 @@ class StockBalance(models.Model):
         on_delete=models.PROTECT, related_name="balances",
     )
     storage_location = models.ForeignKey(
-        "inventory.StorageLocation", verbose_name="موقع التخزين",
+        "catalog.StorageLocation", verbose_name="موقع التخزين",
         on_delete=models.PROTECT, related_name="balances",
     )
     quantity_on_hand = models.DecimalField(
@@ -270,11 +207,11 @@ class StockMovement(AuditMixin):
         verbose_name="نوع الحركة", max_length=20, choices=MovementType.choices
     )
     from_location = models.ForeignKey(
-        "inventory.StorageLocation", verbose_name="من موقع", null=True, blank=True,
+        "catalog.StorageLocation", verbose_name="من موقع", null=True, blank=True,
         on_delete=models.PROTECT, related_name="movements_out",
     )
     to_location = models.ForeignKey(
-        "inventory.StorageLocation", verbose_name="إلى موقع", null=True, blank=True,
+        "catalog.StorageLocation", verbose_name="إلى موقع", null=True, blank=True,
         on_delete=models.PROTECT, related_name="movements_in",
     )
     quantity = models.DecimalField(verbose_name="الكمية (كجم)", max_digits=14, decimal_places=3)

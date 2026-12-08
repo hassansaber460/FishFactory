@@ -55,8 +55,7 @@ def create_exchange_rate(
         source=normalized_source,
     )
     try:
-        exchange_rate.full_clean()
-        exchange_rate.save()
+        exchange_rate.save()  # save() runs full_clean()
     except IntegrityError as exc:
         raise CatalogValidationError(
             "تعذر حفظ سعر الصرف بسبب تعارض مع قيود قاعدة البيانات."

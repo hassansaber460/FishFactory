@@ -6,7 +6,8 @@ from django.db.models import ProtectedError
 from catalog.models import UnitOfMeasure
 from catalog.services.exceptions import CatalogProtectedError, CatalogValidationError
 
-ALLOWED_UNIT_TYPES = ("WEIGHT", "COUNT")
+# Single source of truth: the model's choices (WEIGHT, COUNT, PACKAGING).
+ALLOWED_UNIT_TYPES = tuple(UnitOfMeasure.UnitType.values)
 
 
 def _parse_positive_factor(value) -> Decimal:
@@ -31,7 +32,7 @@ def _validate_unit_rules(*, code: str, name: str, symbol: str, unit_type: str, f
         raise CatalogValidationError("الرمز المختصر مطلوب.", field="symbol")
     if unit_type not in ALLOWED_UNIT_TYPES:
         raise CatalogValidationError(
-            "نوع الوحدة المعتمد يجب أن يكون WEIGHT أو COUNT فقط.",
+            f"نوع الوحدة المعتمد يجب أن يكون {' أو '.join(ALLOWED_UNIT_TYPES)} فقط.",
             field="unit_type",
         )
 
@@ -75,8 +76,7 @@ def create_unit(
         is_base_unit=bool(is_base_unit),
     )
     try:
-        unit.full_clean()
-        unit.save()
+        unit.save()  # save() runs full_clean()
     except IntegrityError as exc:
         raise CatalogValidationError("تعذر حفظ وحدة القياس بسبب تعارض مع قيود قاعدة البيانات.") from exc
     return unit
@@ -114,8 +114,7 @@ def update_unit(
     unit.is_base_unit = bool(is_base_unit)
 
     try:
-        unit.full_clean()
-        unit.save()
+        unit.save()  # save() runs full_clean()
     except IntegrityError as exc:
         raise CatalogValidationError("تعذر تحديث وحدة القياس بسبب تعارض مع قيود قاعدة البيانات.") from exc
     return unit

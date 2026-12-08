@@ -29,6 +29,11 @@ def _validate_fish_size_rules(
         raise CatalogValidationError("المقاس مطلوب.", field="size")
     if unit_of_measure is None:
         raise CatalogValidationError("وحدة القياس مطلوبة.", field="unit_of_measure")
+    # min/max weight are weights: the unit must be a WEIGHT unit (no extra query).
+    if unit_of_measure.unit_type != UnitOfMeasure.UnitType.WEIGHT:
+        raise CatalogValidationError(
+            FishSize.UNIT_MUST_BE_WEIGHT_MESSAGE, field="unit_of_measure"
+        )
 
     min_dec = _parse_decimal(min_weight, "min_weight", "الحد الأدنى للوزن")
     max_dec = _parse_decimal(max_weight, "max_weight", "الحد الأقصى للوزن")
@@ -77,8 +82,7 @@ def create_fish_size(
         max_weight=max_dec,
     )
     try:
-        fish_size.full_clean()
-        fish_size.save()
+        fish_size.save()  # save() runs full_clean()
     except IntegrityError as exc:
         raise CatalogValidationError("تعذر حفظ مقاس نوع السمك بسبب تعارض مع قيود قاعدة البيانات.") from exc
     return fish_size
@@ -110,8 +114,7 @@ def update_fish_size(
     fish_size.max_weight = max_dec
 
     try:
-        fish_size.full_clean()
-        fish_size.save()
+        fish_size.save()  # save() runs full_clean()
     except IntegrityError as exc:
         raise CatalogValidationError("تعذر تحديث مقاس نوع السمك بسبب تعارض مع قيود قاعدة البيانات.") from exc
     return fish_size

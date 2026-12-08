@@ -14,6 +14,7 @@ from django.views.generic import (
 )
 
 from catalog.forms import (
+    UNIT_TYPE_CHOICES,
     CurrencyForm,
     ExchangeRateForm,
     FishGradeForm,
@@ -299,7 +300,7 @@ class UnitOfMeasureListView(CatalogListMixin, ListView):
         if q:
             qs = qs.filter(Q(code__icontains=q) | Q(name__icontains=q) | Q(symbol__icontains=q))
         unit_type = (self.request.GET.get("unit_type") or "").strip().upper()
-        if unit_type in ("WEIGHT", "COUNT"):
+        if unit_type in UnitOfMeasure.UnitType.values:
             qs = qs.filter(unit_type=unit_type)
         is_base = _parse_bool_filter(self.request.GET.get("is_base"))
         if is_base is not None:
@@ -309,6 +310,7 @@ class UnitOfMeasureListView(CatalogListMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["unit_type"] = self.request.GET.get("unit_type", "")
+        context["unit_type_choices"] = UNIT_TYPE_CHOICES
         context["is_base"] = self.request.GET.get("is_base", "")
         return context
 

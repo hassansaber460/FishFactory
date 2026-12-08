@@ -13,9 +13,10 @@ from catalog.models import (
 )
 from catalog.services.product_service import product_has_stock_lots
 
+# Derived from the model (WEIGHT, COUNT, PACKAGING) so the form can never drift
+# from it. Labels keep the existing "Arabic (CODE)" style.
 UNIT_TYPE_CHOICES = [
-    ("WEIGHT", "وزن (WEIGHT)"),
-    ("COUNT", "عدد (COUNT)"),
+    (value, f"{label} ({value})") for value, label in UnitOfMeasure.UnitType.choices
 ]
 
 
@@ -46,12 +47,14 @@ class CurrencyForm(ArabicModelFormMixin, forms.ModelForm):
             "code": forms.TextInput(attrs={"class": "form-control", "maxlength": 3, "dir": "ltr"}),
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "symbol": forms.TextInput(attrs={"class": "form-control"}),
-            "decimal_places": forms.NumberInput(attrs={"class": "form-control", "min": 0, "max": 3, "step": 1}),
+            "decimal_places": forms.NumberInput(
+                attrs={"class": "form-control", "min": 0, "max": Currency.MAX_DECIMAL_PLACES, "step": 1}
+            ),
             "is_base_currency": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
         help_texts = {
             "code": "رمز ISO مكوّن من 3 أحرف مثل OMR أو USD.",
-            "decimal_places": "عدد المنازل العشرية المسموح بها (من 0 إلى 3).",
+            "decimal_places": f"عدد المنازل العشرية المسموح بها (من 0 إلى {Currency.MAX_DECIMAL_PLACES}).",
             "is_base_currency": "تُعتمد عملة أساسية واحدة فقط في النظام.",
         }
         error_messages = {
@@ -61,7 +64,13 @@ class CurrencyForm(ArabicModelFormMixin, forms.ModelForm):
             },
             "name": {"required": "اسم العملة مطلوب."},
             "symbol": {"required": "الرمز المختصر مطلوب."},
-            "decimal_places": {"required": "عدد المنازل العشرية مطلوب."},
+            # The model's Min/MaxValueValidator codes: keep the message Arabic.
+            "decimal_places": {
+                "required": "عدد المنازل العشرية مطلوب.",
+                "invalid": "عدد المنازل العشرية يجب أن يكون رقماً صحيحاً.",
+                "min_value": f"عدد المنازل العشرية يجب أن يكون بين 0 و {Currency.MAX_DECIMAL_PLACES}.",
+                "max_value": f"عدد المنازل العشرية يجب أن يكون بين 0 و {Currency.MAX_DECIMAL_PLACES}.",
+            },
         }
 
     def clean_code(self):
@@ -69,8 +78,10 @@ class CurrencyForm(ArabicModelFormMixin, forms.ModelForm):
 
     def clean_decimal_places(self):
         value = self.cleaned_data.get("decimal_places")
-        if value is not None and (value < 0 or value > 3):
-            raise ValidationError("عدد المنازل العشرية يجب أن يكون بين 0 و 3.")
+        if value is not None and (value < 0 or value > Currency.MAX_DECIMAL_PLACES):
+            raise ValidationError(
+                f"عدد المنازل العشرية يجب أن يكون بين 0 و {Currency.MAX_DECIMAL_PLACES}."
+            )
         return value
 
     def clean(self):
@@ -162,6 +173,11 @@ class UnitOfMeasureForm(ArabicModelFormMixin, forms.ModelForm):
         label="نوع الوحدة",
         choices=UNIT_TYPE_CHOICES,
         widget=forms.Select(attrs={"class": "form-select"}),
+        # Declared here, not in Meta.help_texts: Meta options are ignored for
+        # explicitly declared fields (the old Meta entry was never displayed).
+        help_text="القيم المعتمدة: "
+        + " أو ".join(f"{value} ({label})" for value, label in UnitOfMeasure.UnitType.choices)
+        + ".",
         error_messages={"required": "نوع الوحدة مطلوب.", "invalid_choice": "نوع الوحدة غير معتمد."},
     )
 
@@ -178,7 +194,6 @@ class UnitOfMeasureForm(ArabicModelFormMixin, forms.ModelForm):
             "is_base_unit": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
         help_texts = {
-            "unit_type": "القيم المعتمدة: WEIGHT (وزن) أو COUNT (عدد).",
             "factor_to_base": "معامل التحويل إلى الوحدة الأساسية (يجب أن يكون موجباً).",
         }
         error_messages = {
@@ -256,7 +271,11 @@ class FishSizeForm(ArabicModelFormMixin, forms.ModelForm):
         error_messages = {
             "fish_species": {"required": "نوع السمك مطلوب."},
             "size": {"required": "المقاس مطلوب."},
-            "unit_of_measure": {"required": "وحدة القياس مطلوبة."},
+            "unit_of_measure": {
+                "required": "وحدة القياس مطلوبة.",
+                # Units of any other type are not in the queryset below.
+                "invalid_choice": FishSize.UNIT_MUST_BE_WEIGHT_MESSAGE,
+            },
             "min_weight": {"required": "الحد الأدنى للوزن مطلوب."},
             "max_weight": {"required": "الحد الأقصى للوزن مطلوب."},
         }
@@ -265,7 +284,11 @@ class FishSizeForm(ArabicModelFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["fish_species"].queryset = FishSpecies.objects.order_by("name_ar")
         self.fields["size"].queryset = Size.objects.order_by("sort_order", "name_ar")
-        self.fields["unit_of_measure"].queryset = UnitOfMeasure.objects.order_by("name")
+        # Weights can only be expressed in WEIGHT units. Restricting the queryset
+        # also makes the field reject a tampered POST naming another unit type.
+        self.fields["unit_of_measure"].queryset = UnitOfMeasure.objects.filter(
+            unit_type=UnitOfMeasure.UnitType.WEIGHT
+        ).order_by("name")
 
     def clean_min_weight(self):
         val = self.cleaned_data.get("min_weight")
