@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل العملة: {{ currency.code }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تفاصيل العملة: {{ currency.name }} (<span class="mono">{{ currency.code }}</span>)</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:currency_update' currency.pk %}" class="btn btn-primary">تعديل</a>
+        <a href="{% url 'catalog:currency_delete' currency.pk %}" class="btn btn-danger">حذف</a>
+        <a href="{% url 'catalog:currency_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">رمز العملة</div>
+            <div class="detail-value mono">{{ currency.code }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">اسم العملة</div>
+            <div class="detail-value">{{ currency.name }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الرمز المختصر</div>
+            <div class="detail-value">{{ currency.symbol }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">عدد المنازل العشرية</div>
+            <div class="detail-value">{{ currency.decimal_places }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">حالة العملة الأساسية</div>
+            <div class="detail-value">
+                {% if currency.is_base_currency %}نعم (عملة أساسية){% else %}لا{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

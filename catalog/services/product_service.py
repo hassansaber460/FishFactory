@@ -1,0 +1,145 @@
+from decimal import Decimal, InvalidOperation
+
+from django.db import IntegrityError, transaction
+
+from catalog.models import FishGrade, FishSize, Product
+from catalog.services.exceptions import CatalogValidationError
+from inventory.models import StockLot
+
+
+def product_has_stock_lots(product: Product) -> bool:
+    """Return True if any StockLot references this product."""
+    if not product or not product.pk:
+        return False
+    return StockLot.objects.filter(product_id=product.pk).exists()
+
+
+def _parse_net_weight(value) -> Decimal:
+    try:
+        weight = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise CatalogValidationError("صيغة صافي وزن الصندوق غير صالحة.", field="net_weight_per_box") from exc
+    if weight <= Decimal("0"):
+        raise CatalogValidationError(
+            "يجب أن يكون صافي وزن الصندوق (كجم) أكبر من صفر.",
+            field="net_weight_per_box",
+        )
+    return weight
+
+
+def _validate_product_rules(
+    *,
+    code: str,
+    fish_size: FishSize,
+    fish_grade: FishGrade,
+    net_weight_per_box,
+    instance_pk=None,
+) -> Decimal:
+    if not code:
+        raise CatalogValidationError("كود المنتج مطلوب.", field="code")
+    if fish_size is None:
+        raise CatalogValidationError("مقاس السمك مطلوب.", field="fish_size")
+    if fish_grade is None:
+        raise CatalogValidationError("درجة الجودة مطلوبة.", field="fish_grade")
+
+    weight = _parse_net_weight(net_weight_per_box)
+
+    code_qs = Product.objects.filter(code=code)
+    if instance_pk is not None:
+        code_qs = code_qs.exclude(pk=instance_pk)
+    if code_qs.exists():
+        raise CatalogValidationError("يوجد منتج مسجل بنفس الكود بالفعل.", field="code")
+
+    combo_qs = Product.objects.filter(fish_size=fish_size, fish_grade=fish_grade)
+    if instance_pk is not None:
+        combo_qs = combo_qs.exclude(pk=instance_pk)
+    if combo_qs.exists():
+        raise CatalogValidationError(
+            "يوجد منتج مسجل بالفعل لنفس مقاس السمك ودرجة الجودة."
+        )
+
+    return weight
+
+
+@transaction.atomic
+def create_product(
+    *,
+    code: str,
+    fish_size: FishSize,
+    fish_grade: FishGrade,
+    net_weight_per_box,
+    description: str | None = None,
+    is_active: bool = True,
+) -> Product:
+    normalized_code = (code or "").strip()
+    weight = _validate_product_rules(
+        code=normalized_code,
+        fish_size=fish_size,
+        fish_grade=fish_grade,
+        net_weight_per_box=net_weight_per_box,
+    )
+
+    product = Product(
+        code=normalized_code,
+        fish_size=fish_size,
+        fish_grade=fish_grade,
+        net_weight_per_box=weight,
+        description=(description or "").strip() or None,
+        is_active=bool(is_active),
+    )
+    try:
+        product.full_clean()
+        product.save()
+    except IntegrityError as exc:
+        raise CatalogValidationError("تعذر حفظ المنتج بسبب تعارض مع قيود قاعدة البيانات.") from exc
+    return product
+
+
+@transaction.atomic
+def update_product(
+    product: Product,
+    *,
+    code: str,
+    fish_size: FishSize,
+    fish_grade: FishGrade,
+    net_weight_per_box,
+    description: str | None = None,
+    is_active: bool = True,
+) -> Product:
+    normalized_code = (code or "").strip()
+    weight = _validate_product_rules(
+        code=normalized_code,
+        fish_size=fish_size,
+        fish_grade=fish_grade,
+        net_weight_per_box=net_weight_per_box,
+        instance_pk=product.pk,
+    )
+
+    # Critical Product Rule: net_weight_per_box is immutable once StockLot records exist.
+    current_product = Product.objects.get(pk=product.pk)
+    if product_has_stock_lots(current_product) and weight != current_product.net_weight_per_box:
+        raise CatalogValidationError(
+            "لا يمكن تغيير صافي وزن الصندوق (كجم) بعد ارتباط المنتج بلوطات مخزون.",
+            field="net_weight_per_box",
+        )
+
+    product.code = normalized_code
+    product.fish_size = fish_size
+    product.fish_grade = fish_grade
+    product.net_weight_per_box = weight
+    product.description = (description or "").strip() or None
+    product.is_active = bool(is_active)
+
+    try:
+        product.full_clean()
+        product.save()
+    except IntegrityError as exc:
+        raise CatalogValidationError("تعذر تحديث المنتج بسبب تعارض مع قيود قاعدة البيانات.") from exc
+    return product
+
+
+@transaction.atomic
+def set_product_active(product: Product, is_active: bool) -> Product:
+    product.is_active = bool(is_active)
+    product.save(update_fields=["is_active"])
+    return product

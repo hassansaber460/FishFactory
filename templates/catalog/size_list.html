@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}المقاسات - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">المقاسات</h1>
+        <p class="page-subtitle">تصنيفات المقاسات القياسية وترتيب عرضها</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:size_create' %}" class="btn btn-primary">+ إضافة مقاس</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بالرمز أو الاسم بالعربية">
+        </div>
+        <button type="submit" class="btn btn-secondary">بحث</button>
+        <a href="{% url 'catalog:size_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if sizes %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الرمز</th>
+                <th>الاسم بالعربية</th>
+                <th>ترتيب العرض</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in sizes %}
+            <tr>
+                <td class="mono">{{ item.code }}</td>
+                <td><a href="{% url 'catalog:size_detail' item.pk %}">{{ item.name_ar }}</a></td>
+                <td>{{ item.sort_order }}</td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'catalog:size_detail' item.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        <a href="{% url 'catalog:size_update' item.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                        <a href="{% url 'catalog:size_delete' item.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد مقاسات مسجلة.</div>
+    {% endif %}
+</div>
+{% endblock %}

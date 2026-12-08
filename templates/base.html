@@ -1,0 +1,56 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}نظام مصنع الأسماك ERP{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/main.css' %}">
+</head>
+<body>
+<div class="layout-shell">
+    <header class="topbar">
+        <a class="topbar-brand" href="{% url 'catalog:dashboard' %}">
+            ربوع الوطن
+        </a>
+        {% if request.user.is_authenticated %}
+        <div class="topbar-user">
+            <span>المدير: <strong>{{ request.user.full_name|default:request.user.username }}</strong></span>
+            <form method="post" style="margin: 0;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-light btn-sm">تسجيل الخروج</button>
+            </form>
+        </div>
+        {% endif %}
+    </header>
+
+    <div class="workspace">
+        {% block sidebar %}
+        <aside class="sidebar">
+            <div class="sidebar-section-title">دليل الكتالوج</div>
+            <ul class="sidebar-nav">
+                <li><a href="{% url 'catalog:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">لوحة الكتالوج</a></li>
+                <li><a href="{% url 'catalog:currency_list' %}" class="{% if 'currency_' in request.resolver_match.url_name %}active{% endif %}">العملات</a></li>
+                <li><a href="{% url 'catalog:exchange_rate_list' %}" class="{% if 'exchange_rate_' in request.resolver_match.url_name %}active{% endif %}">أسعار الصرف</a></li>
+                <li><a href="{% url 'catalog:unit_list' %}" class="{% if 'unit_' in request.resolver_match.url_name %}active{% endif %}">وحدات القياس</a></li>
+                <li><a href="{% url 'catalog:species_list' %}" class="{% if 'species_' in request.resolver_match.url_name %}active{% endif %}">أنواع السمك</a></li>
+                <li><a href="{% url 'catalog:size_list' %}" class="{% if request.resolver_match.url_name == 'size_list' or request.resolver_match.url_name == 'size_create' or request.resolver_match.url_name == 'size_detail' or request.resolver_match.url_name == 'size_update' or request.resolver_match.url_name == 'size_delete' %}active{% endif %}">المقاسات</a></li>
+                <li><a href="{% url 'catalog:fish_size_list' %}" class="{% if 'fish_size_' in request.resolver_match.url_name %}active{% endif %}">مقاسات أنواع السمك</a></li>
+                <li><a href="{% url 'catalog:grade_list' %}" class="{% if 'grade_' in request.resolver_match.url_name %}active{% endif %}">درجات الجودة</a></li>
+                <li><a href="{% url 'catalog:product_list' %}" class="{% if 'product_' in request.resolver_match.url_name %}active{% endif %}">المنتجات</a></li>
+            </ul>
+        </aside>
+        {% endblock %}
+
+        <main class="main-content">
+            {% include "includes/messages.html" %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <footer class="footer">
+        نظام إدارة مصنع تجميد وتصدير الأسماك ربوع الوطن&copy; سلطنة عُمان — العملة التشغيلية المعتمدة: الريال العماني (OMR)
+    </footer>
+</div>
+</body>
+</html>

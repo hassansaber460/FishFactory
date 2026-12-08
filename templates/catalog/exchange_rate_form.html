@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}تسجيل سعر صرف جديد - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تسجيل سعر صرف جديد</h1>
+        <p class="page-subtitle">يُضاف السعر كسجل تاريخي جديد دون الكتابة فوق الأسعار السابقة</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:exchange_rate_list' %}" class="btn btn-secondary">عودة للسجل</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ سعر الصرف</button>
+            <a href="{% url 'catalog:exchange_rate_list' %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

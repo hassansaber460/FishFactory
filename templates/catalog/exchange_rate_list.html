@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}سجل أسعار الصرف - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">سجل أسعار الصرف</h1>
+        <p class="page-subtitle">سجل تاريخي غير قابل للتعديل أو الحذف للحفاظ على نزاهة الفواتير التاريخية</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:exchange_rate_create' %}" class="btn btn-primary">+ تسجيل سعر صرف</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field">
+            <label for="id_from_currency">من عملة</label>
+            <select id="id_from_currency" name="from_currency" class="form-select">
+                <option value="">الكل</option>
+                {% for curr in currencies %}
+                <option value="{{ curr.pk }}" {% if selected_from_currency == curr.pk|stringformat:"s" %}selected{% endif %}>{{ curr.code }} - {{ curr.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_to_currency">إلى عملة</label>
+            <select id="id_to_currency" name="to_currency" class="form-select">
+                <option value="">الكل</option>
+                {% for curr in currencies %}
+                <option value="{{ curr.pk }}" {% if selected_to_currency == curr.pk|stringformat:"s" %}selected{% endif %}>{{ curr.code }} - {{ curr.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_effective_from">من تاريخ سريان</label>
+            <input id="id_effective_from" type="date" name="effective_from" value="{{ effective_from }}" class="form-control">
+        </div>
+        <div class="filter-field">
+            <label for="id_effective_to">إلى تاريخ سريان</label>
+            <input id="id_effective_to" type="date" name="effective_to" value="{{ effective_to }}" class="form-control">
+        </div>
+        <button type="submit" class="btn btn-secondary">تصفية</button>
+        <a href="{% url 'catalog:exchange_rate_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if exchange_rates %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>من عملة</th>
+                <th>إلى عملة</th>
+                <th>السعر</th>
+                <th>تاريخ السريان</th>
+                <th>المصدر</th>
+                <th>التفاصيل</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in exchange_rates %}
+            <tr>
+                <td class="mono">{{ item.from_currency.code }}</td>
+                <td class="mono">{{ item.to_currency.code }}</td>
+                <td class="mono">{{ item.rate }}</td>
+                <td dir="ltr">{{ item.effective_at|date:"Y-m-d H:i" }}</td>
+                <td>{{ item.source|default:"—" }}</td>
+                <td>
+                    <a href="{% url 'catalog:exchange_rate_detail' item.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد أسعار صرف مسجلة مطابقة لمعايير التصفية.</div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل مقاس نوع السمك - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ fish_size.fish_species.name_ar }} - {{ fish_size.size.name_ar }}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:fish_size_update' fish_size.pk %}" class="btn btn-primary">تعديل</a>
+        <a href="{% url 'catalog:fish_size_delete' fish_size.pk %}" class="btn btn-danger">حذف</a>
+        <a href="{% url 'catalog:fish_size_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">نوع السمك</div>
+            <div class="detail-value">{{ fish_size.fish_species.name_ar }} (<span class="mono">{{ fish_size.fish_species.code }}</span>)</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">المقاس</div>
+            <div class="detail-value">{{ fish_size.size.name_ar }} (<span class="mono">{{ fish_size.size.code }}</span>)</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">وحدة القياس</div>
+            <div class="detail-value">{{ fish_size.unit_of_measure.name }} ({{ fish_size.unit_of_measure.symbol }})</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الحد الأدنى للوزن</div>
+            <div class="detail-value mono">{{ fish_size.min_weight }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الحد الأقصى للوزن</div>
+            <div class="detail-value mono">{{ fish_size.max_weight }}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

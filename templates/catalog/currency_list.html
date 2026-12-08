@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}العملات - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">العملات</h1>
+        <p class="page-subtitle">إدارة العملات المعتمدة وضبط العملة الأساسية والمنازل العشرية (0 إلى 3)</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:currency_create' %}" class="btn btn-primary">+ إضافة عملة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بالرمز أو الاسم أو الرمز المختصر">
+        </div>
+        <div class="filter-field">
+            <label for="id_is_base">نوع العملة</label>
+            <select id="id_is_base" name="is_base" class="form-select">
+                <option value="">الكل</option>
+                <option value="1" {% if is_base == '1' %}selected{% endif %}>العملة الأساسية فقط</option>
+                <option value="0" {% if is_base == '0' %}selected{% endif %}>عملات غير أساسية</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">تصفية</button>
+        <a href="{% url 'catalog:currency_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if currencies %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الرمز</th>
+                <th>اسم العملة</th>
+                <th>الرمز المختصر</th>
+                <th>المنازل العشرية</th>
+                <th>عملة أساسية</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for currency in currencies %}
+            <tr>
+                <td class="mono">{{ currency.code }}</td>
+                <td><a href="{% url 'catalog:currency_detail' currency.pk %}">{{ currency.name }}</a></td>
+                <td>{{ currency.symbol }}</td>
+                <td>{{ currency.decimal_places }}</td>
+                <td>
+                    {% if currency.is_base_currency %}
+                        <span class="badge badge-success">عملة أساسية</span>
+                    {% else %}
+                        <span class="badge badge-muted">ثانوية</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'catalog:currency_detail' currency.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        <a href="{% url 'catalog:currency_update' currency.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                        <a href="{% url 'catalog:currency_delete' currency.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد عملات مطابقة لمعايير البحث الحالية.</div>
+    {% endif %}
+</div>
+{% endblock %}

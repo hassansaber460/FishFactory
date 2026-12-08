@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}وحدات القياس - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">وحدات القياس</h1>
+        <p class="page-subtitle">إدارة وحدات الوزن والعدد المعتمدة (WEIGHT / COUNT)</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:unit_create' %}" class="btn btn-primary">+ إضافة وحدة قياس</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بالرمز أو الاسم أو الرمز المختصر">
+        </div>
+        <div class="filter-field">
+            <label for="id_unit_type">نوع الوحدة</label>
+            <select id="id_unit_type" name="unit_type" class="form-select">
+                <option value="">الكل</option>
+                <option value="WEIGHT" {% if unit_type == 'WEIGHT' %}selected{% endif %}>وزن (WEIGHT)</option>
+                <option value="COUNT" {% if unit_type == 'COUNT' %}selected{% endif %}>عدد (COUNT)</option>
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_is_base">وحدة أساسية</label>
+            <select id="id_is_base" name="is_base" class="form-select">
+                <option value="">الكل</option>
+                <option value="1" {% if is_base == '1' %}selected{% endif %}>نعم</option>
+                <option value="0" {% if is_base == '0' %}selected{% endif %}>لا</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">تصفية</button>
+        <a href="{% url 'catalog:unit_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if units %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الرمز</th>
+                <th>الاسم</th>
+                <th>الرمز المختصر</th>
+                <th>نوع الوحدة</th>
+                <th>معامل التحويل</th>
+                <th>وحدة أساسية</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for unit in units %}
+            <tr>
+                <td class="mono">{{ unit.code }}</td>
+                <td><a href="{% url 'catalog:unit_detail' unit.pk %}">{{ unit.name }}</a></td>
+                <td>{{ unit.symbol }}</td>
+                <td><span class="badge badge-primary">{{ unit.unit_type }}</span></td>
+                <td class="mono">{{ unit.factor_to_base }}</td>
+                <td>
+                    {% if unit.is_base_unit %}
+                        <span class="badge badge-success">نعم</span>
+                    {% else %}
+                        <span class="badge badge-muted">لا</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'catalog:unit_detail' unit.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        <a href="{% url 'catalog:unit_update' unit.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                        <a href="{% url 'catalog:unit_delete' unit.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد وحدات قياس مطابقة لمعايير البحث الحالية.</div>
+    {% endif %}
+</div>
+{% endblock %}

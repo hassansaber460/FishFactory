@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}مقاسات أنواع السمك - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">مقاسات أنواع السمك</h1>
+        <p class="page-subtitle">ربط أنواع السمك بالمقاسات وتحديد نطاقات الأوزان المعتمدة</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:fish_size_create' %}" class="btn btn-primary">+ إضافة مقاس نوع سمك</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field">
+            <label for="id_fish_species">نوع السمك</label>
+            <select id="id_fish_species" name="fish_species" class="form-select">
+                <option value="">الكل</option>
+                {% for sp in species_options %}
+                <option value="{{ sp.pk }}" {% if selected_species == sp.pk|stringformat:"s" %}selected{% endif %}>{{ sp.name_ar }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_size">المقاس</label>
+            <select id="id_size" name="size" class="form-select">
+                <option value="">الكل</option>
+                {% for sz in size_options %}
+                <option value="{{ sz.pk }}" {% if selected_size == sz.pk|stringformat:"s" %}selected{% endif %}>{{ sz.name_ar }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">تصفية</button>
+        <a href="{% url 'catalog:fish_size_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if fish_sizes %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>نوع السمك</th>
+                <th>المقاس</th>
+                <th>وحدة القياس</th>
+                <th>الحد الأدنى للوزن</th>
+                <th>الحد الأقصى للوزن</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in fish_sizes %}
+            <tr>
+                <td><a href="{% url 'catalog:fish_size_detail' item.pk %}">{{ item.fish_species.name_ar }}</a></td>
+                <td>{{ item.size.name_ar }}</td>
+                <td>{{ item.unit_of_measure.name }} ({{ item.unit_of_measure.symbol }})</td>
+                <td class="mono">{{ item.min_weight }}</td>
+                <td class="mono">{{ item.max_weight }}</td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'catalog:fish_size_detail' item.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        <a href="{% url 'catalog:fish_size_update' item.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                        <a href="{% url 'catalog:fish_size_delete' item.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد مقاسات أنواع سمك مطابقة لمعايير التصفية.</div>
+    {% endif %}
+</div>
+{% endblock %}

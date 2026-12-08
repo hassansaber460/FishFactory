@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}درجات الجودة - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">درجات الجودة</h1>
+        <p class="page-subtitle">إدارة درجات جودة الأسماك وتفعيلها أو تعطيلها</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:grade_create' %}" class="btn btn-primary">+ إضافة درجة جودة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بالرمز أو الاسم بالعربية أو الوصف">
+        </div>
+        <div class="filter-field">
+            <label for="id_is_active">الحالة</label>
+            <select id="id_is_active" name="is_active" class="form-select">
+                <option value="">الكل</option>
+                <option value="1" {% if is_active == '1' %}selected{% endif %}>نشط</option>
+                <option value="0" {% if is_active == '0' %}selected{% endif %}>معطل</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">تصفية</button>
+        <a href="{% url 'catalog:grade_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if grades %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الرمز</th>
+                <th>الاسم بالعربية</th>
+                <th>ترتيب العرض</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for grade in grades %}
+            <tr>
+                <td class="mono">{{ grade.code }}</td>
+                <td><a href="{% url 'catalog:grade_detail' grade.pk %}">{{ grade.name_ar }}</a></td>
+                <td>{{ grade.sort_order }}</td>
+                <td>
+                    {% if grade.is_active %}
+                        <span class="badge badge-success">نشط</span>
+                    {% else %}
+                        <span class="badge badge-danger">معطل</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'catalog:grade_detail' grade.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        <a href="{% url 'catalog:grade_update' grade.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                        <form method="post" action="{% url 'catalog:grade_toggle_active' grade.pk %}" style="margin: 0;">
+                            {% csrf_token %}
+                            {% if grade.is_active %}
+                                <button type="submit" class="btn btn-warning btn-sm">تعطيل</button>
+                            {% else %}
+                                <button type="submit" class="btn btn-primary btn-sm">تفعيل</button>
+                            {% endif %}
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد درجات جودة مطابقة لمعايير البحث.</div>
+    {% endif %}
+</div>
+{% endblock %}

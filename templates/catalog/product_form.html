@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}تعديل منتج{% else %}إضافة منتج{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if object %}تعديل المنتج: {{ object.code }}{% else %}إضافة منتج جديد{% endif %}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:product_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+{% if has_stock_lots %}
+<div class="alert alert-warning">
+    تنبيه: توجد لوطات مخزون مرتبطة بهذا المنتج، لذا تم قفل حقل صافي وزن الصندوق لمنع تغييره.
+</div>
+{% endif %}
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ البيانات</button>
+            <a href="{% if object %}{% url 'catalog:product_detail' object.pk %}{% else %}{% url 'catalog:product_list' %}{% endif %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

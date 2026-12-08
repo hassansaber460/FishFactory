@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}المنتجات - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">المنتجات</h1>
+        <p class="page-subtitle">تصنيف المنتجات حسب نوع السمك والمقاس ودرجة الجودة وصافي وزن الصندوق</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:product_create' %}" class="btn btn-primary">+ إضافة منتج</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بكود المنتج أو النوع أو المقاس أو الدرجة">
+        </div>
+        <div class="filter-field">
+            <label for="id_fish_size">مقاس السمك</label>
+            <select id="id_fish_size" name="fish_size" class="form-select">
+                <option value="">الكل</option>
+                {% for fs in fish_size_options %}
+                <option value="{{ fs.pk }}" {% if selected_fish_size == fs.pk|stringformat:"s" %}selected{% endif %}>{{ fs.fish_species.name_ar }} - {{ fs.size.name_ar }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_fish_grade">درجة الجودة</label>
+            <select id="id_fish_grade" name="fish_grade" class="form-select">
+                <option value="">الكل</option>
+                {% for gr in grade_options %}
+                <option value="{{ gr.pk }}" {% if selected_fish_grade == gr.pk|stringformat:"s" %}selected{% endif %}>{{ gr.name_ar }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_is_active">الحالة</label>
+            <select id="id_is_active" name="is_active" class="form-select">
+                <option value="">الكل</option>
+                <option value="1" {% if is_active == '1' %}selected{% endif %}>نشط</option>
+                <option value="0" {% if is_active == '0' %}selected{% endif %}>معطل</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">تصفية</button>
+        <a href="{% url 'catalog:product_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if products %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>كود المنتج</th>
+                <th>نوع السمك</th>
+                <th>المقاس</th>
+                <th>درجة الجودة</th>
+                <th>صافي وزن الصندوق (كجم)</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for product in products %}
+            <tr>
+                <td class="mono"><a href="{% url 'catalog:product_detail' product.pk %}">{{ product.code }}</a></td>
+                <td>{{ product.fish_size.fish_species.name_ar }}</td>
+                <td>{{ product.fish_size.size.name_ar }}</td>
+                <td>{{ product.fish_grade.name_ar }}</td>
+                <td class="mono">{{ product.net_weight_per_box }}</td>
+                <td>
+                    {% if product.is_active %}
+                        <span class="badge badge-success">نشط</span>
+                    {% else %}
+                        <span class="badge badge-danger">معطل</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'catalog:product_detail' product.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        <a href="{% url 'catalog:product_update' product.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                        <form method="post" action="{% url 'catalog:product_toggle_active' product.pk %}" style="margin: 0;">
+                            {% csrf_token %}
+                            {% if product.is_active %}
+                                <button type="submit" class="btn btn-warning btn-sm">تعطيل</button>
+                            {% else %}
+                                <button type="submit" class="btn btn-primary btn-sm">تفعيل</button>
+                            {% endif %}
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد منتجات مطابقة لمعايير البحث الحالية.</div>
+    {% endif %}
+</div>
+{% endblock %}

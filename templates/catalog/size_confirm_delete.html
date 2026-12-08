@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}حذف المقاس: {{ size.name_ar }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">تأكيد حذف المقاس</h1>
+</div>
+
+<div class="card">
+    {% if is_referenced %}
+        <div class="alert alert-warning">
+            تنبيه: هذا المقاس مرتبط بمقاسات أنواع السمك، ولن يُسمح بحذفه.
+        </div>
+    {% endif %}
+    <p>هل أنت متأكد من رغبتك في حذف المقاس <strong>{{ size.name_ar }} (<span class="mono">{{ size.code }}</span>)</strong>؟</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="actions-bar">
+            <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            <a href="{% url 'catalog:size_detail' size.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

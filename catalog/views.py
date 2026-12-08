@@ -1,0 +1,723 @@
+from django.contrib import messages
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse, reverse_lazy
+from django.utils.dateparse import parse_date
+from django.views.decorators.http import require_POST
+from django.views.generic import (
+    CreateView,
+    DeleteView,
+    DetailView,
+    ListView,
+    TemplateView,
+    UpdateView,
+)
+
+from catalog.forms import (
+    CurrencyForm,
+    ExchangeRateForm,
+    FishGradeForm,
+    FishSizeForm,
+    FishSpeciesForm,
+    ProductForm,
+    SizeForm,
+    UnitOfMeasureForm,
+)
+from catalog.models import (
+    Currency,
+    ExchangeRate,
+    FishGrade,
+    FishSize,
+    FishSpecies,
+    Product,
+    Size,
+    UnitOfMeasure,
+)
+from catalog.services import (
+    CatalogProtectedError,
+    CatalogValidationError,
+    create_currency,
+    create_exchange_rate,
+    create_fish_size,
+    create_grade,
+    create_product,
+    create_size,
+    create_species,
+    create_unit,
+    delete_currency,
+    delete_fish_size,
+    delete_size,
+    delete_unit,
+    product_has_stock_lots,
+    set_grade_active,
+    set_product_active,
+    set_species_active,
+    update_currency,
+    update_fish_size,
+    update_grade,
+    update_product,
+    update_size,
+    update_species,
+    update_unit,
+)
+from core.auth import ManagerRequiredMixin, manager_required
+
+PAGE_SIZE = 20
+
+
+def _build_querystring_without_page(request):
+    params = request.GET.copy()
+    params.pop("page", None)
+    return params.urlencode()
+
+
+def _parse_bool_filter(raw_value):
+    if raw_value == "1":
+        return True
+    if raw_value == "0":
+        return False
+    return None
+
+
+class CatalogListMixin(ManagerRequiredMixin):
+    paginate_by = PAGE_SIZE
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["filter_querystring"] = _build_querystring_without_page(self.request)
+        context["q"] = (self.request.GET.get("q") or "").strip()
+        return context
+
+
+class CatalogServiceCreateMixin(ManagerRequiredMixin):
+    service_create = None
+    success_message = "تم الحفظ بنجاح."
+
+    def form_valid(self, form):
+        try:
+            self.object = self.service_create(**form.cleaned_data)
+        except CatalogValidationError as exc:
+            form.add_error(exc.field, exc.message)
+            return self.form_invalid(form)
+        messages.success(self.request, self.success_message)
+        return redirect(self.get_success_url())
+
+
+class CatalogServiceUpdateMixin(ManagerRequiredMixin):
+    service_update = None
+    success_message = "تم التحديث بنجاح."
+
+    def form_valid(self, form):
+        try:
+            self.object = self.service_update(self.object, **form.cleaned_data)
+        except CatalogValidationError as exc:
+            form.add_error(exc.field, exc.message)
+            return self.form_invalid(form)
+        messages.success(self.request, self.success_message)
+        return redirect(self.get_success_url())
+
+
+class CatalogProtectedDeleteMixin(ManagerRequiredMixin):
+    service_delete = None
+    success_message = "تم الحذف بنجاح."
+    protected_redirect_url = None
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        try:
+            self.service_delete(self.object)
+        except CatalogProtectedError as exc:
+            messages.error(request, str(exc))
+            return redirect(self.protected_redirect_url or self.success_url)
+        messages.success(request, self.success_message)
+        return redirect(self.success_url)
+
+
+# ---------------------------------------------------------------------------
+# Dashboard
+# ---------------------------------------------------------------------------
+class CatalogDashboardView(ManagerRequiredMixin, TemplateView):
+    template_name = "catalog/dashboard.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "currencies_count": Currency.objects.count(),
+                "base_currency": Currency.objects.filter(is_base_currency=True).first(),
+                "exchange_rates_count": ExchangeRate.objects.count(),
+                "units_count": UnitOfMeasure.objects.count(),
+                "species_count": FishSpecies.objects.count(),
+                "active_species_count": FishSpecies.objects.filter(is_active=True).count(),
+                "sizes_count": Size.objects.count(),
+                "fish_sizes_count": FishSize.objects.count(),
+                "grades_count": FishGrade.objects.count(),
+                "active_grades_count": FishGrade.objects.filter(is_active=True).count(),
+                "products_count": Product.objects.count(),
+                "active_products_count": Product.objects.filter(is_active=True).count(),
+            }
+        )
+        return context
+
+
+# ---------------------------------------------------------------------------
+# Currency
+# ---------------------------------------------------------------------------
+class CurrencyListView(CatalogListMixin, ListView):
+    model = Currency
+    template_name = "catalog/currency_list.html"
+    context_object_name = "currencies"
+
+    def get_queryset(self):
+        qs = Currency.objects.order_by("-is_base_currency", "code")
+        q = (self.request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(Q(code__icontains=q) | Q(name__icontains=q) | Q(symbol__icontains=q))
+        is_base = _parse_bool_filter(self.request.GET.get("is_base"))
+        if is_base is not None:
+            qs = qs.filter(is_base_currency=is_base)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_base"] = self.request.GET.get("is_base", "")
+        return context
+
+
+class CurrencyDetailView(ManagerRequiredMixin, DetailView):
+    model = Currency
+    template_name = "catalog/currency_detail.html"
+    context_object_name = "currency"
+
+
+class CurrencyCreateView(CatalogServiceCreateMixin, CreateView):
+    model = Currency
+    form_class = CurrencyForm
+    template_name = "catalog/currency_form.html"
+    service_create = staticmethod(create_currency)
+    success_message = "تمت إضافة العملة بنجاح."
+    success_url = reverse_lazy("catalog:currency_list")
+
+
+class CurrencyUpdateView(CatalogServiceUpdateMixin, UpdateView):
+    model = Currency
+    form_class = CurrencyForm
+    template_name = "catalog/currency_form.html"
+    service_update = staticmethod(update_currency)
+    success_message = "تم تحديث بيانات العملة بنجاح."
+
+    def get_success_url(self):
+        return reverse("catalog:currency_detail", kwargs={"pk": self.object.pk})
+
+
+class CurrencyDeleteView(CatalogProtectedDeleteMixin, DeleteView):
+    model = Currency
+    template_name = "catalog/currency_confirm_delete.html"
+    context_object_name = "currency"
+    service_delete = staticmethod(delete_currency)
+    success_message = "تم حذف العملة بنجاح."
+    success_url = reverse_lazy("catalog:currency_list")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        obj = self.object
+        context["is_referenced"] = (
+            obj.exchange_rates_from.exists()
+            or obj.exchange_rates_to.exists()
+            or obj.customers.exists()
+            or obj.sales_invoices.exists()
+        )
+        return context
+
+
+# ---------------------------------------------------------------------------
+# ExchangeRate (Read & Create ONLY – immutable history)
+# ---------------------------------------------------------------------------
+class ExchangeRateListView(CatalogListMixin, ListView):
+    model = ExchangeRate
+    template_name = "catalog/exchange_rate_list.html"
+    context_object_name = "exchange_rates"
+
+    def get_queryset(self):
+        qs = ExchangeRate.objects.select_related("from_currency", "to_currency").order_by(
+            "-effective_at", "-id"
+        )
+        from_currency = self.request.GET.get("from_currency")
+        to_currency = self.request.GET.get("to_currency")
+        effective_from = parse_date(self.request.GET.get("effective_from") or "")
+        effective_to = parse_date(self.request.GET.get("effective_to") or "")
+
+        if from_currency and from_currency.isdigit():
+            qs = qs.filter(from_currency_id=int(from_currency))
+        if to_currency and to_currency.isdigit():
+            qs = qs.filter(to_currency_id=int(to_currency))
+        if effective_from:
+            qs = qs.filter(effective_at__date__gte=effective_from)
+        if effective_to:
+            qs = qs.filter(effective_at__date__lte=effective_to)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["currencies"] = Currency.objects.order_by("code")
+        context["selected_from_currency"] = self.request.GET.get("from_currency", "")
+        context["selected_to_currency"] = self.request.GET.get("to_currency", "")
+        context["effective_from"] = self.request.GET.get("effective_from", "")
+        context["effective_to"] = self.request.GET.get("effective_to", "")
+        return context
+
+
+class ExchangeRateDetailView(ManagerRequiredMixin, DetailView):
+    model = ExchangeRate
+    template_name = "catalog/exchange_rate_detail.html"
+    context_object_name = "exchange_rate"
+
+    def get_queryset(self):
+        return ExchangeRate.objects.select_related("from_currency", "to_currency")
+
+
+class ExchangeRateCreateView(CatalogServiceCreateMixin, CreateView):
+    model = ExchangeRate
+    form_class = ExchangeRateForm
+    template_name = "catalog/exchange_rate_form.html"
+    service_create = staticmethod(create_exchange_rate)
+    success_message = "تم تسجيل سعر الصرف التاريخي بنجاح."
+    success_url = reverse_lazy("catalog:exchange_rate_list")
+
+
+# ---------------------------------------------------------------------------
+# UnitOfMeasure
+# ---------------------------------------------------------------------------
+class UnitOfMeasureListView(CatalogListMixin, ListView):
+    model = UnitOfMeasure
+    template_name = "catalog/unit_list.html"
+    context_object_name = "units"
+
+    def get_queryset(self):
+        qs = UnitOfMeasure.objects.order_by("unit_type", "-is_base_unit", "code")
+        q = (self.request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(Q(code__icontains=q) | Q(name__icontains=q) | Q(symbol__icontains=q))
+        unit_type = (self.request.GET.get("unit_type") or "").strip().upper()
+        if unit_type in ("WEIGHT", "COUNT"):
+            qs = qs.filter(unit_type=unit_type)
+        is_base = _parse_bool_filter(self.request.GET.get("is_base"))
+        if is_base is not None:
+            qs = qs.filter(is_base_unit=is_base)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["unit_type"] = self.request.GET.get("unit_type", "")
+        context["is_base"] = self.request.GET.get("is_base", "")
+        return context
+
+
+class UnitOfMeasureDetailView(ManagerRequiredMixin, DetailView):
+    model = UnitOfMeasure
+    template_name = "catalog/unit_detail.html"
+    context_object_name = "unit"
+
+
+class UnitOfMeasureCreateView(CatalogServiceCreateMixin, CreateView):
+    model = UnitOfMeasure
+    form_class = UnitOfMeasureForm
+    template_name = "catalog/unit_form.html"
+    service_create = staticmethod(create_unit)
+    success_message = "تمت إضافة وحدة القياس بنجاح."
+    success_url = reverse_lazy("catalog:unit_list")
+
+
+class UnitOfMeasureUpdateView(CatalogServiceUpdateMixin, UpdateView):
+    model = UnitOfMeasure
+    form_class = UnitOfMeasureForm
+    template_name = "catalog/unit_form.html"
+    service_update = staticmethod(update_unit)
+    success_message = "تم تحديث وحدة القياس بنجاح."
+
+    def get_success_url(self):
+        return reverse("catalog:unit_detail", kwargs={"pk": self.object.pk})
+
+
+class UnitOfMeasureDeleteView(CatalogProtectedDeleteMixin, DeleteView):
+    model = UnitOfMeasure
+    template_name = "catalog/unit_confirm_delete.html"
+    context_object_name = "unit"
+    service_delete = staticmethod(delete_unit)
+    success_message = "تم حذف وحدة القياس بنجاح."
+    success_url = reverse_lazy("catalog:unit_list")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_referenced"] = self.object.fish_sizes.exists()
+        return context
+
+
+# ---------------------------------------------------------------------------
+# FishSpecies (Activate / Deactivate supported; no physical delete)
+# ---------------------------------------------------------------------------
+class FishSpeciesListView(CatalogListMixin, ListView):
+    model = FishSpecies
+    template_name = "catalog/species_list.html"
+    context_object_name = "species_list"
+
+    def get_queryset(self):
+        qs = FishSpecies.objects.order_by("-is_active", "name_ar")
+        q = (self.request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(
+                Q(code__icontains=q)
+                | Q(name_ar__icontains=q)
+                | Q(name_en__icontains=q)
+                | Q(scientific_name__icontains=q)
+            )
+        is_active = _parse_bool_filter(self.request.GET.get("is_active"))
+        if is_active is not None:
+            qs = qs.filter(is_active=is_active)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_active"] = self.request.GET.get("is_active", "")
+        return context
+
+
+class FishSpeciesDetailView(ManagerRequiredMixin, DetailView):
+    model = FishSpecies
+    template_name = "catalog/species_detail.html"
+    context_object_name = "species"
+
+
+class FishSpeciesCreateView(CatalogServiceCreateMixin, CreateView):
+    model = FishSpecies
+    form_class = FishSpeciesForm
+    template_name = "catalog/species_form.html"
+    service_create = staticmethod(create_species)
+    success_message = "تمت إضافة نوع السمك بنجاح."
+    success_url = reverse_lazy("catalog:species_list")
+
+
+class FishSpeciesUpdateView(CatalogServiceUpdateMixin, UpdateView):
+    model = FishSpecies
+    form_class = FishSpeciesForm
+    template_name = "catalog/species_form.html"
+    service_update = staticmethod(update_species)
+    success_message = "تم تحديث بيانات نوع السمك بنجاح."
+
+    def get_success_url(self):
+        return reverse("catalog:species_detail", kwargs={"pk": self.object.pk})
+
+
+@manager_required
+@require_POST
+def toggle_species_active_view(request, pk):
+    species = get_object_or_404(FishSpecies, pk=pk)
+    new_state = not species.is_active
+    set_species_active(species, new_state)
+    messages.success(
+        request,
+        "تم تفعيل نوع السمك بنجاح." if new_state else "تم تعطيل نوع السمك بنجاح.",
+    )
+    return redirect("catalog:species_detail", pk=species.pk)
+
+
+# ---------------------------------------------------------------------------
+# Size
+# ---------------------------------------------------------------------------
+class SizeListView(CatalogListMixin, ListView):
+    model = Size
+    template_name = "catalog/size_list.html"
+    context_object_name = "sizes"
+
+    def get_queryset(self):
+        qs = Size.objects.order_by("sort_order", "name_ar")
+        q = (self.request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(Q(code__icontains=q) | Q(name_ar__icontains=q))
+        return qs
+
+
+class SizeDetailView(ManagerRequiredMixin, DetailView):
+    model = Size
+    template_name = "catalog/size_detail.html"
+    context_object_name = "size"
+
+
+class SizeCreateView(CatalogServiceCreateMixin, CreateView):
+    model = Size
+    form_class = SizeForm
+    template_name = "catalog/size_form.html"
+    service_create = staticmethod(create_size)
+    success_message = "تمت إضافة المقاس بنجاح."
+    success_url = reverse_lazy("catalog:size_list")
+
+
+class SizeUpdateView(CatalogServiceUpdateMixin, UpdateView):
+    model = Size
+    form_class = SizeForm
+    template_name = "catalog/size_form.html"
+    service_update = staticmethod(update_size)
+    success_message = "تم تحديث بيانات المقاس بنجاح."
+
+    def get_success_url(self):
+        return reverse("catalog:size_detail", kwargs={"pk": self.object.pk})
+
+
+class SizeDeleteView(CatalogProtectedDeleteMixin, DeleteView):
+    model = Size
+    template_name = "catalog/size_confirm_delete.html"
+    context_object_name = "size"
+    service_delete = staticmethod(delete_size)
+    success_message = "تم حذف المقاس بنجاح."
+    success_url = reverse_lazy("catalog:size_list")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_referenced"] = self.object.fish_sizes.exists()
+        return context
+
+
+# ---------------------------------------------------------------------------
+# FishSize
+# ---------------------------------------------------------------------------
+class FishSizeListView(CatalogListMixin, ListView):
+    model = FishSize
+    template_name = "catalog/fish_size_list.html"
+    context_object_name = "fish_sizes"
+
+    def get_queryset(self):
+        qs = FishSize.objects.select_related(
+            "fish_species", "size", "unit_of_measure"
+        ).order_by("fish_species__name_ar", "size__sort_order")
+
+        fish_species = self.request.GET.get("fish_species")
+        size = self.request.GET.get("size")
+        if fish_species and fish_species.isdigit():
+            qs = qs.filter(fish_species_id=int(fish_species))
+        if size and size.isdigit():
+            qs = qs.filter(size_id=int(size))
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["species_options"] = FishSpecies.objects.order_by("name_ar")
+        context["size_options"] = Size.objects.order_by("sort_order", "name_ar")
+        context["selected_species"] = self.request.GET.get("fish_species", "")
+        context["selected_size"] = self.request.GET.get("size", "")
+        return context
+
+
+class FishSizeDetailView(ManagerRequiredMixin, DetailView):
+    model = FishSize
+    template_name = "catalog/fish_size_detail.html"
+    context_object_name = "fish_size"
+
+    def get_queryset(self):
+        return FishSize.objects.select_related("fish_species", "size", "unit_of_measure")
+
+
+class FishSizeCreateView(CatalogServiceCreateMixin, CreateView):
+    model = FishSize
+    form_class = FishSizeForm
+    template_name = "catalog/fish_size_form.html"
+    service_create = staticmethod(create_fish_size)
+    success_message = "تمت إضافة مقاس نوع السمك بنجاح."
+    success_url = reverse_lazy("catalog:fish_size_list")
+
+
+class FishSizeUpdateView(CatalogServiceUpdateMixin, UpdateView):
+    model = FishSize
+    form_class = FishSizeForm
+    template_name = "catalog/fish_size_form.html"
+    service_update = staticmethod(update_fish_size)
+    success_message = "تم تحديث مقاس نوع السمك بنجاح."
+
+    def get_success_url(self):
+        return reverse("catalog:fish_size_detail", kwargs={"pk": self.object.pk})
+
+
+class FishSizeDeleteView(CatalogProtectedDeleteMixin, DeleteView):
+    model = FishSize
+    template_name = "catalog/fish_size_confirm_delete.html"
+    context_object_name = "fish_size"
+    service_delete = staticmethod(delete_fish_size)
+    success_message = "تم حذف مقاس نوع السمك بنجاح."
+    success_url = reverse_lazy("catalog:fish_size_list")
+
+    def get_queryset(self):
+        return FishSize.objects.select_related("fish_species", "size", "unit_of_measure")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_referenced"] = self.object.products.exists()
+        return context
+
+
+# ---------------------------------------------------------------------------
+# FishGrade (Activate / Deactivate supported; no physical delete)
+# ---------------------------------------------------------------------------
+class FishGradeListView(CatalogListMixin, ListView):
+    model = FishGrade
+    template_name = "catalog/grade_list.html"
+    context_object_name = "grades"
+
+    def get_queryset(self):
+        qs = FishGrade.objects.order_by("-is_active", "sort_order", "name_ar")
+        q = (self.request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(Q(code__icontains=q) | Q(name_ar__icontains=q) | Q(description__icontains=q))
+        is_active = _parse_bool_filter(self.request.GET.get("is_active"))
+        if is_active is not None:
+            qs = qs.filter(is_active=is_active)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_active"] = self.request.GET.get("is_active", "")
+        return context
+
+
+class FishGradeDetailView(ManagerRequiredMixin, DetailView):
+    model = FishGrade
+    template_name = "catalog/grade_detail.html"
+    context_object_name = "grade"
+
+
+class FishGradeCreateView(CatalogServiceCreateMixin, CreateView):
+    model = FishGrade
+    form_class = FishGradeForm
+    template_name = "catalog/grade_form.html"
+    service_create = staticmethod(create_grade)
+    success_message = "تمت إضافة درجة الجودة بنجاح."
+    success_url = reverse_lazy("catalog:grade_list")
+
+
+class FishGradeUpdateView(CatalogServiceUpdateMixin, UpdateView):
+    model = FishGrade
+    form_class = FishGradeForm
+    template_name = "catalog/grade_form.html"
+    service_update = staticmethod(update_grade)
+    success_message = "تم تحديث درجة الجودة بنجاح."
+
+    def get_success_url(self):
+        return reverse("catalog:grade_detail", kwargs={"pk": self.object.pk})
+
+
+@manager_required
+@require_POST
+def toggle_grade_active_view(request, pk):
+    grade = get_object_or_404(FishGrade, pk=pk)
+    new_state = not grade.is_active
+    set_grade_active(grade, new_state)
+    messages.success(
+        request,
+        "تم تفعيل درجة الجودة بنجاح." if new_state else "تم تعطيل درجة الجودة بنجاح.",
+    )
+    return redirect("catalog:grade_detail", pk=grade.pk)
+
+
+# ---------------------------------------------------------------------------
+# Product (Activate / Deactivate supported; weight immutable once StockLot exists)
+# ---------------------------------------------------------------------------
+class ProductListView(CatalogListMixin, ListView):
+    model = Product
+    template_name = "catalog/product_list.html"
+    context_object_name = "products"
+
+    def get_queryset(self):
+        qs = Product.objects.select_related(
+            "fish_size",
+            "fish_size__fish_species",
+            "fish_size__size",
+            "fish_size__unit_of_measure",
+            "fish_grade",
+        ).order_by("-is_active", "code")
+
+        q = (self.request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(
+                Q(code__icontains=q)
+                | Q(description__icontains=q)
+                | Q(fish_size__fish_species__name_ar__icontains=q)
+                | Q(fish_size__size__name_ar__icontains=q)
+                | Q(fish_grade__name_ar__icontains=q)
+            )
+        fish_size = self.request.GET.get("fish_size")
+        fish_grade = self.request.GET.get("fish_grade")
+        if fish_size and fish_size.isdigit():
+            qs = qs.filter(fish_size_id=int(fish_size))
+        if fish_grade and fish_grade.isdigit():
+            qs = qs.filter(fish_grade_id=int(fish_grade))
+        is_active = _parse_bool_filter(self.request.GET.get("is_active"))
+        if is_active is not None:
+            qs = qs.filter(is_active=is_active)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["fish_size_options"] = FishSize.objects.select_related(
+            "fish_species", "size"
+        ).order_by("fish_species__name_ar", "size__sort_order")
+        context["grade_options"] = FishGrade.objects.order_by("sort_order", "name_ar")
+        context["selected_fish_size"] = self.request.GET.get("fish_size", "")
+        context["selected_fish_grade"] = self.request.GET.get("fish_grade", "")
+        context["is_active"] = self.request.GET.get("is_active", "")
+        return context
+
+
+class ProductDetailView(ManagerRequiredMixin, DetailView):
+    model = Product
+    template_name = "catalog/product_detail.html"
+    context_object_name = "product"
+
+    def get_queryset(self):
+        return Product.objects.select_related(
+            "fish_size",
+            "fish_size__fish_species",
+            "fish_size__size",
+            "fish_size__unit_of_measure",
+            "fish_grade",
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["has_stock_lots"] = product_has_stock_lots(self.object)
+        return context
+
+
+class ProductCreateView(CatalogServiceCreateMixin, CreateView):
+    model = Product
+    form_class = ProductForm
+    template_name = "catalog/product_form.html"
+    service_create = staticmethod(create_product)
+    success_message = "تمت إضافة المنتج بنجاح."
+    success_url = reverse_lazy("catalog:product_list")
+
+
+class ProductUpdateView(CatalogServiceUpdateMixin, UpdateView):
+    model = Product
+    form_class = ProductForm
+    template_name = "catalog/product_form.html"
+    service_update = staticmethod(update_product)
+    success_message = "تم تحديث بيانات المنتج بنجاح."
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["has_stock_lots"] = product_has_stock_lots(self.object)
+        return context
+
+    def get_success_url(self):
+        return reverse("catalog:product_detail", kwargs={"pk": self.object.pk})
+
+
+@manager_required
+@require_POST
+def toggle_product_active_view(request, pk):
+    product = get_object_or_404(Product, pk=pk)
+    new_state = not product.is_active
+    set_product_active(product, new_state)
+    messages.success(
+        request,
+        "تم تفعيل المنتج بنجاح." if new_state else "تم تعطيل المنتج بنجاح.",
+    )
+    return redirect("catalog:product_detail", pk=product.pk)

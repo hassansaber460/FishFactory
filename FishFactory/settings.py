@@ -38,7 +38,12 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-    'core'
+    'catalog',
+    'parties',
+    'inventory',
+    'accounts',
+    'receiving',
+    'sales'
 ]
 
 MIDDLEWARE = [
@@ -56,7 +61,7 @@ ROOT_URLCONF = 'FishFactory.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -67,7 +72,12 @@ TEMPLATES = [
         },
     },
 ]
+STATIC_URL = 'static/'
 
+STATICFILES_DIRS = [
+    BASE_DIR / 'static',
+]
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 WSGI_APPLICATION = 'FishFactory.wsgi.application'
 
 
@@ -122,3 +132,16 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+# --- automatic exchange-rate sync (catalog app) ---
+# Development: syncs in a background thread while `runserver` is running.
+EXCHANGE_RATE_AUTO_SYNC = True
+EXCHANGE_RATE_SYNC_INTERVAL_HOURS = 6   # minimum 1; provider updates daily
+# Production: run `python manage.py run_exchange_rate_scheduler` as its own process.
+
+# Sync as soon as a new Currency is added (works under runserver AND production servers).
+EXCHANGE_RATE_SYNC_ON_NEW_CURRENCY = True
+
+# Daily review thresholds (logged by the scheduler once per UTC day, or run
+# `python manage.py review_exchange_rates [--strict]` manually / from cron).
+EXCHANGE_RATE_STALE_DAYS = 2             # latest rate older than this -> issue
+EXCHANGE_RATE_MAX_DAILY_CHANGE = "0.05"  # 5% jump vs previous rate -> issue

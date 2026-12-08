@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل سعر الصرف #{{ exchange_rate.pk }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تفاصيل سعر الصرف (<span class="mono">{{ exchange_rate.from_currency.code }} ← {{ exchange_rate.to_currency.code }}</span>)</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:exchange_rate_list' %}" class="btn btn-secondary">عودة للسجل</a>
+    </div>
+</div>
+
+<div class="alert alert-info">
+    سجلات أسعار الصرف التاريخية محمية ولا يُسمح بتعديلها أو حذفها. لإدخال سعر جديد، أضف سجلاً جديداً بتاريخ سريان جديد.
+</div>
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">من عملة</div>
+            <div class="detail-value">{{ exchange_rate.from_currency.name }} (<span class="mono">{{ exchange_rate.from_currency.code }}</span>)</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">إلى عملة</div>
+            <div class="detail-value">{{ exchange_rate.to_currency.name }} (<span class="mono">{{ exchange_rate.to_currency.code }}</span>)</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">سعر الصرف</div>
+            <div class="detail-value mono">{{ exchange_rate.rate }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">تاريخ ووقت السريان</div>
+            <div class="detail-value" dir="ltr">{{ exchange_rate.effective_at|date:"Y-m-d H:i:s" }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">المصدر</div>
+            <div class="detail-value">{{ exchange_rate.source|default:"—" }}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

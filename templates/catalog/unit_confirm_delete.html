@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}حذف وحدة القياس: {{ unit.name }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">تأكيد حذف وحدة القياس</h1>
+</div>
+
+<div class="card">
+    {% if is_referenced %}
+        <div class="alert alert-warning">
+            تنبيه: وحدة القياس هذه مرتبطة بمقاسات أنواع السمك، ولن يُسمح بحذفها.
+        </div>
+    {% endif %}
+    <p>هل أنت متأكد من رغبتك في حذف وحدة القياس <strong>{{ unit.name }} (<span class="mono">{{ unit.code }}</span>)</strong>؟</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="actions-bar">
+            <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            <a href="{% url 'catalog:unit_detail' unit.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

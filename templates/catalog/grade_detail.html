@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل درجة الجودة: {{ grade.name_ar }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">درجة الجودة: {{ grade.name_ar }}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:grade_update' grade.pk %}" class="btn btn-primary">تعديل</a>
+        <form method="post" action="{% url 'catalog:grade_toggle_active' grade.pk %}" style="margin: 0;">
+            {% csrf_token %}
+            {% if grade.is_active %}
+                <button type="submit" class="btn btn-warning">تعطيل</button>
+            {% else %}
+                <button type="submit" class="btn btn-primary">تفعيل</button>
+            {% endif %}
+        </form>
+        <a href="{% url 'catalog:grade_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">الرمز</div>
+            <div class="detail-value mono">{{ grade.code }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الاسم بالعربية</div>
+            <div class="detail-value">{{ grade.name_ar }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">ترتيب العرض</div>
+            <div class="detail-value">{{ grade.sort_order }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الحالة</div>
+            <div class="detail-value">
+                {% if grade.is_active %}
+                    <span class="badge badge-success">نشط</span>
+                {% else %}
+                    <span class="badge badge-danger">معطل</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="detail-item" style="grid-column: 1 / -1;">
+            <div class="detail-label">الوصف</div>
+            <div class="detail-value">{{ grade.description|default:"—" }}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

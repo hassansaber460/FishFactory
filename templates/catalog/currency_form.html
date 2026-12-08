@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}تعديل عملة{% else %}إضافة عملة{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if object %}تعديل العملة: {{ object.code }}{% else %}إضافة عملة جديدة{% endif %}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:currency_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ البيانات</button>
+            <a href="{% if object %}{% url 'catalog:currency_detail' object.pk %}{% else %}{% url 'catalog:currency_list' %}{% endif %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

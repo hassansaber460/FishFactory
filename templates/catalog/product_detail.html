@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل المنتج: {{ product.code }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تفاصيل المنتج: <span class="mono">{{ product.code }}</span></h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:product_update' product.pk %}" class="btn btn-primary">تعديل</a>
+        <form method="post" action="{% url 'catalog:product_toggle_active' product.pk %}" style="margin: 0;">
+            {% csrf_token %}
+            {% if product.is_active %}
+                <button type="submit" class="btn btn-warning">تعطيل</button>
+            {% else %}
+                <button type="submit" class="btn btn-primary">تفعيل</button>
+            {% endif %}
+        </form>
+        <a href="{% url 'catalog:product_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+{% if has_stock_lots %}
+<div class="alert alert-info">
+    ملاحظة: هذا المنتج مرتبط بلوطات مخزون، لذلك فإن صافي وزن الصندوق (كجم) مقفل ولا يمكن تغييره.
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">كود المنتج</div>
+            <div class="detail-value mono">{{ product.code }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">نوع السمك</div>
+            <div class="detail-value">{{ product.fish_size.fish_species.name_ar }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">المقاس</div>
+            <div class="detail-value">{{ product.fish_size.size.name_ar }} ({{ product.fish_size.min_weight }}–{{ product.fish_size.max_weight }} {{ product.fish_size.unit_of_measure.symbol }})</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">درجة الجودة</div>
+            <div class="detail-value">{{ product.fish_grade.name_ar }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">صافي وزن الصندوق (كجم)</div>
+            <div class="detail-value mono">{{ product.net_weight_per_box }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الحالة</div>
+            <div class="detail-value">
+                {% if product.is_active %}
+                    <span class="badge badge-success">نشط</span>
+                {% else %}
+                    <span class="badge badge-danger">معطل</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="detail-item" style="grid-column: 1 / -1;">
+            <div class="detail-label">الوصف</div>
+            <div class="detail-value">{{ product.description|default:"—" }}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

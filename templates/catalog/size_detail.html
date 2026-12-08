@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل المقاس: {{ size.name_ar }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تفاصيل المقاس: {{ size.name_ar }}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:size_update' size.pk %}" class="btn btn-primary">تعديل</a>
+        <a href="{% url 'catalog:size_delete' size.pk %}" class="btn btn-danger">حذف</a>
+        <a href="{% url 'catalog:size_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">الرمز</div>
+            <div class="detail-value mono">{{ size.code }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الاسم بالعربية</div>
+            <div class="detail-value">{{ size.name_ar }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">ترتيب العرض</div>
+            <div class="detail-value">{{ size.sort_order }}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
