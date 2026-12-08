@@ -116,8 +116,15 @@ def update_product(
     )
 
     # Critical Product Rule: net_weight_per_box is immutable once StockLot records exist.
-    current_product = Product.objects.get(pk=product.pk)
-    if product_has_stock_lots(current_product) and weight != current_product.net_weight_per_box:
+    # Read the stored weight (the passed instance may already carry the new
+    # value, e.g. after ModelForm validation) and only look for StockLots when
+    # the weight actually changes: one query instead of two in the common case.
+    stored_weight = (
+        Product.objects.filter(pk=product.pk)
+        .values_list("net_weight_per_box", flat=True)
+        .get()
+    )
+    if weight != stored_weight and product_has_stock_lots(product):
         raise CatalogValidationError(
             "لا يمكن تغيير صافي وزن الصندوق (كجم) بعد ارتباط المنتج بلوطات مخزون.",
             field="net_weight_per_box",

@@ -5,7 +5,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">وحدات القياس</h1>
-        <p class="page-subtitle">إدارة وحدات الوزن والعدد المعتمدة (WEIGHT / COUNT)</p>
+        <p class="page-subtitle">إدارة وحدات الوزن والعدد والتعبئة المعتمدة (WEIGHT / COUNT / PACKAGING)</p>
     </div>
     <div class="actions-bar">
         <a href="{% url 'catalog:unit_create' %}" class="btn btn-primary">+ إضافة وحدة قياس</a>
@@ -22,8 +22,9 @@
             <label for="id_unit_type">نوع الوحدة</label>
             <select id="id_unit_type" name="unit_type" class="form-select">
                 <option value="">الكل</option>
-                <option value="WEIGHT" {% if unit_type == 'WEIGHT' %}selected{% endif %}>وزن (WEIGHT)</option>
-                <option value="COUNT" {% if unit_type == 'COUNT' %}selected{% endif %}>عدد (COUNT)</option>
+                {% for value, label in unit_type_choices %}
+                <option value="{{ value }}" {% if unit_type|upper == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
             </select>
         </div>
         <div class="filter-field">

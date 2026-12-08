@@ -25,7 +25,7 @@ SQLite limitations
 
 from decimal import Decimal, InvalidOperation
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import F, Q
@@ -266,6 +266,20 @@ class UnitOfMeasure(models.Model):
                         "لا يمكن تغيير الوحدة الأساسية أو نوعها "
                         "قبل معالجة وحدات القياس التابعة لها."
                     )
+
+            # FishSize weights must always be expressed in a WEIGHT unit, so a
+            # unit used by any FishSize cannot be re-typed away from WEIGHT.
+            if (
+                previous
+                and previous["unit_type"] != self.unit_type
+                and self.unit_type != self.UnitType.WEIGHT
+                and FishSize.objects.filter(unit_of_measure_id=self.pk).exists()
+            ):
+                errors.setdefault(
+                    "unit_type",
+                    "لا يمكن تغيير نوع وحدة القياس لارتباطها بمقاسات أنواع السمك "
+                    "التي تتطلب وحدة من نوع الوزن (WEIGHT).",
+                )
 
         if errors:
             raise ValidationError(errors)
@@ -555,8 +569,56 @@ class FishSize(models.Model):
             ),
         ]
 
+    # Single source of truth for the message, reused by the form and service.
+    UNIT_MUST_BE_WEIGHT_MESSAGE = (
+        "وحدة القياس لمقاس نوع السمك يجب أن تكون من نوع الوزن (WEIGHT)."
+    )
+
     def __str__(self):
         return f"{self.fish_species.name_ar}/{self.size_id}"
+
+    def clean(self):
+        """
+        Rules a constraint cannot express (the DB only guarantees min < max):
+
+        * min_weight / max_weight are weights, so unit_of_measure must be a
+          WEIGHT unit (cross-table rule, validated here and in form/service).
+        * min_weight >= 0 and max_weight > 0.
+        """
+        super().clean()
+        errors = {}
+
+        # Fields that failed clean_fields() keep their raw value, hence isinstance.
+        min_w, max_w = self.min_weight, self.max_weight
+        min_ok = isinstance(min_w, Decimal)
+        max_ok = isinstance(max_w, Decimal)
+        if min_ok and min_w < 0:
+            errors["min_weight"] = "الحد الأدنى للوزن لا يمكن أن يكون سالباً."
+        if max_ok and max_w <= 0:
+            errors["max_weight"] = "الحد الأقصى للوزن يجب أن يكون أكبر من صفر."
+        if min_ok and max_ok and min_w >= max_w and "min_weight" not in errors:
+            errors["min_weight"] = "يجب أن يكون الحد الأدنى للوزن أقل من الحد الأقصى للوزن."
+
+        if self.unit_of_measure_id is not None:
+            try:
+                # Free when the instance is already cached (assigned object or
+                # select_related); otherwise a single query.
+                unit = self.unit_of_measure
+            except ObjectDoesNotExist:
+                unit = None  # a missing row is reported by FK validation
+            if unit is not None and unit.unit_type != UnitOfMeasure.UnitType.WEIGHT:
+                errors["unit_of_measure"] = self.UNIT_MUST_BE_WEIGHT_MESSAGE
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        # Same strategy as the models above: normal saves are validated, so
+        # FishSize.objects.create(...) cannot store a non-WEIGHT unit.
+        # (bulk_create()/QuerySet.update() still bypass it; the unit-type rule
+        # is cross-table and cannot be a CHECK constraint.)
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
 
 class FishGrade(models.Model):
