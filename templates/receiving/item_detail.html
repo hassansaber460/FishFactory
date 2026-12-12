@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}بند فحص الجودة QII-{{ item.pk }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:batch_detail' item.quality_inspection.receiving_batch_id %}" class="mono">{{ item.quality_inspection.receiving_batch.batch_code }}</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:inspection_detail' item.quality_inspection_id %}" class="mono">QI-{{ item.quality_inspection_id }}</a>
+    <span class="sep">/</span>
+    <span class="current mono">QII-{{ item.pk }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">بند فحص الجودة: <span class="mono">QII-{{ item.pk }}</span> ({{ item.fish_species.name_ar }})</h1>
+        <p class="page-subtitle">فحص <a href="{% url 'receiving:inspection_detail' item.quality_inspection_id %}" class="mono">QI-{{ item.quality_inspection_id }}</a> | دفعة الاستلام <a href="{% url 'receiving:batch_detail' item.quality_inspection.receiving_batch_id %}" class="mono">{{ item.quality_inspection.receiving_batch.batch_code }}</a></p>
+    </div>
+    <div class="actions-bar">
+        {% if item.quality_inspection.receiving_batch.status == 'IN_PROGRESS' %}
+            <a href="{% url 'receiving:item_update' item.pk %}" class="btn btn-primary">تعديل</a>
+            {% if consumed_qty == 0 %}
+                <a href="{% url 'receiving:item_delete' item.pk %}" class="btn btn-danger">حذف</a>
+            {% endif %}
+        {% endif %}
+        <a href="{% url 'receiving:inspection_detail' item.quality_inspection_id %}" class="btn btn-secondary">عودة للفحص</a>
+    </div>
+</div>
+
+{% if item.quality_inspection.receiving_batch.status == 'COMPLETED' %}
+<div class="alert alert-success">
+    <div class="alert-body">دفعة الاستلام المرتبطة بهذا البند مكتملة ومقفلة؛ لا يمكن تعديل أو حذف البند بعد إتمام الدفعة.</div>
+</div>
+{% elif consumed_qty > 0 %}
+<div class="alert alert-info">
+    <div class="alert-body">هذا البند مستهلك منه في الإنتاج (<strong class="mono">{{ consumed_qty }}</strong> كجم)؛ نوع السمك والفحص مقفلان، والكمية المقبولة يجب ألا تقل عن <strong class="mono">{{ consumed_qty }}</strong> كجم.</div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">فحص الجودة</div>
+            <div class="detail-value mono"><a href="{% url 'receiving:inspection_detail' item.quality_inspection_id %}">QI-{{ item.quality_inspection_id }}</a></div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">دفعة الاستلام</div>
+            <div class="detail-value mono"><a href="{% url 'receiving:batch_detail' item.quality_inspection.receiving_batch_id %}">{{ item.quality_inspection.receiving_batch.batch_code }}</a></div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">نوع السمك</div>
+            <div class="detail-value">{{ item.fish_species.name_ar }} (<span class="mono">{{ item.fish_species.code }}</span>)</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الكمية المستلمة (كجم)</div>
+            <div class="detail-value mono">{{ item.received_quantity }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الكمية المقبولة (كجم)</div>
+            <div class="detail-value mono">{{ item.accepted_quantity }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الكمية المرفوضة (كجم)</div>
+            <div class="detail-value mono">{{ item.rejected_quantity }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">كمية الهالك (كجم)</div>
+            <div class="detail-value mono">{{ item.waste_quantity }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">المستهلك في الإنتاج (كجم)</div>
+            <div class="detail-value mono">{{ consumed_qty }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">المتاح للإنتاج (كجم)</div>
+            <div class="detail-value mono"><strong>{{ available_qty }}</strong></div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">سبب الرفض</div>
+            <div class="detail-value">{{ item.rejection_reason|default:"—" }}</div>
+        </div>
+        <div class="detail-item" style="grid-column: 1 / -1;">
+            <div class="detail-label">ملاحظات</div>
+            <div class="detail-value">{{ item.notes|default:"—" }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">دفعات الإنتاج المستهلكة من هذا البند</h2>
+    </div>
+    {% if production_inputs %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>دفعة الإنتاج</th>
+                <th>موقع التجميد</th>
+                <th>حالة الدفعة</th>
+                <th>الكمية المستخدمة (كجم)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pi in production_inputs %}
+            <tr>
+                <td class="mono"><a href="{% url 'inventory:batch_detail' pi.production_batch_id %}">{{ pi.production_batch.batch_code }}</a></td>
+                <td>{{ pi.production_batch.freezing_location.code }}</td>
+                <td><span class="badge badge-neutral">{{ pi.production_batch.get_status_display }}</span></td>
+                <td class="mono">{{ pi.quantity_used }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لم يُستهلك هذا البند في أي دفعة إنتاج بعد.</div>
+    {% endif %}
+</div>
+{% endblock %}

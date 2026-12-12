@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}اعتماد فاتورة البيع: {{ invoice.invoice_number }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="mono">{{ invoice.invoice_number }}</a>
+    <span class="sep">/</span>
+    <span class="current">اعتماد الفاتورة</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">اعتماد فاتورة البيع: <span class="mono">{{ invoice.invoice_number }}</span></h1>
+        <p class="page-subtitle">الاعتماد يثبّت الأسعار والبنود ويتيح صرف الكميات من المخزون دون خصم فوري للأرصدة</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">عودة للفاتورة</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="detail-list" style="margin-bottom: 1rem;">
+        <div class="detail-item">
+            <div class="detail-label">العميل</div>
+            <div class="detail-value">{{ invoice.customer.name }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">عدد البنود</div>
+            <div class="detail-value mono">{{ items_count }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">إجمالي الفاتورة</div>
+            <div class="detail-value mono">{{ invoice.total_amount }} {{ invoice.currency.code }}</div>
+        </div>
+    </div>
+
+    {% if items_count == 0 %}
+    <div class="alert alert-error"><div class="alert-body">لا يمكن اعتماد فاتورة بيع لا تحتوي على بنود منتجات.</div></div>
+    <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">رجوع</a>
+    {% else %}
+    <p>هل تريد اعتماد هذه الفاتورة الآن؟ بعد الاعتماد لن يمكن تعديل بنود الفاتورة أو مصروفاتها.</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="actions-bar">
+            <button type="submit" class="btn btn-primary">تأكيد اعتماد الفاتورة</button>
+            <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

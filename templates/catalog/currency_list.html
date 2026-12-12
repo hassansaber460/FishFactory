@@ -1,6 +1,16 @@
 {% extends "base.html" %}
 {% block title %}العملات - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <span class="current">العملات</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
@@ -9,6 +19,7 @@
     </div>
     <div class="actions-bar">
         <a href="{% url 'catalog:currency_create' %}" class="btn btn-primary">+ إضافة عملة</a>
+        <a href="{% url 'core:settings' %}" class="btn btn-outline">الإعدادات</a>
     </div>
 </div>
 
@@ -26,7 +37,7 @@
                 <option value="0" {% if is_base == '0' %}selected{% endif %}>عملات غير أساسية</option>
             </select>
         </div>
-        <button type="submit" class="btn btn-secondary">تصفية</button>
+        <button type="submit" class="btn btn-teal">تصفية</button>
         <a href="{% url 'catalog:currency_list' %}" class="btn btn-secondary">إعادة ضبط</a>
     </form>
 </div>
@@ -50,18 +61,18 @@
                 <td class="mono">{{ currency.code }}</td>
                 <td><a href="{% url 'catalog:currency_detail' currency.pk %}">{{ currency.name }}</a></td>
                 <td>{{ currency.symbol }}</td>
-                <td>{{ currency.decimal_places }}</td>
+                <td class="mono">{{ currency.decimal_places }}</td>
                 <td>
                     {% if currency.is_base_currency %}
                         <span class="badge badge-success">عملة أساسية</span>
                     {% else %}
-                        <span class="badge badge-muted">ثانوية</span>
+                        <span class="badge badge-neutral">ثانوية</span>
                     {% endif %}
                 </td>
                 <td>
                     <div class="actions-bar">
                         <a href="{% url 'catalog:currency_detail' currency.pk %}" class="btn btn-secondary btn-sm">عرض</a>
-                        <a href="{% url 'catalog:currency_update' currency.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                        <a href="{% url 'catalog:currency_update' currency.pk %}" class="btn btn-outline btn-sm">تعديل</a>
                         <a href="{% url 'catalog:currency_delete' currency.pk %}" class="btn btn-danger btn-sm">حذف</a>
                     </div>
                 </td>

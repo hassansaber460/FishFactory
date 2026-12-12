@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل الرصيد - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:balance_list' %}">أرصدة المستودعات</a>
+    <span class="sep">/</span>
+    <span class="current mono">{{ balance.stock_lot.lot_code }} @ {{ balance.storage_location.code }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">رصيد اللوط <span class="mono">{{ balance.stock_lot.lot_code }}</span> في <span class="mono">{{ balance.storage_location.code }}</span></h1>
+    </div>
+    <div class="actions-bar">
+        {% if balance.quantity_on_hand > 0 %}
+        <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ balance.stock_lot_id }}&from_location={{ balance.storage_location_id }}" class="btn btn-primary">تحويل من هذا الموقع</a>
+        {% endif %}
+        <a href="{% url 'inventory:balance_list' %}" class="btn btn-secondary">عودة للأرصدة</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">اللوط</div>
+            <div class="detail-value mono"><a href="{% url 'inventory:lot_detail' balance.stock_lot.pk %}">{{ balance.stock_lot.lot_code }}</a></div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">المنتج</div>
+            <div class="detail-value">{{ balance.stock_lot.product.code }} - {{ balance.stock_lot.product.fish_size.fish_species.name_ar }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">موقع التخزين</div>
+            <div class="detail-value">{{ balance.storage_location.code }} - {{ balance.storage_location.name }} ({{ balance.storage_location.get_location_type_display }})</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الرصيد المتاح (كجم)</div>
+            <div class="detail-value mono">{{ balance.quantity_on_hand }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">صافي دفتر الحركات (كجم)</div>
+            <div class="detail-value mono">{{ ledger_qty }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">حالة المطابقة</div>
+            <div class="detail-value">
+                {% if is_reconciled %}
+                    <span class="badge badge-success">مطابق لدفتر الحركات</span>
+                {% else %}
+                    <span class="badge badge-danger">غير مطابق</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">الحركات المرتبطة بهذا الرصيد</h2>
+    </div>
+    {% if movements %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>نوع الحركة</th>
+                <th>من موقع</th>
+                <th>إلى موقع</th>
+                <th>الكمية (كجم)</th>
+                <th>وقت الحدوث</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for mv in movements %}
+            <tr>
+                <td><a href="{% url 'inventory:movement_detail' mv.pk %}">#{{ mv.pk }}</a></td>
+                <td><span class="badge badge-primary">{{ mv.get_movement_type_display }}</span></td>
+                <td>{% if mv.from_location %}{{ mv.from_location.code }}{% else %}—{% endif %}</td>
+                <td>{% if mv.to_location %}{{ mv.to_location.code }}{% else %}—{% endif %}</td>
+                <td class="mono">{{ mv.quantity }}</td>
+                <td dir="ltr">{{ mv.occurred_at|date:"Y-m-d H:i" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد حركات مرتبطة بهذا الموقع واللوط.</div>
+    {% endif %}
+</div>
+{% endblock %}

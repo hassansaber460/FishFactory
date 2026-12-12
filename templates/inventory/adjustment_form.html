@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}تسوية مخزونية - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:movement_list' %}">سجل الحركات</a>
+    <span class="sep">/</span>
+    <span class="current">تسوية مخزونية</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تنفيذ تسوية مخزونية (ADJUSTMENT)</h1>
+        <p class="page-subtitle">إضافة أو خصم رصيد مخزوني عبر محرك الترحيل المركزي مع حماية الرصيد السالب</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:movement_list' %}" class="btn btn-secondary">عودة لسجل الحركات</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">ترحيل التسوية</button>
+            <a href="{% url 'inventory:movement_list' %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

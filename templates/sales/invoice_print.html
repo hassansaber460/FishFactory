@@ -1,0 +1,325 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>طباعة فاتورة البيع {{ invoice.invoice_number }} - ربوع الوطن لمصنع الأسماك</title>
+    <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261212c">
+    <style>
+        body {
+            background: #f1f5f9;
+            padding: 1.5rem;
+            color: #0f172a;
+        }
+        .print-sheet {
+            max-width: 960px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 2rem;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+        }
+        .print-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1.25rem;
+            border-bottom: 2px solid #0b4f6c;
+            padding-bottom: 1.15rem;
+            margin-bottom: 1.35rem;
+        }
+        .print-brand {
+            display: flex;
+            align-items: center;
+            gap: .85rem;
+        }
+        .print-brand img {
+            width: 56px;
+            height: 56px;
+            object-fit: contain;
+        }
+        .print-meta-box {
+            text-align: end;
+        }
+        .print-info-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: .85rem;
+            margin-bottom: 1.35rem;
+        }
+        .print-info-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: .75rem .9rem;
+        }
+        .print-info-label {
+            font-size: .78rem;
+            color: #64748b;
+            font-weight: 700;
+            margin-bottom: .25rem;
+        }
+        .print-info-value {
+            font-size: .95rem;
+            font-weight: 700;
+        }
+        .print-section-title {
+            font-size: 1.02rem;
+            font-weight: 800;
+            color: #0b4f6c;
+            margin: 1.35rem 0 .65rem;
+        }
+        .print-totals {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 1.25rem;
+        }
+        .print-totals-box {
+            width: 100%;
+            max-width: 360px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .print-totals-row {
+            display: flex;
+            justify-content: space-between;
+            padding: .65rem .95rem;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: .92rem;
+        }
+        .print-totals-row.grand {
+            background: #f0f9ff;
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #0b4f6c;
+            border-bottom: 0;
+        }
+        .print-terms-box {
+            margin-top: 1.35rem;
+            padding: .95rem 1.1rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            background: #f8fafc;
+        }
+        .print-signatures {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1.5rem;
+            margin-top: 2.25rem;
+            padding-top: 1rem;
+            border-top: 1px dashed #cbd5e1;
+            text-align: center;
+            font-size: .88rem;
+            color: #475569;
+        }
+        @media (max-width: 720px) {
+            .print-info-grid,
+            .print-signatures {
+                grid-template-columns: 1fr;
+            }
+            .print-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .print-meta-box {
+                text-align: start;
+            }
+        }
+        @media print {
+            body {
+                background: #ffffff;
+                padding: 0;
+            }
+            .print-sheet {
+                max-width: none;
+                border: 0;
+                box-shadow: none;
+                padding: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="actions-bar no-print" style="max-width: 960px; margin: 0 auto 1rem; justify-content: space-between;">
+        <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">عودة لتفاصيل الفاتورة</a>
+        <button type="button" onclick="window.print()" class="btn btn-primary">🖨️ طباعة الآن</button>
+    </div>
+
+    <div class="print-sheet">
+        <header class="print-header">
+            <div class="print-brand">
+                <svg width="52" height="52" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <circle cx="32" cy="32" r="29" fill="#072530" stroke="#15A39B" stroke-width="2.5"/>
+                    <path d="M14 32C21 20 38 19 49 30C38 40 21 37 14 32Z" fill="#15A39B" stroke="#fff" stroke-width="1.8"/>
+                    <path d="M48 30L55 23V37L48 30Z" fill="#B9DFD8"/>
+                    <circle cx="24" cy="28" r="2" fill="#fff"/>
+                    <path d="M12 44C19 40 27 45 35 41C42 38 47 42 53 40" stroke="#B9DFD8" stroke-width="2.2" stroke-linecap="round"/>
+                </svg>
+                <div>
+                    <div style="font-size: 1.25rem; font-weight: 800; color: #0b4f6c;">ربوع الوطن — مصنع الأسماك</div>
+                    <div style="font-size: .85rem; color: #475569;">فاتورة بيع {% if invoice.sale_type == 'EXPORT' %}تصدير{% else %}محلية{% endif %}</div>
+                </div>
+            </div>
+            <div class="print-meta-box">
+                <div style="font-size: .82rem; color: #64748b;">رقم الفاتورة</div>
+                <div class="mono" style="font-size: 1.25rem; font-weight: 800;">{{ invoice.invoice_number }}</div>
+                <div style="font-size: .82rem; color: #475569;">الحالة: <strong>{{ invoice.get_status_display }}</strong></div>
+            </div>
+        </header>
+
+        <section class="print-info-grid">
+            <div class="print-info-card">
+                <div class="print-info-label">العميل</div>
+                <div class="print-info-value">{{ invoice.customer.name }} (<span class="mono">{{ invoice.customer.code }}</span>)</div>
+            </div>
+            <div class="print-info-card">
+                <div class="print-info-label">تاريخ الفاتورة / الاستحقاق</div>
+                <div class="print-info-value" dir="ltr">
+                    {{ invoice.invoice_date|date:"Y-m-d H:i" }}
+                    {% if invoice.due_date %} — {{ invoice.due_date|date:"Y-m-d" }}{% endif %}
+                </div>
+            </div>
+            <div class="print-info-card">
+                <div class="print-info-label">العملة وسعر الصرف</div>
+                <div class="print-info-value mono">{{ invoice.currency.code }} (سعر الصرف: {{ invoice.exchange_rate }})</div>
+            </div>
+            <div class="print-info-card">
+                <div class="print-info-label">نوع البيع</div>
+                <div class="print-info-value">{{ invoice.get_sale_type_display }}</div>
+            </div>
+            <div class="print-info-card">
+                <div class="print-info-label">الوجهة / الحاوية / إنكوترمز</div>
+                <div class="print-info-value">
+                    {{ invoice.destination_country|default:"—" }} /
+                    <span class="mono">{{ invoice.container_number|default:"—" }}</span> /
+                    <span class="mono">{{ invoice.incoterm|default:"—" }}</span>
+                </div>
+            </div>
+            <div class="print-info-card">
+                <div class="print-info-label">الاعتماد</div>
+                <div class="print-info-value">
+                    {% if invoice.approved_by %}
+                        {{ invoice.approved_by.full_name|default:invoice.approved_by.username }}
+                        ({{ invoice.approved_at|date:"Y-m-d H:i" }})
+                    {% else %}غير معتمدة بعد{% endif %}
+                </div>
+            </div>
+        </section>
+
+        <h2 class="print-section-title">بنود المنتجات</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>المنتج والمواصفات</th>
+                    <th>اللوط / الثلاجة</th>
+                    <th>الكمية (كجم)</th>
+                    <th>سعر الوحدة</th>
+                    <th>الخصم</th>
+                    <th>الإجمالي ({{ invoice.currency.code }})</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td class="mono">{{ forloop.counter }}</td>
+                    <td>
+                        <span class="mono">{{ item.product.code }}</span> —
+                        {{ item.product.fish_size.fish_species.name_ar }}
+                        ({{ item.product.fish_size.size.name_ar }} / {{ item.product.fish_grade.name_ar }})
+                    </td>
+                    <td>
+                        {% if item.stock_lot or item.storage_location %}
+                            {% if item.stock_lot %}<span class="mono">{{ item.stock_lot.lot_code }}</span>{% endif %}
+                            {% if item.storage_location %} / <span class="mono">{{ item.storage_location.code }}</span>{% endif %}
+                        {% else %}—{% endif %}
+                    </td>
+                    <td class="mono">{{ item.quantity }}</td>
+                    <td class="mono">{{ item.unit_price }}</td>
+                    <td class="mono">{{ item.discount_amount }}</td>
+                    <td class="mono"><strong>{{ item.line_total }}</strong></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" style="text-align: center;">لا توجد بنود مسجلة في الفاتورة.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if expenses %}
+        <h2 class="print-section-title">المصروفات الإضافية</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>نوع المصروف</th>
+                    <th>الكمية</th>
+                    <th>سعر الوحدة</th>
+                    <th>الإجمالي ({{ invoice.currency.code }})</th>
+                    <th>ملاحظات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for exp in expenses %}
+                <tr>
+                    <td>{{ exp.expense_type.name_ar }} (<span class="mono">{{ exp.expense_type.code }}</span>)</td>
+                    <td class="mono">{{ exp.quantity }}</td>
+                    <td class="mono">{{ exp.unit_price }}</td>
+                    <td class="mono"><strong>{{ exp.line_total }}</strong></td>
+                    <td>{{ exp.notes|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        <div class="print-totals">
+            <div class="print-totals-box">
+                <div class="print-totals-row">
+                    <span>المجموع الفرعي للبنود</span>
+                    <strong class="mono">{{ invoice.subtotal_amount }} {{ invoice.currency.symbol }}</strong>
+                </div>
+                <div class="print-totals-row">
+                    <span>إجمالي المصروفات الإضافية</span>
+                    <strong class="mono">{{ invoice.additional_expense_total }} {{ invoice.currency.symbol }}</strong>
+                </div>
+                <div class="print-totals-row grand">
+                    <span>الإجمالي النهائي للفاتورة</span>
+                    <span class="mono">{{ invoice.total_amount }} {{ invoice.currency.symbol }}</span>
+                </div>
+            </div>
+        </div>
+
+        <section class="print-terms-box">
+            <div class="print-info-label">شروط التسليم</div>
+            {% if delivery_terms_list %}
+                <ul style="margin: .35rem 0 0; padding-inline-start: 1.25rem;">
+                    {% for term in delivery_terms_list %}
+                    <li style="margin-bottom: .25rem;">
+                        <strong>{{ term.name_ar }}</strong>
+                        {% if term.description %}<span style="color: #475569;"> — {{ term.description }}</span>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p style="margin: .3rem 0 0; color: #64748b; font-weight: 600;">لا توجد شروط تسليم</p>
+            {% endif %}
+            {% if invoice.notes %}
+            <div style="margin-top: .85rem; padding-top: .7rem; border-top: 1px solid #e2e8f0;">
+                <div class="print-info-label">ملاحظات الفاتورة</div>
+                <div>{{ invoice.notes }}</div>
+            </div>
+            {% endif %}
+        </section>
+
+        <footer class="print-signatures">
+            <div>إعداد الفاتورة<br><br>....................</div>
+            <div>الاعتماد والمراجعة<br><br>....................</div>
+            <div>استلام العميل / المستلم<br><br>....................</div>
+        </footer>
+    </div>
+</body>
+</html>

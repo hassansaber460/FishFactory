@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}فواتير البيع - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:dashboard' %}">المبيعات والتصدير</a>
+    <span class="sep">/</span>
+    <span class="current">فواتير البيع</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">فواتير البيع والتصدير</h1>
+        <p class="page-subtitle">فواتير البيع المحلي والتصدير وحالات الاعتماد والصرف المخزوني</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:invoice_create' %}" class="btn btn-primary">+ فاتورة بيع جديدة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث برقم الفاتورة أو العميل أو الحاوية أو بلد الوجهة">
+        </div>
+        <div class="filter-field">
+            <label for="id_status">الحالة</label>
+            <select id="id_status" name="status" class="form-select">
+                <option value="">الكل</option>
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_sale_type">نوع البيع</label>
+            <select id="id_sale_type" name="sale_type" class="form-select">
+                <option value="">الكل</option>
+                {% for val, label in sale_type_choices %}
+                <option value="{{ val }}" {% if selected_sale_type == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_customer">العميل</label>
+            <select id="id_customer" name="customer" class="form-select">
+                <option value="">الكل</option>
+                {% for cust in customer_options %}
+                <option value="{{ cust.pk }}" {% if selected_customer == cust.pk|stringformat:"s" %}selected{% endif %}>{{ cust.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_currency">العملة</label>
+            <select id="id_currency" name="currency" class="form-select">
+                <option value="">الكل</option>
+                {% for cur in currency_options %}
+                <option value="{{ cur.pk }}" {% if selected_currency == cur.pk|stringformat:"s" %}selected{% endif %}>{{ cur.code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_date_from">من تاريخ</label>
+            <input id="id_date_from" type="date" name="date_from" value="{{ date_from }}" class="form-control">
+        </div>
+        <div class="filter-field">
+            <label for="id_date_to">إلى تاريخ</label>
+            <input id="id_date_to" type="date" name="date_to" value="{{ date_to }}" class="form-control">
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'sales:invoice_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if invoices %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>رقم الفاتورة</th>
+                <th>العميل</th>
+                <th class="col-hide-tablet">نوع البيع</th>
+                <th class="col-hide-tablet">تاريخ الفاتورة</th>
+                <th class="col-hide-tablet">العملة</th>
+                <th class="col-hide-tablet">البنود</th>
+                <th>الإجمالي</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inv in invoices %}
+            <tr>
+                <td class="mono"><a href="{% url 'sales:invoice_detail' inv.pk %}">{{ inv.invoice_number }}</a></td>
+                <td><a href="{% url 'parties:customer_detail' inv.customer_id %}">{{ inv.customer.name }}</a></td>
+                <td class="col-hide-tablet">{{ inv.get_sale_type_display }}</td>
+                <td dir="ltr" class="col-hide-tablet">{{ inv.invoice_date|date:"Y-m-d H:i" }}</td>
+                <td class="mono col-hide-tablet">{{ inv.currency.code }}</td>
+                <td class="mono col-hide-tablet">{{ inv.items_count }}</td>
+                <td class="mono"><strong>{{ inv.total_amount }}</strong></td>
+                <td>
+                    {% if inv.status == 'APPROVED' %}
+                        <span class="badge badge-success">{{ inv.get_status_display }}</span>
+                    {% elif inv.status == 'CANCELLED' %}
+                        <span class="badge badge-danger">{{ inv.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge badge-warning">{{ inv.get_status_display }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'sales:invoice_detail' inv.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        {% if inv.status == 'DRAFT' %}
+                        <a href="{% url 'sales:invoice_update' inv.pk %}" class="btn btn-outline btn-sm">تعديل</a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد فواتير بيع مطابقة لمعايير البحث.</div>
+    {% endif %}
+</div>
+{% endblock %}

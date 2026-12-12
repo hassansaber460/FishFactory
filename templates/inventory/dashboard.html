@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}لوحة الإنتاج والتجميد والمخزون - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <span class="current">الإنتاج والتجميد والمخزون</span>
+</nav>
+{% endblock %}
+
+{% block workflow_stepper %}
+<div class="workflow-stepper" aria-label="سير الإنتاج والتخزين">
+    <div class="step-pill is-done">
+        <span class="step-num">1</span>
+        <div class="step-meta">
+            <span class="step-title">مدخلات مقبولة</span>
+            <span class="step-sub">من دفعات الاستلام المكتملة</span>
+        </div>
+    </div>
+    <div class="step-pill is-current">
+        <span class="step-num">2</span>
+        <div class="step-meta">
+            <span class="step-title">الإنتاج والتجميد</span>
+            <span class="step-sub">توازن الكتلة وأوقات التجميد</span>
+        </div>
+    </div>
+    <div class="step-pill">
+        <span class="step-num">3</span>
+        <div class="step-meta">
+            <span class="step-title">لوطات المخزون</span>
+            <span class="step-sub">ترحيل أولي إلى الفريزر</span>
+        </div>
+    </div>
+    <div class="step-pill">
+        <span class="step-num">4</span>
+        <div class="step-meta">
+            <span class="step-title">التخزين المبرد والصرف</span>
+            <span class="step-sub">التحويل لغرف التبريد والبيع</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">لوحة الإنتاج والتجميد والمخزون</h1>
+        <p class="page-subtitle">متابعة دفعات الإنتاج والتجميد، اللوطات النهائية، الأرصدة الفعلية، وسجل الحركات</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:cold_storage_3d' %}" class="btn btn-primary">عرض الثلاجات 3D</a>
+        <a href="{% url 'inventory:batch_create' %}" class="btn btn-teal">+ دفعة إنتاج جديدة</a>
+        <a href="{% url 'inventory:transfer_create' %}" class="btn btn-secondary">تحويل لغرف التبريد</a>
+        <a href="{% url 'inventory:sale_issue_create' %}" class="btn btn-outline">صرف مبيعات</a>
+        <a href="{% url 'inventory:adjustment_create' %}" class="btn btn-outline">تسوية مخزونية</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card stat-navy">
+        <div class="stat-label">دفعات الإنتاج والتجميد</div>
+        <div class="stat-value mono">{{ batches_total }}</div>
+        <div class="stat-hint">قيد التنفيذ: {{ batches_in_progress }} | مكتملة: {{ batches_completed }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'inventory:batch_list' %}" class="btn btn-sm btn-secondary">عرض الدفعات</a>
+            <a href="{% url 'inventory:batch_create' %}" class="btn btn-sm btn-primary">+ إنشاء</a>
+        </div>
+    </div>
+
+    <div class="stat-card stat-turquoise">
+        <div class="stat-label">لوطات المخزون</div>
+        <div class="stat-value mono">{{ lots_total }}</div>
+        <div class="stat-hint">المتاحة للبيع: {{ lots_available }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'inventory:lot_list' %}" class="btn btn-sm btn-secondary">عرض اللوطات</a>
+        </div>
+    </div>
+
+    <div class="stat-card stat-success">
+        <div class="stat-label">الأرصدة الفعلية (كجم)</div>
+        <div class="stat-value mono">{{ total_on_hand }}</div>
+        <div class="stat-hint">سجلات برصيد موجب: {{ balances_count }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'inventory:balance_list' %}" class="btn btn-sm btn-secondary">عرض الأرصدة</a>
+            <a href="{% url 'inventory:transfer_create' %}" class="btn btn-sm btn-teal">نقل/تخزين</a>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-label">سجل حركات المخزون</div>
+        <div class="stat-value mono">{{ movements_count }}</div>
+        <div class="stat-hint">دفتر أستاذ غير قابل للتعديل</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'inventory:movement_list' %}" class="btn btn-sm btn-secondary">عرض الحركات</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

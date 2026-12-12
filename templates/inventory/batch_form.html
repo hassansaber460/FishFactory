@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}إنشاء دفعة إنتاج{% else %}تعديل دفعة إنتاج{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:batch_list' %}">دفعات الإنتاج</a>
+    <span class="sep">/</span>
+    <span class="current">{% if is_create %}دفعة إنتاج جديدة{% else %}{{ batch.batch_code }}{% endif %}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if is_create %}إنشاء دفعة إنتاج جديدة{% else %}تعديل دفعة الإنتاج: <span class="mono">{{ batch.batch_code }}</span>{% endif %}</h1>
+        <p class="page-subtitle">حدد رقم الدفعة وموقع الفريزر المعتمد، ثم أضف مدخلات الأسماك المقبولة من الاستلام</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:storage_location_list' %}" class="btn btn-outline">مواقع الفريزر (الإعدادات)</a>
+        <a href="{% if batch %}{% url 'inventory:batch_detail' batch.pk %}{% else %}{% url 'inventory:batch_list' %}{% endif %}" class="btn btn-secondary">عودة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ ومتابعة لإضافة المدخلات</button>
+            <a href="{% if batch %}{% url 'inventory:batch_detail' batch.pk %}{% else %}{% url 'inventory:batch_list' %}{% endif %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const startEl = document.getElementById("id_started_at");
+    const expEl = document.getElementById("id_expected_freezing_ended_at");
+    if (!startEl || !expEl || expEl.disabled) return;
+    let manualOverride = false;
+    expEl.addEventListener("input", function () { manualOverride = true; });
+    startEl.addEventListener("change", function () {
+        if (manualOverride || !startEl.value) return;
+        const dt = new Date(startEl.value);
+        if (isNaN(dt.getTime())) return;
+        dt.setHours(dt.getHours() + 8);
+        const pad = function (n) { return String(n).padStart(2, "0"); };
+        expEl.value = dt.getFullYear() + "-" + pad(dt.getMonth() + 1) + "-" + pad(dt.getDate()) + "T" + pad(dt.getHours()) + ":" + pad(dt.getMinutes());
+    });
+});
+</script>
+{% endblock %}

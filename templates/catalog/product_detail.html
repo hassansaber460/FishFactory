@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}تفاصيل المنتج: {{ product.code }} - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:product_list' %}">المنتجات</a>
+    <span class="sep">/</span>
+    <span class="current mono">{{ product.code }}</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
@@ -22,7 +34,7 @@
 
 {% if has_stock_lots %}
 <div class="alert alert-info">
-    ملاحظة: هذا المنتج مرتبط بلوطات مخزون، لذلك فإن صافي وزن الصندوق (كجم) مقفل ولا يمكن تغييره.
+    <div class="alert-body">ملاحظة: هذا المنتج مرتبط بلوطات مخزون، لذلك فإن صافي وزن الصندوق (كجم) مقفل ولا يمكن تغييره.</div>
 </div>
 {% endif %}
 
@@ -38,7 +50,7 @@
         </div>
         <div class="detail-item">
             <div class="detail-label">المقاس</div>
-            <div class="detail-value">{{ product.fish_size.size.name_ar }} ({{ product.fish_size.min_weight }}–{{ product.fish_size.max_weight }} {{ product.fish_size.unit_of_measure.symbol }})</div>
+            <div class="detail-value">{{ product.fish_size.size.name_ar }} (<span class="mono">{{ product.fish_size.min_weight }}&ndash;{{ product.fish_size.max_weight }} {{ product.fish_size.unit_of_measure.symbol }}</span>)</div>
         </div>
         <div class="detail-item">
             <div class="detail-label">درجة الجودة</div>

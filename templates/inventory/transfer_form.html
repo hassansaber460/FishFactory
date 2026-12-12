@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}تحويل مخزوني - ربوع الوطن ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:dashboard' %}">الإنتاج والمخزون</a>
+    <span class="sep">/</span>
+    <span class="current">تحويل مخزوني</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تنفيذ تحويل مخزوني (TRANSFER)</h1>
+        <p class="page-subtitle">نقل لوطات الأسماك المجمدة من الفريزر إلى غرف التبريد ومواضع التخزين المعتمدة مع التحقق من السعة</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:balance_list' %}" class="btn btn-outline">الأرصدة الحالية</a>
+        <a href="{% url 'inventory:movement_list' %}" class="btn btn-secondary">عودة لسجل الحركات</a>
+    </div>
+</div>
+
+<div id="transfer-capacity-alert" class="alert alert-info" style="display: none;">
+    <div class="alert-body" id="transfer-capacity-text"></div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">ترحيل التحويل المخزوني</button>
+            <a href="{% url 'inventory:movement_list' %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+
+{% if location_capacities %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title"><i data-feather="thermometer"></i> غرف التبريد ومواقع التخزين — انقر لاختيار الوجهة</h2>
+        <a href="{% url 'catalog:storage_location_list' %}" class="btn btn-sm btn-outline">إدارة المواقع والسعات</a>
+    </div>
+    <div class="capacity-cards-grid">
+        {% for item in location_capacities %}
+        <div class="capacity-card is-selectable pick-to-location"
+             data-loc-id="{{ item.location.pk }}"
+             data-loc-label="{{ item.location.code }} - {{ item.location.name }}"
+             data-remaining="{% if item.remaining_kg is not None %}{{ item.remaining_kg }}{% endif %}">
+            <div class="capacity-card-head">
+                <span class="mono">{{ item.location.code }} - {{ item.location.name }}</span>
+                <span class="badge badge-neutral">{{ item.location.get_location_type_display }}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 0.4rem;">
+                <span>المشغول: <strong class="mono">{{ item.used_kg }}</strong> كجم</span>
+                <span class="mono">
+                    {% if item.capacity_kg is not None %}المتبقي: {{ item.remaining_kg }} / {{ item.capacity_kg }} كجم{% else %}سعة مفتوحة{% endif %}
+                </span>
+            </div>
+            {% if item.percent is not None %}
+            <div class="progress-track" style="margin-bottom: 0.55rem;">
+                <div class="progress-fill {% if item.percent >= 95 %}is-full{% elif item.percent >= 80 %}is-high{% endif %}" style="width: {{ item.percent }}%;"></div>
+            </div>
+            {% endif %}
+            <button type="button" class="btn btn-sm btn-secondary" style="width: 100%;">تحديد كوجهة نقل</button>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const toSel = document.getElementById("id_to_location");
+    const qtyInp = document.getElementById("id_quantity");
+    const alertBox = document.getElementById("transfer-capacity-alert");
+    const alertTxt = document.getElementById("transfer-capacity-text");
+    const cards = Array.from(document.querySelectorAll(".pick-to-location"));
+    const locMap = {};
+
+    cards.forEach(function (card) {
+        locMap[card.dataset.locId] = {
+            label: card.dataset.locLabel || "",
+            rem: card.dataset.remaining === "" ? null : parseFloat(card.dataset.remaining)
+        };
+        card.addEventListener("click", function () {
+            if (toSel) {
+                toSel.value = card.dataset.locId;
+                toSel.dispatchEvent(new Event("change"));
+            }
+        });
+    });
+
+    function refreshCapacityHint() {
+        if (!toSel || !alertBox || !alertTxt) return;
+        cards.forEach(function (c) {
+            c.classList.toggle("is-selected", c.dataset.locId === toSel.value);
+        });
+        const info = locMap[toSel.value];
+        if (!info) {
+            alertBox.style.display = "none";
+            return;
+        }
+        const qty = qtyInp ? (parseFloat(qtyInp.value) || 0) : 0;
+        alertBox.style.display = "flex";
+        alertBox.classList.remove("alert-info", "alert-success", "alert-warning", "alert-error");
+        if (info.rem === null) {
+            alertBox.classList.add("alert-info");
+            alertTxt.textContent = "الوجهة المحددة: " + info.label + " (سعة تخزين غير محددة).";
+        } else if (qty > info.rem + 0.0005) {
+            alertBox.classList.add("alert-error");
+            alertTxt.textContent = "تحذير سعة: الكمية المطلوبة (" + qty.toFixed(3) + " كجم) تتجاوز السعة المتبقية في " + info.label + " (" + info.rem.toFixed(3) + " كجم).";
+        } else {
+            alertBox.classList.add("alert-success");
+            alertTxt.textContent = "الوجهة المحددة: " + info.label + " — السعة المتبقية المتاحة: " + info.rem.toFixed(3) + " كجم.";
+        }
+    }
+
+    if (toSel) toSel.addEventListener("change", refreshCapacityHint);
+    if (qtyInp) {
+        qtyInp.addEventListener("input", refreshCapacityHint);
+        qtyInp.addEventListener("change", refreshCapacityHint);
+    }
+    refreshCapacityHint();
+});
+</script>
+{% endblock %}

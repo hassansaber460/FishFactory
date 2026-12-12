@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}دفعات الإنتاج والتجميد - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:dashboard' %}">الإنتاج والمخزون</a>
+    <span class="sep">/</span>
+    <span class="current">دفعات الإنتاج</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">دفعات الإنتاج والتجميد</h1>
+        <p class="page-subtitle">إدارة مدخلات الأسماك المقبولة، توازن الكتلة، وإنتاج اللوطات المجمدة</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:batch_create' %}" class="btn btn-primary">+ دفعة إنتاج جديدة</a>
+        <a href="{% url 'receiving:item_list' %}?available_only=1" class="btn btn-outline">الكميات المتاحة من الاستلام</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث برقم الدفعة أو الملاحظات">
+        </div>
+        <div class="filter-field">
+            <label for="id_status">الحالة</label>
+            <select id="id_status" name="status" class="form-select">
+                <option value="">الكل</option>
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_freezing_location">موقع التجميد</label>
+            <select id="id_freezing_location" name="freezing_location" class="form-select">
+                <option value="">الكل</option>
+                {% for loc in freezer_locations %}
+                <option value="{{ loc.pk }}" {% if selected_location == loc.pk|stringformat:"s" %}selected{% endif %}>{{ loc.code }} - {{ loc.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'inventory:batch_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if batches %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>رقم الدفعة</th>
+                <th>موقع التجميد</th>
+                <th>وقت البدء</th>
+                <th class="col-hide-tablet">وقت الانتهاء</th>
+                <th class="col-hide-tablet">كمية الهالك (كجم)</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for batch in batches %}
+            <tr>
+                <td class="mono"><a href="{% url 'inventory:batch_detail' batch.pk %}">{{ batch.batch_code }}</a></td>
+                <td>{{ batch.freezing_location.code }} - {{ batch.freezing_location.name }}</td>
+                <td dir="ltr">{{ batch.started_at|date:"Y-m-d H:i" }}</td>
+                <td dir="ltr" class="col-hide-tablet">{% if batch.ended_at %}{{ batch.ended_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+                <td class="mono col-hide-tablet">{{ batch.waste_quantity }}</td>
+                <td>
+                    {% if batch.status == 'COMPLETED' %}
+                        <span class="badge badge-success">{{ batch.get_status_display }}</span>
+                    {% elif batch.status == 'CANCELLED' %}
+                        <span class="badge badge-danger">{{ batch.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge badge-warning">{{ batch.get_status_display }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'inventory:batch_detail' batch.pk %}" class="btn btn-secondary btn-sm">متابعة</a>
+                        {% if batch.status == 'IN_PROGRESS' %}
+                        <a href="{% url 'inventory:batch_input_create' batch.pk %}" class="btn btn-outline btn-sm">+ مدخل</a>
+                        <a href="{% url 'inventory:batch_complete' batch.pk %}" class="btn btn-primary btn-sm">إتمام</a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد دفعات إنتاج مطابقة لمعايير البحث.</div>
+    {% endif %}
+</div>
+{% endblock %}

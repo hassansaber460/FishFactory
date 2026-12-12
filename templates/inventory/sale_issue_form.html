@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}صرف مبيعات (SALE_ISSUE) - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:movement_list' %}">سجل الحركات</a>
+    <span class="sep">/</span>
+    <span class="current">صرف مبيعات</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">صرف مبيعات من المخزون (SALE_ISSUE)</h1>
+        <p class="page-subtitle">صرف كمية من لوط مخزون متاح مقابل بند فاتورة بيع معتمدة مع خصم ذري للرصيد</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:invoice_list' %}?status=APPROVED" class="btn btn-outline">فواتير البيع المعتمدة</a>
+        <a href="{% url 'inventory:movement_list' %}" class="btn btn-secondary">عودة لسجل الحركات</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">ترحيل الصرف للبيع</button>
+            <a href="{% url 'inventory:movement_list' %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">بنود فواتير البيع المعتمدة الجاهزة للصرف — انقر للاختيار</h2>
+    </div>
+    {% if approved_items %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>رقم الفاتورة</th>
+                <th>العميل</th>
+                <th>المنتج</th>
+                <th class="col-hide-tablet">كمية الفاتورة (كجم)</th>
+                <th class="col-hide-tablet">صافي المنصرف (كجم)</th>
+                <th>المتبقي للصرف (كجم)</th>
+                <th>اختيار</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in approved_items %}
+            <tr data-inv-item-id="{{ item.pk }}">
+                <td class="mono"><a href="{% url 'sales:invoice_detail' item.sales_invoice_id %}">{{ item.sales_invoice.invoice_number }}</a></td>
+                <td>{{ item.sales_invoice.customer.name }}</td>
+                <td class="mono">{{ item.product.code }}</td>
+                <td class="mono col-hide-tablet">{{ item.quantity }}</td>
+                <td class="mono col-hide-tablet">{{ item.net_dispatched }}</td>
+                <td class="mono"><strong>{{ item.remaining_to_dispatch }}</strong></td>
+                <td><button type="button" class="btn btn-teal btn-sm pick-inv-item-btn">اختيار البند</button></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد بنود فواتير بيع معتمدة متاحة للصرف حالياً.</div>
+    {% endif %}
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">الأرصدة المتاحة للصرف (لوطات بحالة متاح فقط) — انقر للاختيار</h2>
+    </div>
+    {% if available_balances %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>كود اللوط</th>
+                <th>المنتج</th>
+                <th>موقع التخزين</th>
+                <th>الكمية المتاحة (كجم)</th>
+                <th>اختيار</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for bal in available_balances %}
+            <tr data-lot-id="{{ bal.stock_lot_id }}" data-loc-id="{{ bal.storage_location_id }}">
+                <td class="mono"><a href="{% url 'inventory:lot_detail' bal.stock_lot.pk %}">{{ bal.stock_lot.lot_code }}</a></td>
+                <td class="mono">{{ bal.stock_lot.product.code }}</td>
+                <td>{{ bal.storage_location.code }} - {{ bal.storage_location.name }}</td>
+                <td class="mono"><strong>{{ bal.quantity_on_hand }}</strong></td>
+                <td><button type="button" class="btn btn-secondary btn-sm pick-lot-loc-btn">اختيار اللوط والموقع</button></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد أرصدة متاحة للصرف حالياً.</div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const itemSel = document.getElementById("id_sales_invoice_item");
+    const lotSel = document.getElementById("id_stock_lot");
+    const locSel = document.getElementById("id_from_location");
+
+    document.querySelectorAll("tr[data-inv-item-id] .pick-inv-item-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            const tr = btn.closest("tr");
+            if (itemSel && tr) {
+                itemSel.value = tr.dataset.invItemId;
+                itemSel.dispatchEvent(new Event("change"));
+                document.querySelectorAll("tr[data-inv-item-id]").forEach(function (r) {
+                    r.classList.toggle("is-selected-row", r === tr);
+                });
+            }
+        });
+    });
+
+    document.querySelectorAll("tr[data-lot-id] .pick-lot-loc-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            const tr = btn.closest("tr");
+            if (!tr) return;
+            if (lotSel) {
+                lotSel.value = tr.dataset.lotId;
+                lotSel.dispatchEvent(new Event("change"));
+            }
+            if (locSel) {
+                locSel.value = tr.dataset.locId;
+                locSel.dispatchEvent(new Event("change"));
+            }
+            document.querySelectorAll("tr[data-lot-id]").forEach(function (r) {
+                r.classList.toggle("is-selected-row", r === tr);
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

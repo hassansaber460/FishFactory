@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}تأكيد عكس الحركة #{{ movement.pk }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:movement_detail' movement.pk %}" class="mono">#{{ movement.pk }}</a>
+    <span class="sep">/</span>
+    <span class="current">عكس الحركة</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">تأكيد عكس حركة المخزون #{{ movement.pk }}</h1>
+</div>
+
+<div class="card">
+    <div class="alert alert-warning">
+        <div class="alert-body">
+            سيتم إنشاء حركة عكس (REVERSAL) عكسية لمرة واحدة فقط بنفس الكمية (<strong class="mono">{{ movement.quantity }}</strong> كجم)
+            للوط <strong class="mono">{{ movement.stock_lot.lot_code }}</strong> وعكس مواقع المصدر والوجهة.
+        </div>
+    </div>
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1rem;">
+            <button type="submit" class="btn btn-danger">تأكيد عكس الحركة</button>
+            <a href="{% url 'inventory:movement_detail' movement.pk %}" class="btn btn-secondary">تراجع</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

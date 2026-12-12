@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}لوطات المخزون - ربوع الوطن ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:dashboard' %}">الإنتاج والمخزون</a>
+    <span class="sep">/</span>
+    <span class="current">لوطات المخزون</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">سجل لوطات المخزون والتخزين</h1>
+        <p class="page-subtitle">عرض شامل ومقارن: المنتج ومواصفاته، الكمية المتاحة، دفعة الإنتاج، تواريخ الإنتاج والصلاحية، والثلاجة وموضع التخزين</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:transfer_create' %}" class="btn btn-teal">نقل إلى غرف التبريد</a>
+        <a href="{% url 'inventory:balance_list' %}" class="btn btn-secondary">الأرصدة الحالية</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بكود اللوط أو المنتج أو دفعة الإنتاج أو نوع السمك">
+        </div>
+        <div class="filter-field">
+            <label for="id_product">المنتج</label>
+            <select id="id_product" name="product" class="form-select">
+                <option value="">الكل</option>
+                {% for pr in product_options %}
+                <option value="{{ pr.pk }}" {% if selected_product == pr.pk|stringformat:"s" %}selected{% endif %}>{{ pr.code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_production_batch">دفعة الإنتاج</label>
+            <select id="id_production_batch" name="production_batch" class="form-select">
+                <option value="">الكل</option>
+                {% for b in batch_options %}
+                <option value="{{ b.pk }}" {% if selected_batch == b.pk|stringformat:"s" %}selected{% endif %}>{{ b.batch_code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_status">الحالة</label>
+            <select id="id_status" name="status" class="form-select">
+                <option value="">الكل</option>
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'inventory:lot_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if lots %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>اللوط ودفعة الإنتاج</th>
+                <th>المنتج والمواصفات</th>
+                <th>الكمية المتاحة والصناديق</th>
+                <th class="col-hide-tablet">تواريخ الإنتاج والصلاحية</th>
+                <th class="col-hide-tablet">جدول التجميد</th>
+                <th>الثلاجة وموقع التخزين</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for lot in lots %}
+            <tr>
+                <td>
+                    <div class="mono"><a href="{% url 'inventory:lot_detail' lot.pk %}"><strong>{{ lot.lot_code }}</strong></a></div>
+                    <div style="font-size: 0.78rem; color: var(--teal); font-weight: 700;">
+                        دفعة: <a href="{% url 'inventory:batch_detail' lot.production_batch.pk %}" class="mono">{{ lot.production_batch.batch_code }}</a>
+                    </div>
+                </td>
+                <td>
+                    <div><strong class="mono">{{ lot.product.code }}</strong> &mdash; {{ lot.product.fish_size.fish_species.name_ar }}</div>
+                    <div style="font-size: 0.78rem; color: var(--text-muted);">
+                        {{ lot.product.fish_size.size.name_ar }} / {{ lot.product.fish_grade.name_ar }} | صندوق {{ lot.product.net_weight_per_box }} كجم
+                        {% if lot.product.min_box_weight or lot.product.max_box_weight %}
+                            (نطاق: {{ lot.product.min_box_weight|default:"—" }}–{{ lot.product.max_box_weight|default:"—" }})
+                        {% endif %}
+                    </div>
+                </td>
+                <td>
+                    <div class="mono" style="color: var(--success);"><strong>{{ lot.available_on_hand }} كجم متاح</strong></div>
+                    <div style="font-size: 0.78rem; color: var(--text-muted);">
+                        منتج: <span class="mono">{{ lot.quantity_produced }}</span> | <span class="mono">{{ lot.box_count }}</span> صندوق
+                        {% if lot.separate_boxes_count %}
+                            <span class="badge badge-warning" style="margin-right: 2px;">صندوق منفصل</span>
+                        {% endif %}
+                    </div>
+                </td>
+                <td class="col-hide-tablet">
+                    <div style="font-size: 0.79rem;">إنتاج: <span class="mono">{{ lot.produced_at|date:"Y-m-d H:i" }}</span></div>
+                    <div style="font-size: 0.79rem;">صلاحية: <strong class="mono">{% if lot.expiry_date %}{{ lot.expiry_date|date:"Y-m-d" }}{% else %}—{% endif %}</strong></div>
+                </td>
+                <td class="col-hide-tablet">
+                    <div style="font-size: 0.76rem;">بدء: <span class="mono">{% if lot.freezing_started_at %}{{ lot.freezing_started_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</span></div>
+                    <div style="font-size: 0.76rem; color: var(--teal);">متوقع: <span class="mono">{% if lot.expected_freezing_ended_at %}{{ lot.expected_freezing_ended_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</span></div>
+                    <div style="font-size: 0.76rem; color: var(--success);">فعلي: <span class="mono">{% if lot.freezing_ended_at %}{{ lot.freezing_ended_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</span></div>
+                </td>
+                <td>
+                    {% if lot.location_summary_rows %}
+                        {% for lr in lot.location_summary_rows %}
+                        <div style="margin-bottom: 3px; font-size: 0.79rem;">
+                            <span class="badge badge-primary mono">{{ lr.fridge_code }}</span>
+                            <span>{{ lr.location_path }}</span>
+                            <strong class="mono">({{ lr.qty }} كجم)</strong>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <span class="badge badge-neutral">مصروف بالكامل (0 كجم)</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if lot.status == 'AVAILABLE' %}
+                        <span class="badge badge-success">{{ lot.get_status_display }}</span>
+                    {% elif lot.status == 'QUARANTINE' %}
+                        <span class="badge badge-warning">{{ lot.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge badge-danger">{{ lot.get_status_display }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'inventory:lot_detail' lot.pk %}" class="btn btn-secondary btn-sm">تفاصيل</a>
+                        <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ lot.pk }}" class="btn btn-teal btn-sm">نقل</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد لوطات مخزون مطابقة لمعايير البحث.</div>
+    {% endif %}
+</div>
+{% endblock %}

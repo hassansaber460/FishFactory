@@ -1,10 +1,11 @@
 from decimal import Decimal, InvalidOperation
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.db.models import ProtectedError
 
 from catalog.models import FishSize, FishSpecies, Size, UnitOfMeasure
 from catalog.services.exceptions import CatalogProtectedError, CatalogValidationError
+from core.db import immediate_tx
 
 
 def _parse_decimal(value, field_name: str, label: str) -> Decimal:
@@ -25,6 +26,9 @@ def _validate_fish_size_rules(
 ) -> tuple[Decimal, Decimal]:
     if fish_species is None:
         raise CatalogValidationError("نوع السمك مطلوب.", field="fish_species")
+    if not fish_species.is_active:
+        if instance_pk is None or not FishSize.objects.filter(pk=instance_pk, fish_species_id=fish_species.pk).exists():
+            raise CatalogValidationError("نوع السمك المحدد غير نشط.", field="fish_species")
     if size is None:
         raise CatalogValidationError("المقاس مطلوب.", field="size")
     if unit_of_measure is None:
@@ -57,7 +61,7 @@ def _validate_fish_size_rules(
     return min_dec, max_dec
 
 
-@transaction.atomic
+@immediate_tx
 def create_fish_size(
     *,
     fish_species: FishSpecies,
@@ -88,7 +92,7 @@ def create_fish_size(
     return fish_size
 
 
-@transaction.atomic
+@immediate_tx
 def update_fish_size(
     fish_size: FishSize,
     *,
@@ -120,7 +124,7 @@ def update_fish_size(
     return fish_size
 
 
-@transaction.atomic
+@immediate_tx
 def delete_fish_size(fish_size: FishSize) -> None:
     if fish_size.products.exists():
         raise CatalogProtectedError(

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل حركة المخزون #{{ movement.pk }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:movement_list' %}">سجل الحركات</a>
+    <span class="sep">/</span>
+    <span class="current mono">#{{ movement.pk }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">حركة المخزون #{{ movement.pk }} ({{ movement.get_movement_type_display }})</h1>
+    </div>
+    <div class="actions-bar">
+        {% if can_reverse %}
+            <a href="{% url 'inventory:movement_reverse' movement.pk %}" class="btn btn-danger">عكس الحركة</a>
+        {% endif %}
+        <a href="{% url 'inventory:movement_list' %}" class="btn btn-secondary">عودة للسجل</a>
+    </div>
+</div>
+
+{% if reversal_record %}
+<div class="alert alert-warning">
+    <div class="alert-body">تم عكس هذه الحركة مسبقاً بالحركة <a href="{% url 'inventory:movement_detail' reversal_record.pk %}" class="mono">#{{ reversal_record.pk }}</a>.</div>
+</div>
+{% elif is_production_receipt %}
+<div class="alert alert-info">
+    <div class="alert-body">حركة استلام الإنتاج الأولية محمية من العكس المباشر حفاظاً على توازن دفعة الإنتاج؛ لتعديل الكميات استخدم التسوية المخزونية أو تغيير حالة اللوط.</div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">نوع الحركة</div>
+            <div class="detail-value">{{ movement.get_movement_type_display }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">لوط المخزون</div>
+            <div class="detail-value mono"><a href="{% url 'inventory:lot_detail' movement.stock_lot.pk %}">{{ movement.stock_lot.lot_code }}</a></div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">المنتج</div>
+            <div class="detail-value mono">{{ movement.stock_lot.product.code }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الكمية (كجم)</div>
+            <div class="detail-value mono">{{ movement.quantity }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">من موقع</div>
+            <div class="detail-value">{% if movement.from_location %}{{ movement.from_location.code }} - {{ movement.from_location.name }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">إلى موقع</div>
+            <div class="detail-value">{% if movement.to_location %}{{ movement.to_location.code }} - {{ movement.to_location.name }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">بند فاتورة البيع</div>
+            <div class="detail-value">
+                {% if movement.sales_invoice_item %}
+                    <a href="{% url 'sales:invoice_detail' movement.sales_invoice_item.sales_invoice_id %}" class="mono">{{ movement.sales_invoice_item.sales_invoice.invoice_number }}</a>
+                    — <a href="{% url 'parties:customer_detail' movement.sales_invoice_item.sales_invoice.customer_id %}">{{ movement.sales_invoice_item.sales_invoice.customer.name }}</a>
+                    (<span class="mono">{{ movement.sales_invoice_item.product.code }}</span>)
+                {% else %}—{% endif %}
+            </div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">عكس للحركة</div>
+            <div class="detail-value">
+                {% if movement.reversal_of %}
+                    <a href="{% url 'inventory:movement_detail' movement.reversal_of.pk %}" class="mono">#{{ movement.reversal_of.pk }}</a>
+                {% else %}—{% endif %}
+            </div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">نُفّذت بواسطة</div>
+            <div class="detail-value">{{ movement.performed_by.full_name|default:movement.performed_by.username }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">وقت الحدوث</div>
+            <div class="detail-value" dir="ltr">{{ movement.occurred_at|date:"Y-m-d H:i:s" }}</div>
+        </div>
+        <div class="detail-item" style="grid-column: 1 / -1;">
+            <div class="detail-label">ملاحظات</div>
+            <div class="detail-value">{{ movement.notes|default:"—" }}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

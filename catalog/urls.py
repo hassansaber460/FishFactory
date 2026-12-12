@@ -52,4 +52,15 @@ urlpatterns = [
     path("products/<int:pk>/", views.ProductDetailView.as_view(), name="product_detail"),
     path("products/<int:pk>/edit/", views.ProductUpdateView.as_view(), name="product_update"),
     path("products/<int:pk>/toggle-active/", views.toggle_product_active_view, name="product_toggle_active"),
+    # Storage Locations
+    path("storage-locations/", views.StorageLocationListView.as_view(), name="storage_location_list"),
+    path("storage-locations/create/", views.StorageLocationCreateView.as_view(), name="storage_location_create"),
+    path("storage-locations/<int:pk>/", views.StorageLocationDetailView.as_view(), name="storage_location_detail"),
+    path("storage-locations/<int:pk>/edit/", views.StorageLocationUpdateView.as_view(), name="storage_location_update"),
+    path("storage-locations/<int:pk>/delete/", views.StorageLocationDeleteView.as_view(), name="storage_location_delete"),
+    path(
+        "storage-locations/<int:pk>/toggle-active/",
+        views.toggle_storage_location_active_view,
+        name="storage_location_toggle_active",
+    ),
 ]

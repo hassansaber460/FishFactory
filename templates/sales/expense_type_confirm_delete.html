@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}حذف نوع المصروف: {{ expense_type.name_ar }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:expense_type_list' %}">أنواع المصروفات</a>
+    <span class="sep">/</span>
+    <span class="current">تأكيد الحذف</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تأكيد حذف نوع المصروف: {{ expense_type.name_ar }}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:expense_type_detail' expense_type.pk %}" class="btn btn-secondary">عودة</a>
+    </div>
+</div>
+
+<div class="card">
+    {% if is_referenced %}
+    <div class="alert alert-error">
+        <div class="alert-body">لا يمكن حذف نوع المصروف هذا لارتباطه بمصروفات مسجلة في فواتير البيع. يمكنك تعطيله بدلاً من الحذف.</div>
+    </div>
+    <a href="{% url 'sales:expense_type_detail' expense_type.pk %}" class="btn btn-secondary">رجوع</a>
+    {% else %}
+    <p>هل أنت متأكد من حذف نوع المصروف <strong>{{ expense_type.name_ar }}</strong> (<span class="mono">{{ expense_type.code }}</span>)؟</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="actions-bar">
+            <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            <a href="{% url 'sales:expense_type_detail' expense_type.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

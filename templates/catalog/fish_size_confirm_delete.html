@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}حذف مقاس نوع السمك - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:fish_size_list' %}">مقاسات أنواع السمك</a>
+    <span class="sep">/</span>
+    <span class="current">تأكيد الحذف</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <h1 class="page-title">تأكيد حذف مقاس نوع السمك</h1>
@@ -9,7 +21,7 @@
 <div class="card">
     {% if is_referenced %}
         <div class="alert alert-warning">
-            تنبيه: مقاس نوع السمك هذا مرتبط بمنتجات مسجلة، ولن يُسمح بحذفه.
+            <div class="alert-body">تنبيه: مقاس نوع السمك هذا مرتبط بمنتجات مسجلة، ولن يُسمح بحذفه.</div>
         </div>
     {% endif %}
     <p>هل أنت متأكد من رغبتك في حذف الربط <strong>{{ fish_size.fish_species.name_ar }} - {{ fish_size.size.name_ar }}</strong>؟</p>

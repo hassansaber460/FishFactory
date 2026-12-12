@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}إتمام دفعة الاستلام: {{ batch.batch_code }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:batch_list' %}">دفعات الاستلام</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:batch_detail' batch.pk %}" class="mono">{{ batch.batch_code }}</a>
+    <span class="sep">/</span>
+    <span class="current">إتمام الدفعة</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">إتمام دفعة الاستلام: <span class="mono">{{ batch.batch_code }}</span></h1>
+        <p class="page-subtitle">التحقق من اكتمال فحوصات الجودة واعتماد الكميات المقبولة للإنتاج</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'receiving:batch_detail' batch.pk %}" class="btn btn-secondary">عودة لتفاصيل الدفعة</a>
+    </div>
+</div>
+
+{% if completion_blockers %}
+<div class="alert alert-warning">
+    <div class="alert-body">
+        <strong>لا يمكن إتمام دفعة الاستلام حالياً للأسباب التالية:</strong>
+        <ul style="margin: 0.45rem 0 0; padding-right: 1.25rem;">
+            {% for blocker in completion_blockers %}
+            <li>{{ blocker }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">
+    <div class="alert-body">
+        تنبيه: بعد إتمام دفعة الاستلام تصبح بيانات الدفعة وفحوصات الجودة وبنودها مقفلة لحماية التتبع، وتُتاح الكميات المقبولة للاستخدام في دفعات الإنتاج.
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">رقم الدفعة</div>
+            <div class="detail-value mono">{{ batch.batch_code }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">المورّد</div>
+            <div class="detail-value">{{ batch.supplier.name }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">تاريخ الاستلام</div>
+            <div class="detail-value" dir="ltr">{{ batch.received_at|date:"Y-m-d H:i" }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">عدد فحوصات الجودة / البنود</div>
+            <div class="detail-value mono">{{ inspections|length }} فحص / {{ items|length }} بند</div>
+        </div>
+        <div class="detail-item" style="grid-column: 1 / -1;">
+            <div class="detail-label">ملخص الكميات (كجم)</div>
+            <div class="detail-value mono">
+                المستلمة: {{ total_received }} | المقبولة: {{ total_accepted }} | المرفوضة: {{ total_rejected }} | الهالك: {{ total_waste }}
+            </div>
+        </div>
+    </div>
+
+    <form method="post" style="margin-top: 1.25rem;">
+        {% csrf_token %}
+        <div class="actions-bar">
+            {% if can_complete %}
+                <button type="submit" class="btn btn-primary">تأكيد إتمام دفعة الاستلام</button>
+            {% else %}
+                <button type="submit" class="btn btn-primary">محاولة إتمام الدفعة</button>
+                <a href="{% url 'receiving:batch_inspection_create' batch.pk %}" class="btn btn-teal">+ إضافة فحص جودة</a>
+            {% endif %}
+            <a href="{% url 'receiving:batch_detail' batch.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

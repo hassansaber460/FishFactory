@@ -1,0 +1,365 @@
+{% extends "base.html" %}
+{% block title %}إتمام دفعة الإنتاج والتجميد: {{ batch.batch_code }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:batch_detail' batch.pk %}" class="mono">{{ batch.batch_code }}</a>
+    <span class="sep">/</span>
+    <span class="current">إتمام الدفعة والتجميد</span>
+</nav>
+{% endblock %}
+
+{% block workflow_stepper %}
+<div class="workflow-stepper" aria-label="إتمام الدفعة والتجميد">
+    <div class="step-pill is-done">
+        <span class="step-num">1</span>
+        <div class="step-meta">
+            <span class="step-title">مدخلات الأسماك</span>
+            <span class="step-sub">{{ total_input }} كجم</span>
+        </div>
+    </div>
+    <div class="step-pill is-current">
+        <span class="step-num">2</span>
+        <div class="step-meta">
+            <span class="step-title">التجميد وتوليد اللوطات</span>
+            <span class="step-sub">إدخال الصناديق وبداية/نهاية التجميد</span>
+        </div>
+    </div>
+    <div class="step-pill">
+        <span class="step-num">3</span>
+        <div class="step-meta">
+            <span class="step-title">استلام الفريزر</span>
+            <span class="step-sub">{{ batch.freezing_location.code }}</span>
+        </div>
+    </div>
+    <div class="step-pill">
+        <span class="step-num">4</span>
+        <div class="step-meta">
+            <span class="step-title">النقل للتخزين</span>
+            <span class="step-sub">غرف التبريد والأرفف</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">إتمام دفعة الإنتاج والتجميد: <span class="mono">{{ batch.batch_code }}</span></h1>
+        <p class="page-subtitle">توثيق توقيت التجميد وتوليد لوطات المخزون وترحيل استلامها إلى الفريزر ({{ batch.freezing_location.code }} - {{ batch.freezing_location.name }})</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:batch_detail' batch.pk %}" class="btn btn-secondary">عودة للدفعة</a>
+    </div>
+</div>
+
+<div class="alert alert-info">
+    <div class="alert-body">
+        وقت البدء: <strong dir="ltr">{{ batch.started_at|date:"Y-m-d H:i" }}</strong> |
+        إجمالي المدخلات للدفعة: <strong id="total-input-display" class="mono">{{ total_input }}</strong> كجم |
+        الأنواع الموردة:
+        {% for inp in inputs %}
+            <strong>{{ inp.quality_inspection_item.fish_species.name_ar }}</strong> ({{ inp.quantity_used }} كجم){% if not forloop.last %}، {% endif %}
+        {% empty %}
+            لا توجد مدخلات مسجلة
+        {% endfor %}
+    </div>
+</div>
+
+<div id="mass-balance-preview" class="card" style="background: var(--seafoam-soft); border-color: var(--turquoise);">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.65rem; margin-bottom: 0.55rem;">
+        <strong style="color: var(--navy); font-size: 0.96rem;">توازن الكتلة الحي وتوقيت التجميد</strong>
+        <span id="mass-balance-badge" class="badge badge-primary">بانتظار إكمال اللوطات</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 1.05rem; font-size: 0.88rem; margin-bottom: 0.5rem;">
+        <span>المخرجات المحسوبة: <strong id="calc-output-total" class="mono">0.000</strong> كجم</span>
+        <span>الهالك: <strong id="calc-waste-total" class="mono">0.000</strong> كجم</span>
+        <span>المتبقي للتوازن (المدخلات − المخرجات − الهالك): <strong id="calc-diff-total" class="mono">{{ total_input }}</strong> كجم</span>
+    </div>
+    <div class="progress-track">
+        <div id="mass-progress-fill" class="progress-fill" style="width: 0%;"></div>
+    </div>
+    <div id="freezing-time-hint" class="help-text" style="margin-top: 0.45rem;">تأكد في كل سطر لوط من أن «انتهاء التجميد» لا يسبق «بداية التجميد».</div>
+</div>
+
+<form method="post" novalidate>
+    {% csrf_token %}
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">بيانات الإغلاق والهالك</h2>
+        </div>
+        {% if header_form.non_field_errors %}
+        <div class="alert alert-error">
+            <div class="alert-body">{% for error in header_form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+        </div>
+        {% endif %}
+        <div class="form-grid">
+            {% for field in header_form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="req-star">*</span>{% endif %}</label>
+                {{ field }}
+                {% if field.errors %}
+                <ul class="field-errors">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">مخرجات الإنتاج والتجميد (لوطات المخزون)</h2>
+            <button type="button" id="add-lot-row" class="btn btn-teal btn-sm">+ إضافة سطر لوط</button>
+        </div>
+
+        {% if not has_inputs %}
+        <div class="alert alert-warning">
+            <div class="alert-body">
+                لا توجد مدخلات أسماك مسجلة لهذه الدفعة بعد. يجب
+                <a href="{% url 'inventory:batch_input_create' batch.pk %}">إضافة مدخل إنتاج واحد على الأقل</a>
+                قبل إتمام الدفعة وتوليد اللوطات.
+            </div>
+        </div>
+        {% elif not has_matching_products %}
+        <div class="alert alert-warning">
+            <div class="alert-body">
+                لا توجد منتجات نشطة مطابقة لأنواع السمك الموردة في مدخلات هذه الدفعة. يرجى
+                <a href="{% url 'catalog:product_create' %}">إضافة منتج جديد</a>
+                أو تفعيل منتج مطابق في
+                <a href="{% url 'catalog:product_list' %}">دليل المنتجات</a>
+                قبل إتمام الدفعة.
+            </div>
+        </div>
+        {% elif missing_product_species %}
+        <div class="alert alert-warning">
+            <div class="alert-body">
+                تنبيه: توجد أنواع سمك في مدخلات الدفعة لا تملك منتجات نشطة في الدليل (
+                {% for sp in missing_product_species %}<strong>{{ sp.name_ar }}</strong>{% if not forloop.last %}، {% endif %}{% endfor %}
+                ). تأكد من
+                <a href="{% url 'catalog:product_create' %}">إضافة منتجات لها</a>
+                إذا كنت ستصدر لوطات من هذه الأنواع.
+            </div>
+        </div>
+        {% endif %}
+
+        {{ formset.management_form }}
+        {% if formset.non_form_errors %}
+        <div class="alert alert-error">
+            <div class="alert-body">{% for error in formset.non_form_errors %}<div>{{ error }}</div>{% endfor %}</div>
+        </div>
+        {% endif %}
+
+        <div id="lot-forms-container">
+            {% for lot_form in formset %}
+            <div class="card lot-row-card" style="background: var(--surface-muted); border-right: 4px solid var(--turquoise);">
+                {% if lot_form.non_field_errors %}
+                <div class="alert alert-error">
+                    <div class="alert-body">{% for e in lot_form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>
+                </div>
+                {% endif %}
+                <div class="form-grid">
+                    {% for field in lot_form %}
+                    <div class="form-group">
+                        {% if field.field.widget.input_type == 'checkbox' %}
+                            <div class="form-check-row">
+                                {{ field }}
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            </div>
+                        {% else %}
+                            <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="req-star">*</span>{% endif %}</label>
+                            {{ field }}
+                        {% endif %}
+                        {% if field.errors %}
+                        <ul class="field-errors">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="actions-bar">
+        <button type="submit" class="btn btn-primary">تأكيد إتمام الدفعة وترحيل اللوطات</button>
+        <a href="{% url 'inventory:batch_detail' batch.pk %}" class="btn btn-secondary">إلغاء</a>
+    </div>
+</form>
+
+<template id="empty-lot-form-template">
+    <div class="card lot-row-card" style="background: var(--surface-muted); border-right: 4px solid var(--turquoise);">
+        <div class="form-grid">
+            {% for field in formset.empty_form %}
+            <div class="form-group">
+                {% if field.field.widget.input_type == 'checkbox' %}
+                    <div class="form-check-row">
+                        {{ field }}
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    </div>
+                {% else %}
+                    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="req-star">*</span>{% endif %}</label>
+                    {{ field }}
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</template>
+
+{{ product_weights|json_script:"product-weights-data" }}
+{{ product_box_ranges|json_script:"product-box-ranges-data" }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const addBtn = document.getElementById("add-lot-row");
+    const container = document.getElementById("lot-forms-container");
+    const totalForms = document.getElementById("id_lots-TOTAL_FORMS");
+    const template = document.getElementById("empty-lot-form-template");
+    const weightsEl = document.getElementById("product-weights-data");
+    const rangesEl = document.getElementById("product-box-ranges-data");
+    const productWeights = weightsEl ? JSON.parse(weightsEl.textContent) : {};
+    const productRanges = rangesEl ? JSON.parse(rangesEl.textContent) : {};
+    const totalInput = parseFloat("{{ total_input }}") || 0;
+    const wasteInput = document.getElementById("id_waste_quantity");
+    const previewBar = document.getElementById("mass-balance-preview");
+    const outputOut = document.getElementById("calc-output-total");
+    const wasteOut = document.getElementById("calc-waste-total");
+    const diffOut = document.getElementById("calc-diff-total");
+    const balanceBadge = document.getElementById("mass-balance-badge");
+    const progFill = document.getElementById("mass-progress-fill");
+    const freezeHint = document.getElementById("freezing-time-hint");
+
+    function updateRowPackageHint(card, prodVal, totalQty, boxCount) {
+        let hintBox = card.querySelector(".lot-packaging-preview");
+        if (!hintBox) {
+            hintBox = document.createElement("div");
+            hintBox.className = "lot-packaging-preview alert alert-info";
+            hintBox.style.marginTop = "0.75rem";
+            card.appendChild(hintBox);
+        }
+        const range = productRanges[prodVal];
+        if (!range || (!totalQty && !boxCount)) {
+            hintBox.style.display = "none";
+            return;
+        }
+        const std = parseFloat(range.std) || 0;
+        const maxW = range.max ? parseFloat(range.max) : null;
+        if (totalQty > 0 && std > 0) {
+            const fullBoxes = Math.floor(totalQty / std);
+            const rem = parseFloat((totalQty - fullBoxes * std).toFixed(3));
+            hintBox.style.display = "flex";
+            hintBox.classList.remove("alert-info", "alert-warning", "alert-error");
+            if (maxW !== null && rem > maxW) {
+                hintBox.classList.add("alert-error");
+                hintBox.textContent = "تحذير: المتبقي للصندوق المنفصل (" + rem + " كجم) يتجاوز الحد الأقصى المسموح (" + maxW + " كجم).";
+            } else if (rem > 0.0005) {
+                hintBox.classList.add("alert-warning");
+                hintBox.textContent = "تفصيل التعبئة: " + fullBoxes + " صندوق × " + std + " كجم + صندوق منفصل يحتوي على " + rem + " كجم (تُحفظ الملاحظة تلقائياً).";
+            } else {
+                hintBox.classList.add("alert-info");
+                hintBox.textContent = "تفصيل التعبئة: " + fullBoxes + " صندوق قياسي × " + std + " كجم = " + totalQty.toFixed(3) + " كجم.";
+            }
+        } else if (boxCount > 0 && std > 0) {
+            hintBox.style.display = "flex";
+            hintBox.classList.remove("alert-warning", "alert-error");
+            hintBox.classList.add("alert-info");
+            hintBox.textContent = "تفصيل التعبئة: " + boxCount + " صندوق × " + std + " كجم = " + (boxCount * std).toFixed(3) + " كجم.";
+        } else {
+            hintBox.style.display = "none";
+        }
+    }
+
+    function updateMassBalance() {
+        if (!container || !outputOut || !wasteOut || !diffOut) return;
+        let totalOut = 0;
+        let hasInvalidFreezeWindow = false;
+        container.querySelectorAll(".lot-row-card").forEach(function (card) {
+            const del = card.querySelector('input[type="checkbox"][name$="-DELETE"]');
+            if (del && del.checked) return;
+            const prodSel = card.querySelector('select[name$="-product"]');
+            const boxInp = card.querySelector('input[name$="-box_count"]');
+            const totInp = card.querySelector('input[name$="-total_quantity"]');
+            const fStart = card.querySelector('input[name$="-freezing_started_at"]');
+            const fEnd = card.querySelector('input[name$="-freezing_ended_at"]');
+            if (fStart && fEnd && fStart.value && fEnd.value && fEnd.value < fStart.value) {
+                hasInvalidFreezeWindow = true;
+            }
+            if (!prodSel) return;
+            const unitW = parseFloat(productWeights[prodSel.value] || "0") || 0;
+            const boxes = boxInp ? (parseInt(boxInp.value, 10) || 0) : 0;
+            const explicitTotal = totInp ? (parseFloat(totInp.value) || 0) : 0;
+            updateRowPackageHint(card, prodSel.value, explicitTotal, boxes);
+            if (explicitTotal > 0) {
+                totalOut += explicitTotal;
+            } else if (boxes > 0 && unitW > 0) {
+                totalOut += boxes * unitW;
+            }
+        });
+        const waste = wasteInput ? (parseFloat(wasteInput.value) || 0) : 0;
+        const diff = totalInput - (totalOut + waste);
+        outputOut.textContent = totalOut.toFixed(3);
+        wasteOut.textContent = waste.toFixed(3);
+        diffOut.textContent = diff.toFixed(3);
+
+        const pct = totalInput > 0 ? Math.min(Math.max(Math.round(((totalOut + waste) / totalInput) * 100), 0), 100) : 0;
+        if (progFill) {
+            progFill.style.width = pct + "%";
+            progFill.classList.remove("is-high", "is-full");
+            if (diff < -0.0005) progFill.classList.add("is-full");
+        }
+
+        if (previewBar && balanceBadge) {
+            previewBar.classList.remove("anim-check");
+            balanceBadge.classList.remove("badge-primary", "badge-success", "badge-warning", "badge-danger");
+            if (totalInput > 0 && Math.abs(diff) < 0.0005 && !hasInvalidFreezeWindow) {
+                previewBar.style.background = "var(--success-bg)";
+                previewBar.style.borderColor = "var(--success-border)";
+                previewBar.classList.add("anim-check");
+                balanceBadge.classList.add("badge-success");
+                balanceBadge.textContent = "متوازن وجاهز للترحيل ✓";
+            } else if (diff < -0.0005 || hasInvalidFreezeWindow) {
+                previewBar.style.background = "var(--danger-bg)";
+                previewBar.style.borderColor = "var(--danger-border)";
+                balanceBadge.classList.add("badge-danger");
+                balanceBadge.textContent = hasInvalidFreezeWindow ? "تعارض في وقت التجميد" : "المخرجات تتجاوز المدخلات";
+            } else {
+                previewBar.style.background = "var(--seafoam-soft)";
+                previewBar.style.borderColor = "var(--turquoise)";
+                balanceBadge.classList.add("badge-warning");
+                balanceBadge.textContent = "المتبقي للتوازن: " + diff.toFixed(3) + " كجم";
+            }
+        }
+        if (freezeHint) {
+            freezeHint.style.color = hasInvalidFreezeWindow ? "var(--danger)" : "";
+            freezeHint.textContent = hasInvalidFreezeWindow
+                ? "تنبيه: يوجد سطر لوط فيه وقت «انتهاء التجميد» أقدم من وقت «بداية التجميد»."
+                : "تأكد في كل سطر لوط من أن «انتهاء التجميد» لا يسبق «بداية التجميد».";
+        }
+    }
+
+    if (container) {
+        container.addEventListener("input", updateMassBalance);
+        container.addEventListener("change", updateMassBalance);
+    }
+    if (wasteInput) {
+        wasteInput.addEventListener("input", updateMassBalance);
+        wasteInput.addEventListener("change", updateMassBalance);
+    }
+    if (addBtn && container && totalForms && template) {
+        addBtn.addEventListener("click", function () {
+            const index = parseInt(totalForms.value, 10);
+            const html = template.innerHTML.replace(/__prefix__/g, String(index));
+            container.insertAdjacentHTML("beforeend", html);
+            totalForms.value = String(index + 1);
+            if (window.FishFactoryUI && typeof window.FishFactoryUI.enhanceSelects === "function") {
+                window.FishFactoryUI.enhanceSelects(container.lastElementChild);
+            }
+            updateMassBalance();
+        });
+    }
+    updateMassBalance();
+});
+</script>
+{% endblock %}

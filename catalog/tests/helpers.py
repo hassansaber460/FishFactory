@@ -160,7 +160,8 @@ def make_product(fish_size=None, fish_grade=None, net_weight="10.000", is_active
 
 def make_stock_lot(product):
     """A real inventory.StockLot (with its ProductionBatch and freezer) for `product`."""
-    from inventory.models import ProductionBatch, StockLot, StorageLocation
+    from catalog.models import StorageLocation
+    from inventory.models import ProductionBatch, StockLot
 
     n = uid()
     freezer = StorageLocation.objects.create(
@@ -181,5 +182,10 @@ def make_stock_lot(product):
 
 
 # ------------------------------------------------------------------- users
-def make_manager(username=None):
-    return get_user_model().objects.create_user(username=username or f"mgr{uid()}", password="pw-12345")
+def make_manager(username=None, full_name=None):
+    n = uid()
+    return get_user_model().objects.create_user(
+        username=username or f"mgr{n}",
+        full_name=full_name or f"مدير {n}",
+        password="pw-12345",
+    )

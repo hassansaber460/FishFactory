@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}تفاصيل العملة: {{ currency.code }} - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:currency_list' %}">العملات</a>
+    <span class="sep">/</span>
+    <span class="current mono">{{ currency.code }}</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
@@ -29,7 +41,7 @@
         </div>
         <div class="detail-item">
             <div class="detail-label">عدد المنازل العشرية</div>
-            <div class="detail-value">{{ currency.decimal_places }}</div>
+            <div class="detail-value mono">{{ currency.decimal_places }}</div>
         </div>
         <div class="detail-item">
             <div class="detail-label">حالة العملة الأساسية</div>

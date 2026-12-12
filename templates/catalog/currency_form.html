@@ -1,10 +1,22 @@
 {% extends "base.html" %}
 {% block title %}{% if object %}تعديل عملة{% else %}إضافة عملة{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:currency_list' %}">العملات</a>
+    <span class="sep">/</span>
+    <span class="current">{% if object %}{{ object.code }}{% else %}إضافة عملة{% endif %}</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
-        <h1 class="page-title">{% if object %}تعديل العملة: {{ object.code }}{% else %}إضافة عملة جديدة{% endif %}</h1>
+        <h1 class="page-title">{% if object %}تعديل العملة: <span class="mono">{{ object.code }}</span>{% else %}إضافة عملة جديدة{% endif %}</h1>
     </div>
     <div class="actions-bar">
         <a href="{% url 'catalog:currency_list' %}" class="btn btn-secondary">عودة للقائمة</a>

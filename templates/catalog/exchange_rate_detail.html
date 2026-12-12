@@ -1,10 +1,22 @@
 {% extends "base.html" %}
 {% block title %}تفاصيل سعر الصرف #{{ exchange_rate.pk }} - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:exchange_rate_list' %}">أسعار الصرف</a>
+    <span class="sep">/</span>
+    <span class="current mono">#{{ exchange_rate.pk }}</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
-        <h1 class="page-title">تفاصيل سعر الصرف (<span class="mono">{{ exchange_rate.from_currency.code }} ← {{ exchange_rate.to_currency.code }}</span>)</h1>
+        <h1 class="page-title">تفاصيل سعر الصرف (<span class="mono">{{ exchange_rate.from_currency.code }} &larr; {{ exchange_rate.to_currency.code }}</span>)</h1>
     </div>
     <div class="actions-bar">
         <a href="{% url 'catalog:exchange_rate_list' %}" class="btn btn-secondary">عودة للسجل</a>
@@ -12,7 +24,7 @@
 </div>
 
 <div class="alert alert-info">
-    سجلات أسعار الصرف التاريخية محمية ولا يُسمح بتعديلها أو حذفها. لإدخال سعر جديد، أضف سجلاً جديداً بتاريخ سريان جديد.
+    <div class="alert-body">سجلات أسعار الصرف التاريخية محمية ولا يُسمح بتعديلها أو حذفها. لإدخال سعر جديد، أضف سجلاً جديداً بتاريخ سريان جديد.</div>
 </div>
 
 <div class="card">

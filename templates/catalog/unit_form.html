@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}{% if object %}تعديل وحدة قياس{% else %}إضافة وحدة قياس{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:unit_list' %}">وحدات القياس</a>
+    <span class="sep">/</span>
+    <span class="current">{% if object %}{{ object.name }}{% else %}إضافة وحدة{% endif %}</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>

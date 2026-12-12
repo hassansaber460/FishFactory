@@ -4,49 +4,82 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>تسجيل الدخول - نظام مصنع الأسماك ERP</title>
+    <title>تسجيل الدخول - ربوع الوطن ERP</title>
+    <link rel="stylesheet" href="{% static 'vendor/css/fontawesome.css' %}">
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
 <body>
 <div class="login-wrapper">
-    <div class="login-card">
-        <h1>نظام مصنع الأسماك ERP</h1>
-        <p>تسجيل دخول حسابات الإدارة المعتمدة</p>
+    <svg class="login-ocean-bg" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g class="anim-fish" style="opacity:0.22;">
+            <path d="M880 180C900 162 936 160 956 178C936 196 900 194 880 180Z" fill="#B9DFD8"/>
+            <path d="M954 178L972 164V192L954 178Z" fill="#B9DFD8"/>
+        </g>
+        <g class="anim-wave-1" style="opacity:0.28;">
+            <path d="M-80 510 Q 160 450 380 510 T 840 505 T 1320 512 L 1320 740 L -80 740 Z" fill="#15A39B"/>
+        </g>
+        <g class="anim-wave-2" style="opacity:0.45;">
+            <path d="M-80 560 Q 180 515 440 565 T 960 560 T 1320 570 L 1320 740 L -80 740 Z" fill="#072530"/>
+        </g>
+    </svg>
+
+    <div class="login-card anim-enter">
+        <div class="login-brand">
+            <span class="brand-crest" aria-hidden="true">
+                <svg width="52" height="52" viewBox="0 0 64 64" fill="none">
+                    <circle cx="32" cy="32" r="29" fill="#072530" stroke="#15A39B" stroke-width="2.5"/>
+                    <g class="anim-boat">
+                        <path d="M14 32C21 20 38 19 49 30C38 40 21 37 14 32Z" fill="#15A39B" stroke="#fff" stroke-width="1.8"/>
+                        <path d="M48 30L55 23V37L48 30Z" fill="#B9DFD8"/>
+                        <circle cx="24" cy="28" r="2" fill="#fff"/>
+                    </g>
+                    <path class="anim-wave-1" d="M12 44C19 40 27 45 35 41C42 38 47 42 53 40" stroke="#B9DFD8" stroke-width="2.2" stroke-linecap="round"/>
+                    <path class="anim-wave-2" d="M15 50C22 47 28 51 36 48C42 45 46 49 50 47" stroke="#15A39B" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+            </span>
+            <div>
+                <h1>ربوع الوطن</h1>
+                <p class="login-sub">نظام إدارة مصنع الأسماك والتجميد والتصدير</p>
+            </div>
+        </div>
+
+        {% include "includes/messages.html" %}
 
         {% if form.non_field_errors %}
         <div class="alert alert-error">
-            {% for error in form.non_field_errors %}
+            <div class="alert-body">
+                {% for error in form.non_field_errors %}
                 <div>{{ error }}</div>
-            {% endfor %}
+                {% endfor %}
+            </div>
         </div>
         {% endif %}
 
         <form method="post" novalidate>
             {% csrf_token %}
-            <div class="form-group" style="margin-bottom: 0.85rem;">
-                <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+            <input type="hidden" name="next" value="{{ next }}">
+            <div class="form-group" style="margin-bottom: 0.9rem;">
+                <label for="{{ form.username.id_for_label }}">{{ form.username.label }}<span class="req-star">*</span></label>
                 {{ form.username }}
                 {% if form.username.errors %}
-                <ul class="field-errors">
-                    {% for error in form.username.errors %}<li>{{ error }}</li>{% endfor %}
-                </ul>
+                <ul class="field-errors">{% for e in form.username.errors %}<li>{{ e }}</li>{% endfor %}</ul>
                 {% endif %}
             </div>
-            <div class="form-group" style="margin-bottom: 1.15rem;">
-                <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+            <div class="form-group" style="margin-bottom: 1.2rem;">
+                <label for="{{ form.password.id_for_label }}">{{ form.password.label }}<span class="req-star">*</span></label>
                 {{ form.password }}
                 {% if form.password.errors %}
-                <ul class="field-errors">
-                    {% for error in form.password.errors %}<li>{{ error }}</li>{% endfor %}
-                </ul>
+                <ul class="field-errors">{% for e in form.password.errors %}<li>{{ e }}</li>{% endfor %}</ul>
                 {% endif %}
             </div>
-            {% if next %}
-            <input type="hidden" name="next" value="{{ next }}">
-            {% endif %}
-            <button type="submit" class="btn btn-primary" style="width: 100%;">دخول إلى النظام</button>
+            <button type="submit" class="btn btn-primary" style="width: 100%; min-height: 46px;">
+                <i data-feather="log-in"></i>
+                <span>دخول إلى لوحة المصنع</span>
+            </button>
         </form>
     </div>
 </div>
+<script src="{% static 'vendor/js/feather.min.js' %}"></script>
+<script src="{% static 'js/app.js' %}"></script>
 </body>
 </html>

@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}إضافة بند فاتورة{% else %}تعديل بند فاتورة{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="mono">{{ invoice.invoice_number }}</a>
+    <span class="sep">/</span>
+    <span class="current">{% if is_create %}إضافة بند{% else %}تعديل بند{% endif %}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if is_create %}إضافة بند لفاتورة{% else %}تعديل بند في فاتورة{% endif %}: <span class="mono">{{ invoice.invoice_number }}</span></h1>
+        <p class="page-subtitle">العملة: <span class="mono">{{ invoice.currency.code }}</span> &mdash; التوافر المخزوني يظهر لحظياً حسب المنتج والثلاجة واللوط</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">عودة للفاتورة</a>
+    </div>
+</div>
+
+<!-- Real-Time Stock Availability Panel -->
+<div id="realtime-stock-panel" class="card" style="margin-bottom: 1.25rem;">
+    <div class="card-header">
+        <h2 class="card-title">التوافر الفعلي للمخزون وتوزيع الثلاجات</h2>
+        <span id="rt-product-badge" class="badge badge-neutral">اختر منتجاً لعرض الرصيد المتاح</span>
+    </div>
+
+    <div id="rt-empty-prompt" class="empty-state" style="padding: 1rem;">
+        اختر منتج الأسماك من النموذج أدناه لعرض الكمية الفعلية، والكمية المحجوزة لفواتير معتمدة، وتوزيع اللوطات داخل الثلاجات.
+    </div>
+
+    <div id="rt-details" style="display: none;">
+        <div class="detail-grid" style="margin-bottom: 1rem;">
+            <div class="detail-item">
+                <div class="detail-label">إجمالي الرصيد الفعلي (المتاح)</div>
+                <div class="detail-value mono"><strong id="rt-total-physical">0.000</strong> كجم</div>
+            </div>
+            <div class="detail-item">
+                <div class="detail-label">المحجوز بفواتير معتمدة</div>
+                <div class="detail-value mono"><strong id="rt-total-reserved">0.000</strong> كجم</div>
+            </div>
+            <div class="detail-item">
+                <div class="detail-label">صافي المتاح للبيع الآن</div>
+                <div class="detail-value mono" style="color: var(--teal-dark); font-size: 1.1rem;">
+                    <strong id="rt-net-available">0.000</strong> كجم
+                </div>
+            </div>
+            <div class="detail-item">
+                <div class="detail-label">وزن الصندوق القياسي / المرن</div>
+                <div class="detail-value mono" id="rt-box-rules">—</div>
+            </div>
+        </div>
+
+        <div id="rt-unallocated-warning" class="alert alert-info" style="display: none; margin-bottom: .9rem;">
+            <div class="alert-body" id="rt-unallocated-text"></div>
+        </div>
+
+        <h3 style="font-size: .92rem; font-weight: 800; color: var(--navy); margin: .75rem 0 .5rem;">التوزيع حسب الثلاجة</h3>
+        <div id="rt-fridges" class="fridges-grid" style="margin-bottom: 1rem;"></div>
+
+        <h3 style="font-size: .92rem; font-weight: 800; color: var(--navy); margin: .75rem 0 .5rem;">توزيع اللوطات ومواقع التخزين (اضغط لاختيار لوط وثلاجة محددين)</h3>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>اللوط</th>
+                        <th class="col-hide-tablet">دفعة الإنتاج</th>
+                        <th class="col-hide-tablet">الصلاحية</th>
+                        <th>الثلاجة / الموقع</th>
+                        <th class="col-hide-tablet">الفعلي</th>
+                        <th class="col-hide-tablet">المحجوز</th>
+                        <th>صافي المتاح</th>
+                        <th>تحديد</th>
+                    </tr>
+                </thead>
+                <tbody id="rt-rows-body"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="stock-limit-warning" class="alert alert-error" style="display: none; margin-bottom: 1rem;">
+    <div class="alert-body" id="stock-limit-warning-text"></div>
+</div>
+
+<div id="line-calc-assistant" class="alert alert-info">
+    <div class="alert-body" style="display: flex; flex-wrap: wrap; gap: 1.1rem;">
+        <span>الصافي المتوقع للبند: <strong id="line-calc-total" class="mono">0.000</strong> {{ invoice.currency.symbol }}</span>
+        <span id="line-calc-hint">الكمية &times; سعر الوحدة &minus; الخصم (مع مراعاة التقريب حسب دقة العملة).</span>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ البند</button>
+            <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+
+{{ product_availability_map|json_script:"product-availability-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const dataScript = document.getElementById("product-availability-data");
+    const availMap = dataScript ? JSON.parse(dataScript.textContent || "{}") : {};
+
+    const prodEl = document.getElementById("id_product");
+    const lotEl = document.getElementById("id_stock_lot");
+    const locEl = document.getElementById("id_storage_location");
+    const qtyEl = document.getElementById("id_quantity");
+    const priceEl = document.getElementById("id_unit_price");
+    const discEl = document.getElementById("id_discount_amount");
+
+    const outEl = document.getElementById("line-calc-total");
+    const boxEl = document.getElementById("line-calc-assistant");
+    const hintEl = document.getElementById("line-calc-hint");
+    const stockWarnEl = document.getElementById("stock-limit-warning");
+    const stockWarnText = document.getElementById("stock-limit-warning-text");
+    const decPlaces = parseInt("{{ invoice.currency.decimal_places|default:3 }}", 10);
+
+    const rtBadge = document.getElementById("rt-product-badge");
+    const rtEmpty = document.getElementById("rt-empty-prompt");
+    const rtDetails = document.getElementById("rt-details");
+    const rtPhysical = document.getElementById("rt-total-physical");
+    const rtReserved = document.getElementById("rt-total-reserved");
+    const rtNet = document.getElementById("rt-net-available");
+    const rtBoxRules = document.getElementById("rt-box-rules");
+    const rtUnallocWarn = document.getElementById("rt-unallocated-warning");
+    const rtUnallocText = document.getElementById("rt-unallocated-text");
+    const rtFridges = document.getElementById("rt-fridges");
+    const rtRowsBody = document.getElementById("rt-rows-body");
+
+    function esc(val) {
+        const div = document.createElement("div");
+        div.textContent = val == null ? "" : String(val);
+        return div.innerHTML;
+    }
+
+    function checkStockWarning() {
+        if (!stockWarnEl || !stockWarnText) return;
+        const prodId = prodEl ? prodEl.value : "";
+        const info = prodId ? availMap[prodId] : null;
+        const q = parseFloat(qtyEl && qtyEl.value) || 0;
+        if (!info || q <= 0) {
+            stockWarnEl.style.display = "none";
+            return;
+        }
+        const selectedLotId = lotEl && lotEl.value ? parseInt(lotEl.value, 10) : null;
+        const selectedLocId = locEl && locEl.value ? parseInt(locEl.value, 10) : null;
+        const totalNet = parseFloat(info.net_available) || 0;
+
+        let warningMsg = "";
+        if (q > totalNet) {
+            warningMsg = "الكمية المطلوبة (" + q.toFixed(3) + " كجم) تتجاوز صافي المتاح للمنتج (" + totalNet.toFixed(3) + " كجم).";
+        } else if (selectedLotId) {
+            let matchedNet = 0;
+            let matchedAny = false;
+            (info.rows || []).forEach(function (r) {
+                if (r.stock_lot_id === selectedLotId && (!selectedLocId || r.storage_location_id === selectedLocId || r.fridge_id === selectedLocId)) {
+                    matchedNet += parseFloat(r.net_qty) || 0;
+                    matchedAny = true;
+                }
+            });
+            if (!matchedAny) {
+                warningMsg = "اللوط / الموقع المحدد لا يحتوي على رصيد متاح لهذا المنتج.";
+            } else if (q > matchedNet) {
+                warningMsg = "الكمية المطلوبة (" + q.toFixed(3) + " كجم) تتجاوز صافي المتاح في اللوط / الثلاجة المحددة (" + matchedNet.toFixed(3) + " كجم).";
+            }
+        }
+
+        if (warningMsg) {
+            stockWarnText.textContent = warningMsg;
+            stockWarnEl.style.display = "block";
+        } else {
+            stockWarnEl.style.display = "none";
+        }
+    }
+
+    function renderAvailability() {
+        const prodId = prodEl ? prodEl.value : "";
+        const info = prodId ? availMap[prodId] : null;
+        if (!info) {
+            rtBadge.textContent = "اختر منتجاً لعرض الرصيد المتاح";
+            rtBadge.className = "badge badge-neutral";
+            rtEmpty.style.display = "block";
+            rtDetails.style.display = "none";
+            checkStockWarning();
+            return;
+        }
+
+        const netNum = parseFloat(info.net_available) || 0;
+        rtBadge.textContent = info.product_code + " — متاح: " + info.net_available + " كجم";
+        rtBadge.className = netNum > 0 ? "badge badge-success" : "badge badge-danger";
+        rtEmpty.style.display = "none";
+        rtDetails.style.display = "block";
+
+        rtPhysical.textContent = info.total_physical;
+        rtReserved.textContent = info.total_reserved;
+        rtNet.textContent = info.net_available;
+
+        let boxTxt = info.std_box_weight + " كجم قياسي";
+        if (info.min_box_weight || info.max_box_weight) {
+            boxTxt += " | نطاق: " + (info.min_box_weight || "—") + " – " + (info.max_box_weight || "—") + " كجم";
+        }
+        rtBoxRules.textContent = boxTxt;
+
+        const unalloc = parseFloat(info.unallocated_reserved) || 0;
+        if (unalloc > 0) {
+            rtUnallocText.textContent = "يوجد " + info.unallocated_reserved + " كجم محجوزة على فواتير معتمدة دون تحديد لوط بعينه، وتم خصمها من صافي المتاح الإجمالي.";
+            rtUnallocWarn.style.display = "block";
+        } else {
+            rtUnallocWarn.style.display = "none";
+        }
+
+        // Refrigerators summary
+        rtFridges.innerHTML = "";
+        if (!info.fridge_summary || !info.fridge_summary.length) {
+            rtFridges.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1; padding: .75rem;">لا يوجد رصيد متاح هذا المنتج في أي ثلاجة حالياً.</div>';
+        } else {
+            info.fridge_summary.forEach(function (fr) {
+                const card = document.createElement("div");
+                card.className = "fridge-card " + (parseFloat(fr.net_qty) > 0 ? "fridge-card--normal" : "fridge-card--full");
+                card.style.padding = ".8rem .95rem";
+                card.innerHTML =
+                    '<div class="fridge-head" style="margin-bottom: .45rem;">' +
+                    '  <div><div class="fridge-name" style="font-size: .92rem;">' + esc(fr.fridge_name) + '</div>' +
+                    '  <div class="fridge-code mono">' + esc(fr.fridge_code) + '</div></div>' +
+                    '  <span class="badge ' + (parseFloat(fr.net_qty) > 0 ? 'badge-success' : 'badge-danger') + '">متاح: ' + esc(fr.net_qty) + ' كجم</span>' +
+                    '</div>' +
+                    '<div style="font-size: .8rem; color: var(--text-muted); display: flex; justify-content: space-between; gap: .5rem;">' +
+                    '  <span>فعلي: <strong class="mono">' + esc(fr.physical_qty) + '</strong></span>' +
+                    '  <span>محجوز: <strong class="mono">' + esc(fr.reserved_qty) + '</strong></span>' +
+                    '</div>';
+                rtFridges.appendChild(card);
+            });
+        }
+
+        // Lots table
+        rtRowsBody.innerHTML = "";
+        if (!info.rows || !info.rows.length) {
+            rtRowsBody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">لا توجد لوطات متاحة للبيع لهذا المنتج.</td></tr>';
+        } else {
+            const curLot = lotEl ? lotEl.value : "";
+            const curLoc = locEl ? locEl.value : "";
+            info.rows.forEach(function (r) {
+                const tr = document.createElement("tr");
+                const isSelected = curLot === String(r.stock_lot_id) && curLoc === String(r.storage_location_id);
+                if (isSelected) {
+                    tr.style.background = "rgba(13, 148, 136, 0.08)";
+                }
+                const noteBadge = r.notes ? '<div style="font-size:.75rem; color: var(--teal-dark); margin-top:.2rem;">' + esc(r.notes) + '</div>' : '';
+                tr.innerHTML =
+                    '<td><span class="mono"><strong>' + esc(r.lot_code) + '</strong></span>' + noteBadge + '</td>' +
+                    '<td class="mono col-hide-tablet">' + esc(r.batch_code) + '</td>' +
+                    '<td class="mono col-hide-tablet">' + esc(r.expiry_date) + '</td>' +
+                    '<td><div><strong>' + esc(r.fridge_name) + '</strong></div><div style="font-size:.76rem; color: var(--text-muted);">' + esc(r.location_path) + '</div></td>' +
+                    '<td class="mono col-hide-tablet">' + esc(r.physical_qty) + '</td>' +
+                    '<td class="mono col-hide-tablet">' + esc(r.reserved_qty) + '</td>' +
+                    '<td class="mono"><strong>' + esc(r.net_qty) + '</strong></td>' +
+                    '<td><button type="button" class="btn btn-sm ' + (isSelected ? 'btn-primary' : 'btn-outline') + ' rt-pick-btn">تحديد</button></td>';
+                const btn = tr.querySelector(".rt-pick-btn");
+                btn.addEventListener("click", function () {
+                    if (lotEl) {
+                        lotEl.value = String(r.stock_lot_id);
+                        lotEl.dispatchEvent(new Event("change", { bubbles: true }));
+                    }
+                    if (locEl) {
+                        locEl.value = String(r.storage_location_id);
+                        locEl.dispatchEvent(new Event("change", { bubbles: true }));
+                    }
+                    renderAvailability();
+                });
+                rtRowsBody.appendChild(tr);
+            });
+        }
+        checkStockWarning();
+    }
+
+    function calcLine() {
+        const q = parseFloat(qtyEl && qtyEl.value) || 0;
+        const p = parseFloat(priceEl && priceEl.value) || 0;
+        const d = parseFloat(discEl && discEl.value) || 0;
+        const raw = q * p;
+        const net = raw - d;
+        const places = isNaN(decPlaces) ? 3 : decPlaces;
+        if (outEl) outEl.textContent = Math.max(net, 0).toFixed(places);
+        if (boxEl && hintEl) {
+            boxEl.classList.remove("alert-info", "alert-success", "alert-error");
+            if (net < 0) {
+                boxEl.classList.add("alert-error");
+                hintEl.textContent = "تحذير: قيمة الخصم أكبر من إجمالي البند (" + raw.toFixed(places) + ").";
+            } else if (q > 0 && p >= 0) {
+                boxEl.classList.add("alert-success");
+                hintEl.textContent = "الإجمالي قبل الخصم: " + raw.toFixed(places) + " — الخصم: " + d.toFixed(places);
+            } else {
+                boxEl.classList.add("alert-info");
+                hintEl.textContent = "الكمية × سعر الوحدة − الخصم (مع مراعاة التقريب حسب دقة العملة).";
+            }
+        }
+        checkStockWarning();
+    }
+
+    if (prodEl) prodEl.addEventListener("change", renderAvailability);
+    if (lotEl) lotEl.addEventListener("change", renderAvailability);
+    if (locEl) locEl.addEventListener("change", renderAvailability);
+    [qtyEl, priceEl, discEl].forEach(function (el) {
+        if (el) {
+            el.addEventListener("input", calcLine);
+            el.addEventListener("change", calcLine);
+        }
+    });
+
+    renderAvailability();
+    calcLine();
+});
+</script>
+{% endblock %}

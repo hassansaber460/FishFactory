@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}حذف العملة: {{ currency.code }} - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:currency_list' %}">العملات</a>
+    <span class="sep">/</span>
+    <span class="current">تأكيد الحذف</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <h1 class="page-title">تأكيد حذف العملة</h1>
@@ -9,7 +21,7 @@
 <div class="card">
     {% if is_referenced %}
         <div class="alert alert-warning">
-            تنبيه: هذه العملة مرتبطة بسجلات أخرى (أسعار صرف أو عملاء أو فواتير)، ولن يُسمح بحذفها حمايةً لسلامة البيانات.
+            <div class="alert-body">تنبيه: هذه العملة مرتبطة بسجلات أخرى (أسعار صرف أو عملاء أو فواتير)، ولن يُسمح بحذفها حمايةً لسلامة البيانات.</div>
         </div>
     {% endif %}
     <p>هل أنت متأكد من رغبتك في حذف العملة <strong>{{ currency.name }} (<span class="mono">{{ currency.code }}</span>)</strong>؟</p>

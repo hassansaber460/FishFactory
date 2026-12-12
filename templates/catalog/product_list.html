@@ -1,14 +1,25 @@
 {% extends "base.html" %}
 {% block title %}المنتجات - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <span class="current">المنتجات</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
-        <h1 class="page-title">المنتجات</h1>
+        <h1 class="page-title">دليل المنتجات النهائية</h1>
         <p class="page-subtitle">تصنيف المنتجات حسب نوع السمك والمقاس ودرجة الجودة وصافي وزن الصندوق</p>
     </div>
     <div class="actions-bar">
         <a href="{% url 'catalog:product_create' %}" class="btn btn-primary">+ إضافة منتج</a>
+        <a href="{% url 'core:settings' %}" class="btn btn-outline">الإعدادات</a>
     </div>
 </div>
 
@@ -44,7 +55,7 @@
                 <option value="0" {% if is_active == '0' %}selected{% endif %}>معطل</option>
             </select>
         </div>
-        <button type="submit" class="btn btn-secondary">تصفية</button>
+        <button type="submit" class="btn btn-teal">تصفية</button>
         <a href="{% url 'catalog:product_list' %}" class="btn btn-secondary">إعادة ضبط</a>
     </form>
 </div>
@@ -81,7 +92,7 @@
                 <td>
                     <div class="actions-bar">
                         <a href="{% url 'catalog:product_detail' product.pk %}" class="btn btn-secondary btn-sm">عرض</a>
-                        <a href="{% url 'catalog:product_update' product.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                        <a href="{% url 'catalog:product_update' product.pk %}" class="btn btn-outline btn-sm">تعديل</a>
                         <form method="post" action="{% url 'catalog:product_toggle_active' product.pk %}" style="margin: 0;">
                             {% csrf_token %}
                             {% if product.is_active %}

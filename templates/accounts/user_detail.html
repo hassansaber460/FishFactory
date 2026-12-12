@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}حساب المستخدم: {{ account_user.username }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'accounts:user_list' %}">المستخدمون</a>
+    <span class="sep">/</span>
+    <span class="current mono">{{ account_user.username }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ account_user.full_name }} (<span class="mono">{{ account_user.username }}</span>)</h1>
+        <p class="page-subtitle">تفاصيل حساب الإدارة والنشاط المسجل بالنظام</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'accounts:user_update' account_user.pk %}" class="btn btn-primary">تعديل البيانات / كلمة المرور</a>
+        {% if not is_self %}
+        <form method="post" action="{% url 'accounts:user_toggle_active' account_user.pk %}" style="margin: 0;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-secondary">{% if account_user.is_active %}تعطيل الحساب{% else %}تفعيل الحساب{% endif %}</button>
+        </form>
+        {% endif %}
+        <a href="{% url 'accounts:user_list' %}" class="btn btn-outline">عودة للقائمة</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">اسم المستخدم</div>
+            <div class="detail-value mono">{{ account_user.username }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الاسم الكامل</div>
+            <div class="detail-value">{{ account_user.full_name }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الحالة</div>
+            <div class="detail-value">
+                {% if account_user.is_active %}
+                    <span class="badge badge-success">نشط</span>
+                {% else %}
+                    <span class="badge badge-neutral">معطّل</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">دخول لوحة الإدارة (Django Admin)</div>
+            <div class="detail-value">{% if account_user.is_staff %}مفعّل{% else %}غير مفعّل{% endif %}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">آخر تسجيل دخول</div>
+            <div class="detail-value" dir="ltr">{% if account_user.last_login %}{{ account_user.last_login|date:"Y-m-d H:i" }}{% else %}لم يسجل دخولاً بعد{% endif %}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">ملخص العمليات المسجلة</div>
+            <div class="detail-value mono">فحوصات جودة: {{ inspections_count }} | حركات مخزون: {{ movements_count }} | فواتير معتمدة: {{ approved_invoices_count }}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

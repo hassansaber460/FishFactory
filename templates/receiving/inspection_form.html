@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}تسجيل فحص جودة{% else %}تعديل فحص جودة{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:inspection_list' %}">فحوصات الجودة</a>
+    <span class="sep">/</span>
+    <span class="current">{% if is_create %}تسجيل فحص جودة جديد{% else %}تعديل QI-{{ inspection.pk }}{% endif %}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if is_create %}تسجيل فحص جودة جديد{% else %}تعديل فحص الجودة: <span class="mono">QI-{{ inspection.pk }}</span>{% endif %}</h1>
+        <p class="page-subtitle">وثّق تاريخ الفحص ودرجة حرارة الوصول، ثم انتقل لإضافة بنود الكميات والفرز</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% if inspection %}{% url 'receiving:inspection_detail' inspection.pk %}{% elif preselected_batch %}{% url 'receiving:batch_detail' preselected_batch.pk %}{% else %}{% url 'receiving:inspection_list' %}{% endif %}" class="btn btn-secondary">عودة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ ومتابعة لبنود الفحص</button>
+            <a href="{% if inspection %}{% url 'receiving:inspection_detail' inspection.pk %}{% elif preselected_batch %}{% url 'receiving:batch_detail' preselected_batch.pk %}{% else %}{% url 'receiving:inspection_list' %}{% endif %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

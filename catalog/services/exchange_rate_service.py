@@ -1,12 +1,13 @@
 from decimal import Decimal, InvalidOperation
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 
 from catalog.models import Currency, ExchangeRate
 from catalog.services.exceptions import CatalogValidationError
+from core.db import immediate_tx
 
 
-@transaction.atomic
+@immediate_tx
 def create_exchange_rate(
     *,
     from_currency: Currency,

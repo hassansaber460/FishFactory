@@ -34,6 +34,22 @@ class InvoiceStatus(models.TextChoices):
     CANCELLED = "CANCELLED", "ملغاة"
 
 
+class DeliveryTerm(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    code = models.CharField(verbose_name="الرمز", max_length=60, unique=True)
+    name_ar = models.CharField(verbose_name="شرط التسليم", max_length=255)
+    sort_order = models.SmallIntegerField(verbose_name="ترتيب العرض", default=0)
+    is_active = models.BooleanField(verbose_name="نشط", default=True)
+
+    class Meta:
+        verbose_name = "شرط تسليم"
+        verbose_name_plural = "شروط التسليم"
+        ordering = ("sort_order", "name_ar")
+
+    def __str__(self):
+        return self.name_ar
+
+
 class ExpenseType(models.Model):
     id = models.BigAutoField(primary_key=True)
     code = models.CharField(verbose_name="الرمز", max_length=60, unique=True)
@@ -67,11 +83,17 @@ class SalesInvoice(AuditMixin):
     destination_country = models.CharField(verbose_name="بلد الوجهة", max_length=100, null=True, blank=True)
     container_number = models.CharField(verbose_name="رقم الحاوية", max_length=60, null=True, blank=True)
     incoterm = models.CharField(verbose_name="شرط التسليم (إنكوترمز)", max_length=10, null=True, blank=True)
-    subtotal_amount = models.DecimalField(verbose_name="الإجمالي الفرعي", max_digits=18, decimal_places=3)
-    additional_expense_total = models.DecimalField(
-        verbose_name="إجمالي المصروفات الإضافية", max_digits=18, decimal_places=3
+    delivery_terms = models.ManyToManyField(
+        "sales.DeliveryTerm",
+        verbose_name="شروط التسليم الاختيارية",
+        blank=True,
+        related_name="sales_invoices",
     )
-    total_amount = models.DecimalField(verbose_name="الإجمالي", max_digits=18, decimal_places=3)
+    subtotal_amount = models.DecimalField(verbose_name="الإجمالي الفرعي", max_digits=18, decimal_places=4)
+    additional_expense_total = models.DecimalField(
+        verbose_name="إجمالي المصروفات الإضافية", max_digits=18, decimal_places=4
+    )
+    total_amount = models.DecimalField(verbose_name="الإجمالي", max_digits=18, decimal_places=4)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name="اعتمدها",
         null=True, blank=True, on_delete=models.PROTECT, related_name="approved_sales_invoices",
@@ -84,11 +106,11 @@ class SalesInvoice(AuditMixin):
         verbose_name_plural = "فواتير البيع"
         constraints = [
             models.CheckConstraint(condition=Q(exchange_rate__gt=0), name="chk_salesinvoice_exchange_rate_gt_0"),
-            # total_amount = subtotal_amount + additional_expense_total (rounded to 3 decimals
+            # total_amount = subtotal_amount + additional_expense_total (rounded to 4 decimals
             # because SQLite stores DECIMAL as floating point).
             models.CheckConstraint(
                 condition=Q(
-                    total_amount=Round(F("subtotal_amount") + F("additional_expense_total"), 3)
+                    total_amount=Round(F("subtotal_amount") + F("additional_expense_total"), 4)
                 ),
                 name="chk_salesinvoice_total_equals_parts",
             ),
@@ -108,10 +130,26 @@ class SalesInvoiceItem(AuditMixin):
         "catalog.Product", verbose_name="المنتج",
         on_delete=models.PROTECT, related_name="sales_invoice_items",
     )
+    stock_lot = models.ForeignKey(
+        "inventory.StockLot",
+        verbose_name="لوط المخزون المحدد",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="sales_invoice_items",
+    )
+    storage_location = models.ForeignKey(
+        "catalog.StorageLocation",
+        verbose_name="الثلاجة / موقع التخزين المحدد",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="sales_invoice_items",
+    )
     quantity = models.DecimalField(verbose_name="الكمية (كجم)", max_digits=14, decimal_places=3)
     unit_price = models.DecimalField(verbose_name="سعر الوحدة", max_digits=18, decimal_places=4)
-    discount_amount = models.DecimalField(verbose_name="قيمة الخصم", max_digits=18, decimal_places=3)
-    line_total = models.DecimalField(verbose_name="إجمالي البند", max_digits=18, decimal_places=3)
+    discount_amount = models.DecimalField(verbose_name="قيمة الخصم", max_digits=18, decimal_places=4)
+    line_total = models.DecimalField(verbose_name="إجمالي البند", max_digits=18, decimal_places=4)
 
     class Meta:
         verbose_name = "بند فاتورة بيع"
@@ -137,7 +175,7 @@ class SalesAdditionalExpense(AuditMixin):
     )
     quantity = models.DecimalField(verbose_name="الكمية", max_digits=14, decimal_places=3)
     unit_price = models.DecimalField(verbose_name="سعر الوحدة", max_digits=18, decimal_places=4)
-    line_total = models.DecimalField(verbose_name="إجمالي المصروف", max_digits=18, decimal_places=3)
+    line_total = models.DecimalField(verbose_name="إجمالي المصروف", max_digits=18, decimal_places=4)
     notes = models.TextField(verbose_name="ملاحظات", null=True, blank=True)
 
     class Meta:

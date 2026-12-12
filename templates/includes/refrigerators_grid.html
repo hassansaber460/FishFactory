@@ -1,0 +1,216 @@
+{% if refrigerator_data %}
+<section class="walkin-stage" aria-label="العرض الحي من داخل ثلاجات المصنع">
+    <div class="walkin-ambient-mist" aria-hidden="true">
+        <div class="walkin-mist-band"></div>
+        <div class="walkin-mist-band band-2"></div>
+    </div>
+
+    <div class="walkin-console">
+        <div class="walkin-title-row">
+            <span class="walkin-fan-badge" aria-hidden="true">
+                <svg class="walkin-fan-svg" viewBox="0 0 32 32" fill="none">
+                    <circle cx="16" cy="16" r="14" stroke="#67E8F9" stroke-width="1.5" stroke-dasharray="3 2"/>
+                    <path d="M16 16C16 10 21 8 23 11C24 13 20 16 16 16Z" fill="#67E8F9"/>
+                    <path d="M16 16C22 16 24 21 21 23C19 24 16 20 16 16Z" fill="#22D3EE"/>
+                    <path d="M16 16C16 22 11 24 9 21C8 19 12 16 16 16Z" fill="#67E8F9"/>
+                    <path d="M16 16C10 16 8 11 11 9C13 8 16 12 16 16Z" fill="#22D3EE"/>
+                    <circle cx="16" cy="16" r="2.5" fill="#FFFFFF"/>
+                </svg>
+            </span>
+            <div>
+                <h2 class="walkin-console-title">داخل الثلاجات وغرف التبريد — المراقبة الحية</h2>
+                <p class="walkin-console-sub">تقسيم الغرف والأرفف، مستوى الإشغال الفعلي، السعة المتبقية، وساعة التجميد المباشرة</p>
+            </div>
+        </div>
+
+        <div class="walkin-telemetry-strip">
+            <div class="walkin-clock-box">
+                <span class="walkin-clock-label">الساعة الحية (مسقط)</span>
+                <span id="walkin-live-clock" class="walkin-clock-value mono" data-server-now="{{ refrigerator_data.server_now_iso }}">{{ refrigerator_data.server_time_str }}</span>
+            </div>
+            <div class="walkin-stat-chip">
+                <span class="walkin-stat-label">إجمالي المخزون المبرد</span>
+                <span class="walkin-stat-value mono">{{ refrigerator_data.total_used_kg }} كجم</span>
+            </div>
+            <div class="walkin-stat-chip">
+                <span class="walkin-stat-label">السعة المعلنة</span>
+                <span class="walkin-stat-value mono">{% if refrigerator_data.total_capacity_kg is not None %}{{ refrigerator_data.total_capacity_kg }} كجم{% else %}مفتوحة{% endif %}</span>
+            </div>
+            <a href="{% url 'inventory:transfer_create' %}" class="btn btn-sm btn-teal">نقل بين الثلاجات</a>
+            <a href="{% url 'catalog:storage_location_list' %}" class="btn btn-sm btn-outline" style="background: rgba(255,255,255,0.92);">إعداد التقسيم</a>
+        </div>
+    </div>
+
+    {% if refrigerator_data.has_capacity_warning %}
+    <div class="alert alert-warning" style="position: relative; z-index: 2; border-right: 5px solid var(--warning); margin-bottom: 1rem;">
+        <div class="alert-body">
+            <strong>تنبيه السعة: الثلاجات تقترب من السعة الكاملة.</strong>
+            <div style="font-size: 0.84rem; margin-top: 0.2rem;">
+                الغرف القريبة من الامتلاء أو الممتلئة:
+                {% for u in refrigerator_data.near_or_full %}
+                    <strong class="mono">{{ u.location.code }} ({{ u.percent }}%)</strong>{% if not forloop.last %}، {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        <a href="{% url 'inventory:balance_list' %}" class="btn btn-sm btn-warning">مراجعة الأرصدة</a>
+    </div>
+    {% endif %}
+
+    {% if refrigerator_data.units %}
+    <div class="walkin-chambers-grid">
+        {% for u in refrigerator_data.units %}
+        <article class="chamber-room is-{{ u.state }}">
+            <div class="chamber-ceiling-bar">
+                <div class="chamber-evaporator">
+                    <span class="chamber-fan" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M12 12C12 7 16 5.5 17.5 8C18.5 9.5 15 12 12 12Z" fill="#67E8F9"/>
+                            <path d="M12 12C17 12 18.5 16 16 17.5C14.5 18.5 12 15 12 12Z" fill="#38BDF8"/>
+                            <path d="M12 12C12 17 8 18.5 6.5 16C5.5 14.5 9 12 12 12Z" fill="#67E8F9"/>
+                            <path d="M12 12C7 12 5.5 8 8 6.5C9.5 5.5 12 9 12 12Z" fill="#38BDF8"/>
+                            <circle cx="12" cy="12" r="2" fill="#FFFFFF"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <div class="chamber-code mono">{{ u.location.code }} &mdash; {{ u.location.get_location_type_display }}</div>
+                        <div class="chamber-name">{{ u.location.name }}</div>
+                    </div>
+                </div>
+                <div class="chamber-sensors">
+                    {% if u.location.temperature_min is not None or u.location.temperature_max is not None %}
+                    <span class="chamber-temp-chip mono">
+                        {{ u.location.temperature_min|default:"" }}°{% if u.location.temperature_max is not None %} / {{ u.location.temperature_max }}°C{% endif %}
+                    </span>
+                    {% endif %}
+                    <span class="badge {% if u.state == 'full' %}badge-danger{% elif u.state == 'near' %}badge-warning{% else %}badge-success{% endif %}">{{ u.state_label }}</span>
+                </div>
+            </div>
+
+            <div class="chamber-walkin-viewport">
+                <div class="chamber-ice-level is-{{ u.state }}" style="height: {% if u.percent is not None %}{{ u.percent }}{% elif u.used_kg > 0 %}22{% else %}0{% endif %}%;"></div>
+                <div class="chamber-frost-particles" aria-hidden="true">
+                    <span class="chamber-frost-dot"></span>
+                    <span class="chamber-frost-dot"></span>
+                    <span class="chamber-frost-dot"></span>
+                    <span class="chamber-frost-dot"></span>
+                </div>
+
+                <div class="chamber-interior-head">
+                    <span style="font-size: 0.76rem; font-weight: 800; color: #bae6fd;">
+                        التقسيم الداخلي ({{ u.divisions_count }} قسم) &bull; {{ u.lots_count }} لوط نشط
+                    </span>
+                    <span class="chamber-pct-pill mono">{% if u.percent is not None %}{{ u.percent }}%{% else %}مفتوحة{% endif %}</span>
+                </div>
+
+                {% if u.active_batches %}
+                    {% for ab in u.active_batches %}
+                    <div class="chamber-freeze-timer">
+                        <span>تجميد جارٍ: <strong class="mono">{{ ab.batch_code }}</strong></span>
+                        {% if ab.expected_end_iso %}
+                        <span class="mono js-freeze-countdown" data-target="{{ ab.expected_end_iso }}">
+                            انتهاء متوقع: {{ ab.expected_end|date:"H:i" }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                {% endif %}
+
+                <div class="chamber-divisions-grid">
+                    {% for div in u.divisions %}
+                    <a href="{% url 'inventory:balance_list' %}?storage_location={{ div.id }}" class="division-bay" title="اضغط لعرض أرصدة {{ div.name }}">
+                        <div class="division-bay-head">
+                            <span>{{ div.name }}</span>
+                            <span class="division-bay-type">{{ div.type_label }}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.72rem; color: #cbd5e1;">
+                            <span class="mono">{{ div.code }}</span>
+                            <span class="mono">
+                                <strong>{{ div.used_kg }}</strong>{% if div.capacity_kg is not None %} / {{ div.capacity_kg }}{% endif %} كجم
+                            </span>
+                        </div>
+                        <div class="division-bay-track">
+                            <div class="division-bay-fill is-{{ div.state }}" style="width: {% if div.percent is not None %}{{ div.percent }}{% elif div.used_kg > 0 %}45{% else %}0{% endif %}%;"></div>
+                        </div>
+                        {% if div.lots %}
+                        <div class="division-lots-chips">
+                            {% for lot in div.lots %}
+                            <span class="division-lot-chip mono">{{ lot.species_name }} &bull; {{ lot.quantity_kg }} كجم</span>
+                            {% endfor %}
+                            {% if div.lots_count > 4 %}
+                            <span class="division-lot-chip">+{{ div.lots_count|add:"-4" }} أخرى</span>
+                            {% endif %}
+                        </div>
+                        {% else %}
+                        <div style="font-size: 0.7rem; color: #94a3b8;">قسم فارغ متاح للتخزين</div>
+                        {% endif %}
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="chamber-capacity-dock">
+                <div class="chamber-cap-cell">
+                    <div class="chamber-cap-label">السعة الكلية</div>
+                    <div class="chamber-cap-val mono">{% if u.capacity_kg is not None %}{{ u.capacity_kg }} كجم{% else %}غير محددة{% endif %}</div>
+                </div>
+                <div class="chamber-cap-cell">
+                    <div class="chamber-cap-label">المشغول الفعلي</div>
+                    <div class="chamber-cap-val mono">{{ u.used_kg }} كجم</div>
+                </div>
+                <div class="chamber-cap-cell">
+                    <div class="chamber-cap-label">المتبقي المتاح</div>
+                    <div class="chamber-cap-val mono" style="color: {% if u.state == 'full' %}#fca5a5{% elif u.state == 'near' %}#fcd34d{% else %}#67e8f9{% endif %};">
+                        {% if u.remaining_kg is not None %}{{ u.remaining_kg }} كجم{% else %}مفتوحة{% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="chamber-actions">
+                <a href="{% url 'inventory:balance_list' %}?storage_location={{ u.location.pk }}" class="btn btn-sm btn-teal" style="flex: 1;">دخول تفاصيل الأرصدة واللوطات</a>
+                <a href="{% url 'inventory:lot_list' %}?location={{ u.location.pk }}" class="btn btn-sm btn-outline" style="background: rgba(255,255,255,0.92);">اللوطات</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state" style="background: rgba(255,255,255,0.9); color: var(--text);">لا توجد ثلاجات أو فریزرات نشطة مهيأة بعد.</div>
+    {% endif %}
+</section>
+
+<script>
+(function () {
+    const clockEl = document.getElementById("walkin-live-clock");
+    if (clockEl && !clockEl.dataset.clockBound) {
+        clockEl.dataset.clockBound = "1";
+        const serverIso = clockEl.getAttribute("data-server-now");
+        let offsetMs = 0;
+        if (serverIso) {
+            const parsed = Date.parse(serverIso);
+            if (!isNaN(parsed)) offsetMs = parsed - Date.now();
+        }
+        function pad(n) { return String(n).padStart(2, "0"); }
+        function tick() {
+            const now = new Date(Date.now() + offsetMs);
+            clockEl.textContent = pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
+            document.querySelectorAll(".js-freeze-countdown").forEach(function (el) {
+                const targetIso = el.getAttribute("data-target");
+                if (!targetIso) return;
+                const targetMs = Date.parse(targetIso);
+                if (isNaN(targetMs)) return;
+                const diffSec = Math.floor((targetMs - (Date.now() + offsetMs)) / 1000);
+                if (diffSec <= 0) {
+                    el.textContent = "اكتمل وقت التجميد المجدول";
+                } else {
+                    const h = Math.floor(diffSec / 3600);
+                    const m = Math.floor((diffSec % 3600) / 60);
+                    const s = diffSec % 60;
+                    el.textContent = "متبقي للتجميد: " + pad(h) + ":" + pad(m) + ":" + pad(s);
+                }
+            });
+        }
+        tick();
+        window.setInterval(tick, 1000);
+    }
+})();
+</script>
+{% endif %}

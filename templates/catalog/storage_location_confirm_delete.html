@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}حذف موقع التخزين: {{ location.code }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:storage_location_list' %}">مواقع التخزين</a>
+    <span class="sep">/</span>
+    <span class="current">تأكيد الحذف</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">تأكيد حذف موقع التخزين</h1>
+</div>
+
+<div class="card">
+    {% if is_referenced %}
+        <div class="alert alert-warning">
+            <div class="alert-body">تنبيه: موقع التخزين هذا مرتبط بمواقع تابعة أو دفعات إنتاج أو أرصدة أو حركات مخزون، ولن يُسمح بحذفه.</div>
+        </div>
+    {% endif %}
+    <p>هل أنت متأكد من رغبتك في حذف موقع التخزين <strong>{{ location.name }} (<span class="mono">{{ location.code }}</span>)</strong>؟</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="actions-bar">
+            <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            <a href="{% url 'catalog:storage_location_detail' location.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

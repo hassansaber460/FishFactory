@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}حذف فاتورة البيع: {{ invoice.invoice_number }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="mono">{{ invoice.invoice_number }}</a>
+    <span class="sep">/</span>
+    <span class="current">تأكيد الحذف</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تأكيد حذف فاتورة البيع: <span class="mono">{{ invoice.invoice_number }}</span></h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">عودة للفاتورة</a>
+    </div>
+</div>
+
+<div class="card">
+    {% if is_protected %}
+    <div class="alert alert-error">
+        <div class="alert-body">لا يمكن حذف هذه الفاتورة لأنها معتمدة أو ملغاة حفاظاً على السجل التاريخي.</div>
+    </div>
+    <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">رجوع لتفاصيل الفاتورة</a>
+    {% else %}
+    <p>هل أنت متأكد من حذف مسودة فاتورة البيع رقم <strong class="mono">{{ invoice.invoice_number }}</strong> للعميل <strong>{{ invoice.customer.name }}</strong>؟</p>
+    {% if items_count or expenses_count %}
+    <div class="alert alert-warning">
+        <div class="alert-body">
+            سيتم حذف مسودة الفاتورة ذرّياً مع جميع السجلات المرتبطة بها
+            (<strong class="mono">{{ items_count }}</strong> بند منتجات و <strong class="mono">{{ expenses_count }}</strong> مصروف إضافي).
+        </div>
+    </div>
+    {% endif %}
+    <form method="post">
+        {% csrf_token %}
+        <div class="actions-bar">
+            <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}أنواع المصروفات الإضافية - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <span class="current">أنواع المصروفات الإضافية</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">أنواع المصروفات الإضافية</h1>
+        <p class="page-subtitle">الرسوم والمصاريف الإضافية المحملة على فواتير البيع والتصدير</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:expense_type_create' %}" class="btn btn-primary">+ نوع مصروف جديد</a>
+        <a href="{% url 'core:settings' %}" class="btn btn-outline">عودة للإعدادات</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بالرمز أو الاسم بالعربية">
+        </div>
+        <div class="filter-field">
+            <label for="id_is_active">الحالة</label>
+            <select id="id_is_active" name="is_active" class="form-select">
+                <option value="">الكل</option>
+                <option value="1" {% if selected_active == '1' %}selected{% endif %}>نشط</option>
+                <option value="0" {% if selected_active == '0' %}selected{% endif %}>معطّل</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'sales:expense_type_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if expense_types %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الرمز</th>
+                <th>الاسم بالعربية</th>
+                <th>عدد الاستخدامات</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for exp in expense_types %}
+            <tr>
+                <td class="mono"><a href="{% url 'sales:expense_type_detail' exp.pk %}">{{ exp.code }}</a></td>
+                <td><a href="{% url 'sales:expense_type_detail' exp.pk %}">{{ exp.name_ar }}</a></td>
+                <td class="mono">{{ exp.usage_count }}</td>
+                <td>
+                    {% if exp.is_active %}
+                        <span class="badge badge-success">نشط</span>
+                    {% else %}
+                        <span class="badge badge-neutral">معطّل</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'sales:expense_type_detail' exp.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        <a href="{% url 'sales:expense_type_update' exp.pk %}" class="btn btn-outline btn-sm">تعديل</a>
+                        <a href="{% url 'sales:expense_type_delete' exp.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد أنواع مصروفات مسجلة.</div>
+    {% endif %}
+</div>
+{% endblock %}

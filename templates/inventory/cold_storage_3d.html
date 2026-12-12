@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}عرض المصنع والفريزرات 3D - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block content %}
+<div class="cold3d-fullpage">
+    {% if freezer_tree.has_capacity_warning %}
+    <div class="alert alert-warning" style="border-right: 5px solid var(--warning); margin: 0; border-radius: 0;">
+        <div class="alert-body">
+            <strong>تنبيه السعة: الثلاجات تقترب من السعة الكاملة.</strong>
+            {% for u in freezer_tree.near_or_full %}
+                <strong class="mono" style="margin-inline-start: 0.4rem;">{{ u.code }} ({{ u.percent }}%)</strong>{% if not forloop.last %}،{% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Full-Page 3D Factory, Receiving Trucks, Workers & Freezer Stage -->
+    <div id="cold3d-stage" class="cold3d-stage-full">
+        <div class="freezer3d-topbar">
+            <div class="freezer3d-topbar-main">
+                <a href="{% url 'core:dashboard' %}" class="btn btn-sm btn-secondary">&rarr; <span class="hide-mobile-text">لوحة </span>المصنع</a>
+                <div id="f3d-breadcrumbs" class="freezer3d-crumbs"></div>
+            </div>
+            <div class="freezer3d-controls">
+                <button type="button" id="f3d-back-btn" class="freezer3d-ctrl-btn" style="display: none;">&rarr; رجوع</button>
+                <button type="button" id="f3d-quick-receive-btn" class="btn btn-sm btn-primary">+ استلام دفعة</button>
+                <button type="button" id="f3d-all-products-btn" class="btn btn-sm btn-teal">كل المنتجات</button>
+                <a id="f3d-add-child-btn" href="{% url 'catalog:storage_location_create' %}" class="btn btn-sm btn-teal hide-on-phone" style="display: none;">+ تقسيم فرعي</a>
+                <a id="f3d-balances-btn" href="{% url 'inventory:balance_list' %}" class="freezer3d-ctrl-btn hide-on-phone" style="display: none; text-decoration: none;">الأرصدة</a>
+                <button type="button" id="f3d-fullscreen-btn" class="freezer3d-ctrl-btn hide-on-phone">ملء الشاشة</button>
+                <button type="button" id="f3d-drawer-toggle" class="btn btn-sm btn-secondary">التفاصيل</button>
+            </div>
+        </div>
+
+        <div class="cold3d-canvas-wrap">
+            <canvas id="factory3d-canvas"></canvas>
+            <div class="cold3d-frost-vignette" aria-hidden="true"></div>
+
+            <div class="factory3d-hud-top">
+                <span id="f3d-location-hud" class="factory3d-hud-pill">صالة المصنع — اضغط على الشاحنة للاستلام أو الثلاجة للدخول</span>
+                <span id="f3d-hover-tip" class="factory3d-hud-pill is-highlight" style="display: none;"></span>
+                <span id="f3d-live-toast" class="factory3d-hud-pill is-highlight" style="display: none;"></span>
+            </div>
+
+            <!-- Slide-In Floating Glass Inspector & Live Actions Drawer -->
+            <aside id="f3d-drawer" class="cold3d-drawer" aria-label="تفاصيل المصنع والعمليات المباشرة">
+                <div class="card-header" style="margin-bottom: 0.75rem;">
+                    <div>
+                        <h2 class="card-title" id="ins-title" style="font-size: 1rem;">الفريزرات الرئيسية</h2>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.4rem;">
+                        <span id="ins-badge" class="badge badge-primary">FREEZER</span>
+                        <button type="button" id="f3d-drawer-close" class="btn btn-sm btn-secondary" title="إغلاق">×</button>
+                    </div>
+                </div>
+
+                <div id="ins-summary"></div>
+
+                <hr style="border: 0; border-top: 1px solid var(--border); margin: 0.9rem 0;">
+
+                <h3 style="font-size: 0.85rem; font-weight: 800; color: var(--navy); margin: 0 0 0.5rem;">شجرة التقسيم (اضغط للانتقال الفوري)</h3>
+                <div id="ins-tree"></div>
+            </aside>
+        </div>
+
+        <div class="freezer3d-hint-footer">
+            <span class="hint-desktop-only">مصنع تفاعلي 3D &bull; اضغط على شاحنة المورّد للاستلام، أو على أي ثلاجة ومنتج لعرض التفاصيل ونقل الكميات حياً بالرافعة</span>
+            <span class="mono">
+                الساعة الحية (مسقط): <strong id="f3d-live-clock" data-server-now="{{ freezer_tree.server_now_iso }}">{{ freezer_tree.server_time_str }}</strong>
+                &bull; الفريزرات: <strong id="f3d-footer-used">{{ freezer_tree.total_used_kg }}</strong> /
+                <strong id="f3d-footer-cap">{% if freezer_tree.total_capacity_kg %}{{ freezer_tree.total_capacity_kg }} كجم{% else %}مفتوحة{% endif %}</strong>
+            </span>
+        </div>
+    </div>
+</div>
+
+{{ freezer_tree|json_script:"freezer-3d-data" }}
+{{ factory_hud|json_script:"factory-hud-data" }}
+{{ receiving_trucks|json_script:"receiving-trucks-data" }}
+{{ recent_transfers|json_script:"recent-transfers-data" }}
+{{ active_suppliers|json_script:"active-suppliers-data" }}
+{{ transfer_locations|json_script:"transfer-locations-data" }}
+<input type="hidden" id="f3d-csrf-token" value="{{ csrf_token }}">
+<script id="cold3d-config" type="application/json">
+{
+    "stateUrl": "{% url 'inventory:cold_storage_3d_state' %}",
+    "receiveUrl": "{% url 'inventory:cold_storage_3d_receive' %}",
+    "transferUrl": "{% url 'inventory:cold_storage_3d_transfer' %}",
+    "defaultReceivedAt": "{{ default_received_at }}",
+    "receivingBatchCreateUrl": "{% url 'receiving:batch_create' %}",
+    "transferPageUrl": "{% url 'inventory:transfer_create' %}",
+    "balancesPageUrl": "{% url 'inventory:balance_list' %}"
+}
+</script>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/factory3d.js' %}?v=20261212k"></script>
+<script>
+(function () {
+    const fsBtn = document.getElementById("f3d-fullscreen-btn");
+    const stage = document.getElementById("cold3d-stage");
+    if (fsBtn && stage) {
+        fsBtn.addEventListener("click", function () {
+            if (!document.fullscreenElement) {
+                if (stage.requestFullscreen) stage.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        });
+        document.addEventListener("fullscreenchange", function () {
+            fsBtn.textContent = document.fullscreenElement ? "إنهاء ملء الشاشة" : "ملء الشاشة";
+        });
+    }
+})();
+</script>
+{% endblock %}

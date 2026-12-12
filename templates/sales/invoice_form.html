@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}فاتورة بيع جديدة{% else %}تعديل فاتورة البيع: {{ invoice.invoice_number }}{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:invoice_list' %}">فواتير البيع</a>
+    <span class="sep">/</span>
+    <span class="current">{% if is_create %}فاتورة بيع جديدة{% else %}{{ invoice.invoice_number }}{% endif %}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if is_create %}إنشاء مسودة فاتورة بيع{% else %}تعديل فاتورة البيع: <span class="mono">{{ invoice.invoice_number }}</span>{% endif %}</h1>
+        <p class="page-subtitle">تُحفظ الفاتورة كمسودة، وبعد إضافة البنود والمصروفات يمكن اعتمادها ثم الصرف من المخزون</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'parties:customer_create' %}" class="btn btn-outline">+ عميل جديد</a>
+        <a href="{% if invoice %}{% url 'sales:invoice_detail' invoice.pk %}{% else %}{% url 'sales:invoice_list' %}{% endif %}" class="btn btn-secondary">عودة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ المسودة</button>
+            <a href="{% if invoice %}{% url 'sales:invoice_detail' invoice.pk %}{% else %}{% url 'sales:invoice_list' %}{% endif %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const currencyEl = document.getElementById("id_currency");
+    const dateEl = document.getElementById("id_invoice_date");
+    const rateEl = document.getElementById("id_exchange_rate");
+    if (!rateEl) return;
+    let userEditedRate = false;
+    rateEl.addEventListener("input", function () {
+        userEditedRate = true;
+    });
+    function clearStaleRate() {
+        if (!userEditedRate) {
+            rateEl.value = "";
+        }
+    }
+    if (currencyEl) currencyEl.addEventListener("change", clearStaleRate);
+    if (dateEl) dateEl.addEventListener("change", clearStaleRate);
+});
+</script>
+{% endblock %}

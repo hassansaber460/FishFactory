@@ -22,6 +22,7 @@ from catalog.forms import (
     FishSpeciesForm,
     ProductForm,
     SizeForm,
+    StorageLocationForm,
     UnitOfMeasureForm,
 )
 from catalog.models import (
@@ -32,6 +33,7 @@ from catalog.models import (
     FishSpecies,
     Product,
     Size,
+    StorageLocation,
     UnitOfMeasure,
 )
 from catalog.services import (
@@ -44,21 +46,25 @@ from catalog.services import (
     create_product,
     create_size,
     create_species,
+    create_storage_location,
     create_unit,
     delete_currency,
     delete_fish_size,
     delete_size,
+    delete_storage_location,
     delete_unit,
     product_has_stock_lots,
     set_grade_active,
     set_product_active,
     set_species_active,
+    set_storage_location_active,
     update_currency,
     update_fish_size,
     update_grade,
     update_product,
     update_size,
     update_species,
+    update_storage_location,
     update_unit,
 )
 from core.auth import ManagerRequiredMixin, manager_required
@@ -156,6 +162,8 @@ class CatalogDashboardView(ManagerRequiredMixin, TemplateView):
                 "active_grades_count": FishGrade.objects.filter(is_active=True).count(),
                 "products_count": Product.objects.count(),
                 "active_products_count": Product.objects.filter(is_active=True).count(),
+                "storage_locations_count": StorageLocation.objects.count(),
+                "active_storage_locations_count": StorageLocation.objects.filter(is_active=True).count(),
             }
         )
         return context
@@ -723,3 +731,139 @@ def toggle_product_active_view(request, pk):
         "تم تفعيل المنتج بنجاح." if new_state else "تم تعطيل المنتج بنجاح.",
     )
     return redirect("catalog:product_detail", pk=product.pk)
+
+
+# ---------------------------------------------------------------------------
+# StorageLocation
+# ---------------------------------------------------------------------------
+class StorageLocationListView(CatalogListMixin, ListView):
+    model = StorageLocation
+    template_name = "catalog/storage_location_list.html"
+    context_object_name = "locations"
+
+    def get_queryset(self):
+        qs = StorageLocation.objects.select_related("parent").order_by("code")
+        q = (self.request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(Q(code__icontains=q) | Q(name__icontains=q))
+        location_type = (self.request.GET.get("location_type") or "").strip()
+        if location_type in StorageLocation.LocationType.values:
+            qs = qs.filter(location_type=location_type)
+        parent_id = self.request.GET.get("parent")
+        if parent_id and parent_id.isdigit():
+            qs = qs.filter(parent_id=int(parent_id))
+        is_active = _parse_bool_filter(self.request.GET.get("is_active"))
+        if is_active is not None:
+            qs = qs.filter(is_active=is_active)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["location_types"] = StorageLocation.LocationType.choices
+        context["parent_options"] = StorageLocation.objects.order_by("code")
+        context["selected_type"] = self.request.GET.get("location_type", "")
+        context["selected_parent"] = self.request.GET.get("parent", "")
+        context["is_active"] = self.request.GET.get("is_active", "")
+        return context
+
+
+class StorageLocationDetailView(ManagerRequiredMixin, DetailView):
+    model = StorageLocation
+    template_name = "catalog/storage_location_detail.html"
+    context_object_name = "location"
+
+    def get_queryset(self):
+        return StorageLocation.objects.select_related("parent")
+
+    def get_context_data(self, **kwargs):
+        from decimal import Decimal
+
+        context = super().get_context_data(**kwargs)
+        children = list(self.object.children.order_by("code"))
+        children_total = sum(
+            (c.capacity_kg for c in children if c.capacity_kg is not None),
+            Decimal("0.000"),
+        )
+        remaining_capacity = (
+            self.object.capacity_kg - children_total
+            if self.object.capacity_kg is not None
+            else None
+        )
+        context["children"] = children
+        context["children_capacity_total"] = children_total
+        context["remaining_capacity"] = remaining_capacity
+        context["balances"] = self.object.balances.select_related("stock_lot__product").order_by(
+            "stock_lot__lot_code"
+        )
+        return context
+
+
+class StorageLocationCreateView(CatalogServiceCreateMixin, CreateView):
+    model = StorageLocation
+    form_class = StorageLocationForm
+    template_name = "catalog/storage_location_form.html"
+    service_create = staticmethod(create_storage_location)
+    success_message = "تمت إضافة موقع التخزين بنجاح."
+    success_url = reverse_lazy("catalog:storage_location_list")
+
+    def get_initial(self):
+        initial = super().get_initial()
+        parent_id = self.request.GET.get("parent")
+        if parent_id and parent_id.isdigit():
+            parent = StorageLocation.objects.filter(pk=int(parent_id), is_active=True).first()
+            if parent is not None:
+                initial["parent"] = parent
+        return initial
+
+
+class StorageLocationUpdateView(CatalogServiceUpdateMixin, UpdateView):
+    model = StorageLocation
+    form_class = StorageLocationForm
+    template_name = "catalog/storage_location_form.html"
+    service_update = staticmethod(update_storage_location)
+    success_message = "تم تحديث بيانات موقع التخزين بنجاح."
+
+    def get_success_url(self):
+        return reverse("catalog:storage_location_detail", kwargs={"pk": self.object.pk})
+
+
+class StorageLocationDeleteView(CatalogProtectedDeleteMixin, DeleteView):
+    model = StorageLocation
+    template_name = "catalog/storage_location_confirm_delete.html"
+    context_object_name = "location"
+    service_delete = staticmethod(delete_storage_location)
+    success_message = "تم حذف موقع التخزين بنجاح."
+    success_url = reverse_lazy("catalog:storage_location_list")
+
+    def get_queryset(self):
+        return StorageLocation.objects.select_related("parent")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        obj = self.object
+        context["is_referenced"] = (
+            obj.children.exists()
+            or obj.production_batches.exists()
+            or obj.balances.exists()
+            or obj.movements_in.exists()
+            or obj.movements_out.exists()
+        )
+        return context
+
+
+@manager_required
+@require_POST
+def toggle_storage_location_active_view(request, pk):
+    location = get_object_or_404(StorageLocation, pk=pk)
+    new_state = not location.is_active
+    try:
+        set_storage_location_active(location, new_state)
+    except CatalogValidationError as exc:
+        messages.error(request, exc.message)
+    else:
+        messages.success(
+            request,
+            "تم تفعيل موقع التخزين بنجاح." if new_state else "تم تعطيل موقع التخزين بنجاح.",
+        )
+    return redirect("catalog:storage_location_detail", pk=location.pk)
+

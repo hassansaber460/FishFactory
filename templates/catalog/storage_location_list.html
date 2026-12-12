@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}مواقع التخزين والتجميد - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <span class="current">مواقع التخزين والتجميد</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">مواقع التخزين والتجميد</h1>
+        <p class="page-subtitle">إدارة هيكل مواقع التخزين والفريزر وغرف التبريد والسعات الاستيعابية</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:storage_location_create' %}" class="btn btn-primary">+ إضافة موقع تخزين</a>
+        <a href="{% url 'core:settings' %}" class="btn btn-outline">الإعدادات</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بالكود أو الاسم">
+        </div>
+        <div class="filter-field">
+            <label for="id_location_type">نوع الموقع</label>
+            <select id="id_location_type" name="location_type" class="form-select">
+                <option value="">الكل</option>
+                {% for val, label in location_types %}
+                <option value="{{ val }}" {% if selected_type == val %}selected{% endif %}>{{ label }} ({{ val }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_parent">الموقع الأب</label>
+            <select id="id_parent" name="parent" class="form-select">
+                <option value="">الكل</option>
+                {% for p in parent_options %}
+                <option value="{{ p.pk }}" {% if selected_parent == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.code }} - {{ p.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_is_active">الحالة</label>
+            <select id="id_is_active" name="is_active" class="form-select">
+                <option value="">الكل</option>
+                <option value="1" {% if is_active == '1' %}selected{% endif %}>نشط</option>
+                <option value="0" {% if is_active == '0' %}selected{% endif %}>معطل</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'catalog:storage_location_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if locations %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الكود</th>
+                <th>الاسم</th>
+                <th>نوع الموقع</th>
+                <th>الموقع الأب</th>
+                <th>السعة (كجم)</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for loc in locations %}
+            <tr>
+                <td class="mono"><a href="{% url 'catalog:storage_location_detail' loc.pk %}">{{ loc.code }}</a></td>
+                <td>{{ loc.name }}</td>
+                <td><span class="badge badge-primary">{{ loc.get_location_type_display }}</span></td>
+                <td>{% if loc.parent %}<a href="{% url 'catalog:storage_location_detail' loc.parent.pk %}">{{ loc.parent.code }} - {{ loc.parent.name }}</a>{% else %}جذر مستقل{% endif %}</td>
+                <td class="mono">{% if loc.capacity_kg is not None %}{{ loc.capacity_kg }}{% else %}غير محدودة{% endif %}</td>
+                <td>
+                    {% if loc.is_active %}
+                        <span class="badge badge-success">نشط</span>
+                    {% else %}
+                        <span class="badge badge-danger">معطل</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'catalog:storage_location_detail' loc.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        <a href="{% url 'catalog:storage_location_update' loc.pk %}" class="btn btn-outline btn-sm">تعديل</a>
+                        <a href="{% url 'catalog:storage_location_delete' loc.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد مواقع تخزين مطابقة لمعايير البحث.</div>
+    {% endif %}
+</div>
+{% endblock %}

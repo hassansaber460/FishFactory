@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}فحوصات الجودة - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:dashboard' %}">الاستلام والجودة</a>
+    <span class="sep">/</span>
+    <span class="current">فحوصات الجودة</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">فحوصات الجودة</h1>
+        <p class="page-subtitle">توثيق فحوصات الجودة ودرجة حرارة الوصول لكل دفعة استلام</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'receiving:inspection_create' %}" class="btn btn-primary">+ فحص جودة جديد</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث برقم دفعة الاستلام أو المورّد أو الملاحظات">
+        </div>
+        <div class="filter-field">
+            <label for="id_receiving_batch">دفعة الاستلام</label>
+            <select id="id_receiving_batch" name="receiving_batch" class="form-select">
+                <option value="">الكل</option>
+                {% for b in batch_options %}
+                <option value="{{ b.pk }}" {% if selected_batch == b.pk|stringformat:"s" %}selected{% endif %}>{{ b.batch_code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_inspected_by">الفاحص</label>
+            <select id="id_inspected_by" name="inspected_by" class="form-select">
+                <option value="">الكل</option>
+                {% for u in user_options %}
+                <option value="{{ u.pk }}" {% if selected_user == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.full_name|default:u.username }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_date_from">من تاريخ</label>
+            <input id="id_date_from" type="date" name="date_from" value="{{ date_from }}" class="form-control">
+        </div>
+        <div class="filter-field">
+            <label for="id_date_to">إلى تاريخ</label>
+            <input id="id_date_to" type="date" name="date_to" value="{{ date_to }}" class="form-control">
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'receiving:inspection_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if inspections %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>رقم الفحص</th>
+                <th>دفعة الاستلام</th>
+                <th>المورّد</th>
+                <th>تاريخ الفحص</th>
+                <th>الفاحص</th>
+                <th>درجة الحرارة</th>
+                <th>عدد البنود</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for insp in inspections %}
+            <tr>
+                <td class="mono"><a href="{% url 'receiving:inspection_detail' insp.pk %}">QI-{{ insp.pk }}</a></td>
+                <td class="mono"><a href="{% url 'receiving:batch_detail' insp.receiving_batch.pk %}">{{ insp.receiving_batch.batch_code }}</a></td>
+                <td>{{ insp.receiving_batch.supplier.name }}</td>
+                <td dir="ltr">{{ insp.inspection_date|date:"Y-m-d H:i" }}</td>
+                <td>{{ insp.inspected_by.full_name|default:insp.inspected_by.username }}</td>
+                <td class="mono">{{ insp.arrival_temperature|default:"—" }}</td>
+                <td class="mono">{{ insp.items_count }}</td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'receiving:inspection_detail' insp.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        {% if insp.receiving_batch.status == 'IN_PROGRESS' %}
+                            <a href="{% url 'receiving:inspection_item_create' insp.pk %}" class="btn btn-primary btn-sm">+ بند</a>
+                            <a href="{% url 'receiving:inspection_update' insp.pk %}" class="btn btn-outline btn-sm">تعديل</a>
+                            <a href="{% url 'receiving:inspection_delete' insp.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد فحوصات جودة مطابقة لمعايير البحث.</div>
+    {% endif %}
+</div>
+{% endblock %}

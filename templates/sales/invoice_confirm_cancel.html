@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}إلغاء فاتورة البيع: {{ invoice.invoice_number }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="mono">{{ invoice.invoice_number }}</a>
+    <span class="sep">/</span>
+    <span class="current">إلغاء الفاتورة</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">إلغاء فاتورة البيع: <span class="mono">{{ invoice.invoice_number }}</span></h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">عودة للفاتورة</a>
+    </div>
+</div>
+
+<div class="card">
+    {% if net_dispatched != 0 %}
+    <div class="alert alert-error">
+        <div class="alert-body">
+            لا يمكن إلغاء هذه الفاتورة لأنها تحتوي على كمية منصرفة صافية قدرها <strong class="mono">{{ net_dispatched }}</strong> كجم.
+            يجب عكس حركات الصرف أولاً من سجل حركات المخزون قبل إلغاء الفاتورة.
+        </div>
+    </div>
+    <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">رجوع لتفاصيل الفاتورة</a>
+    {% else %}
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-danger">تأكيد إلغاء الفاتورة</button>
+            <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">تراجع</a>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

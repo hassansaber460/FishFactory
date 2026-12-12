@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local database backups
+*.sqlite3.bak
+*.sqlite3.pre_appuser
+catalog_backup.json

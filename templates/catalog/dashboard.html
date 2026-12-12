@@ -1,94 +1,117 @@
 {% extends "base.html" %}
-{% block title %}لوحة الكتالوج - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}لوحة الدليل الموحد والإعدادات المرجعية - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <span class="current">الدليل الموحد</span>
+</nav>
+{% endblock %}
 
 {% block content %}
 <div class="page-header">
     <div>
         <h1 class="page-title">لوحة الكتالوج والبيانات المرجعية</h1>
-        <p class="page-subtitle">ملخص عناصر الكتالوج الثمانية المعتمدة في النظام</p>
+        <p class="page-subtitle">ملخص عناصر الكتالوج المعتمدة وإعدادات المنتجات والمستودعات والعملات</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'core:settings' %}" class="btn btn-secondary">عودة للإعدادات المركزية</a>
     </div>
 </div>
 
 <div class="stats-grid">
-    <div class="stat-card">
+    <div class="stat-card stat-navy">
         <div class="stat-label">العملات</div>
-        <div class="stat-value">{{ currencies_count }}</div>
-        <div class="stat-meta">
+        <div class="stat-value mono">{{ currencies_count }}</div>
+        <div class="stat-hint">
             {% if base_currency %}العملة الأساسية: <strong class="mono">{{ base_currency.code }}</strong>{% else %}لم تُحدد عملة أساسية بعد{% endif %}
         </div>
-        <div class="stat-links">
-            <a href="{% url 'catalog:currency_list' %}">عرض الكل</a>
-            <a href="{% url 'catalog:currency_create' %}">+ إضافة</a>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'catalog:currency_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'catalog:currency_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
         </div>
     </div>
 
     <div class="stat-card">
         <div class="stat-label">أسعار الصرف</div>
-        <div class="stat-value">{{ exchange_rates_count }}</div>
-        <div class="stat-meta">سجل تاريخي غير قابل للتعديل</div>
-        <div class="stat-links">
-            <a href="{% url 'catalog:exchange_rate_list' %}">عرض السجل</a>
-            <a href="{% url 'catalog:exchange_rate_create' %}">+ تسجيل سعر</a>
+        <div class="stat-value mono">{{ exchange_rates_count }}</div>
+        <div class="stat-hint">سجل تاريخي غير قابل للتعديل</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'catalog:exchange_rate_list' %}" class="btn btn-sm btn-secondary">عرض السجل</a>
+            <a href="{% url 'catalog:exchange_rate_create' %}" class="btn btn-sm btn-primary">+ تسجيل سعر</a>
         </div>
     </div>
 
-    <div class="stat-card">
+    <div class="stat-card stat-turquoise">
         <div class="stat-label">وحدات القياس</div>
-        <div class="stat-value">{{ units_count }}</div>
-        <div class="stat-meta">الأنواع المعتمدة: WEIGHT و COUNT و PACKAGING</div>
-        <div class="stat-links">
-            <a href="{% url 'catalog:unit_list' %}">عرض الكل</a>
-            <a href="{% url 'catalog:unit_create' %}">+ إضافة</a>
+        <div class="stat-value mono">{{ units_count }}</div>
+        <div class="stat-hint">الأنواع المعتمدة: WEIGHT و COUNT و PACKAGING</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'catalog:unit_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'catalog:unit_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
         </div>
     </div>
 
-    <div class="stat-card">
+    <div class="stat-card stat-success">
         <div class="stat-label">أنواع السمك</div>
-        <div class="stat-value">{{ species_count }}</div>
-        <div class="stat-meta">النشطة: {{ active_species_count }}</div>
-        <div class="stat-links">
-            <a href="{% url 'catalog:species_list' %}">عرض الكل</a>
-            <a href="{% url 'catalog:species_create' %}">+ إضافة</a>
+        <div class="stat-value mono">{{ species_count }}</div>
+        <div class="stat-hint">النشطة: {{ active_species_count }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'catalog:species_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'catalog:species_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
         </div>
     </div>
 
     <div class="stat-card">
         <div class="stat-label">المقاسات</div>
-        <div class="stat-value">{{ sizes_count }}</div>
-        <div class="stat-meta">تصنيفات المقاسات القياسية</div>
-        <div class="stat-links">
-            <a href="{% url 'catalog:size_list' %}">عرض الكل</a>
-            <a href="{% url 'catalog:size_create' %}">+ إضافة</a>
+        <div class="stat-value mono">{{ sizes_count }}</div>
+        <div class="stat-hint">تصنيفات المقاسات القياسية</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'catalog:size_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'catalog:size_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
         </div>
     </div>
 
-    <div class="stat-card">
+    <div class="stat-card stat-turquoise">
         <div class="stat-label">مقاسات أنواع السمك</div>
-        <div class="stat-value">{{ fish_sizes_count }}</div>
-        <div class="stat-meta">ربط النوع بالمقاس ونطاق الوزن</div>
-        <div class="stat-links">
-            <a href="{% url 'catalog:fish_size_list' %}">عرض الكل</a>
-            <a href="{% url 'catalog:fish_size_create' %}">+ إضافة</a>
+        <div class="stat-value mono">{{ fish_sizes_count }}</div>
+        <div class="stat-hint">ربط النوع بالمقاس ونطاق الوزن</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'catalog:fish_size_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'catalog:fish_size_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
         </div>
     </div>
 
     <div class="stat-card">
         <div class="stat-label">درجات الجودة</div>
-        <div class="stat-value">{{ grades_count }}</div>
-        <div class="stat-meta">النشطة: {{ active_grades_count }}</div>
-        <div class="stat-links">
-            <a href="{% url 'catalog:grade_list' %}">عرض الكل</a>
-            <a href="{% url 'catalog:grade_create' %}">+ إضافة</a>
+        <div class="stat-value mono">{{ grades_count }}</div>
+        <div class="stat-hint">النشطة: {{ active_grades_count }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'catalog:grade_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'catalog:grade_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
         </div>
     </div>
 
-    <div class="stat-card">
+    <div class="stat-card stat-success">
         <div class="stat-label">المنتجات</div>
-        <div class="stat-value">{{ products_count }}</div>
-        <div class="stat-meta">النشطة: {{ active_products_count }}</div>
-        <div class="stat-links">
-            <a href="{% url 'catalog:product_list' %}">عرض الكل</a>
-            <a href="{% url 'catalog:product_create' %}">+ إضافة</a>
+        <div class="stat-value mono">{{ products_count }}</div>
+        <div class="stat-hint">النشطة: {{ active_products_count }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'catalog:product_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'catalog:product_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
+        </div>
+    </div>
+
+    <div class="stat-card stat-navy">
+        <div class="stat-label">مواقع التخزين</div>
+        <div class="stat-value mono">{{ storage_locations_count }}</div>
+        <div class="stat-hint">النشطة: {{ active_storage_locations_count }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'catalog:storage_location_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'catalog:storage_location_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
         </div>
     </div>
 </div>

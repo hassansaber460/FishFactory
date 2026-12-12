@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}لوحة الاستلام وفحص الجودة - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <span class="current">الاستلام وفحص الجودة</span>
+</nav>
+{% endblock %}
+
+{% block workflow_stepper %}
+<div class="workflow-stepper" aria-label="مراحل الاستلام">
+    <div class="step-pill is-current">
+        <span class="step-num">1</span>
+        <div class="step-meta">
+            <span class="step-title">تسجيل دفعة استلام</span>
+            <span class="step-sub">بيانات المورّد والرحلة</span>
+        </div>
+    </div>
+    <div class="step-pill">
+        <span class="step-num">2</span>
+        <div class="step-meta">
+            <span class="step-title">فحص الجودة</span>
+            <span class="step-sub">حرارة الوصول والملاحظات</span>
+        </div>
+    </div>
+    <div class="step-pill">
+        <span class="step-num">3</span>
+        <div class="step-meta">
+            <span class="step-title">الفرز وتوازن الكميات</span>
+            <span class="step-sub">مقبول + مرفوض + هالك</span>
+        </div>
+    </div>
+    <div class="step-pill">
+        <span class="step-num">4</span>
+        <div class="step-meta">
+            <span class="step-title">الإتمام والإتاحة للإنتاج</span>
+            <span class="step-sub">جاهز لسحب الإنتاج</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">لوحة الاستلام وفحص الجودة</h1>
+        <p class="page-subtitle">متابعة دفعات استلام الأسماك الطازجة وفحوصات الجودة والفرز وإتاحة الكميات المقبولة للإنتاج</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'receiving:batch_create' %}" class="btn btn-primary">+ دفعة استلام جديدة</a>
+        <a href="{% url 'receiving:inspection_create' %}" class="btn btn-teal">+ فحص جودة</a>
+        <a href="{% url 'receiving:item_create' %}" class="btn btn-secondary">+ بند فحص</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card stat-navy">
+        <div class="stat-label">دفعات الاستلام</div>
+        <div class="stat-value mono">{{ batches_count }}</div>
+        <div class="stat-hint">مكتملة: {{ completed_batches_count }} | قيد الفحص: {{ in_progress_batches_count }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'receiving:batch_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'receiving:batch_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-label">فحوصات الجودة</div>
+        <div class="stat-value mono">{{ inspections_count }}</div>
+        <div class="stat-hint">سجل الفحوصات المرتبطة بالدفعات</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'receiving:inspection_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'receiving:inspection_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
+        </div>
+    </div>
+
+    <div class="stat-card stat-turquoise">
+        <div class="stat-label">بنود فحص الجودة</div>
+        <div class="stat-value mono">{{ items_count }}</div>
+        <div class="stat-hint">إجمالي المستلم: {{ total_received }} كجم</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'receiving:item_list' %}" class="btn btn-sm btn-secondary">عرض الكل</a>
+            <a href="{% url 'receiving:item_list' %}?available_only=1" class="btn btn-sm btn-teal">المتاح للإنتاج</a>
+        </div>
+    </div>
+
+    <div class="stat-card stat-success">
+        <div class="stat-label">المتاح للإنتاج (كجم)</div>
+        <div class="stat-value mono">{{ total_available }}</div>
+        <div class="stat-hint">مقبول (مكتمل): {{ total_accepted }} | مستهلك: {{ total_consumed }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'inventory:batch_create' %}" class="btn btn-sm btn-primary">بدء دفعة إنتاج</a>
+            <a href="{% url 'inventory:batch_list' %}" class="btn btn-sm btn-secondary">دفعات الإنتاج</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

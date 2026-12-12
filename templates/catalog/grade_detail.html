@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}تفاصيل درجة الجودة: {{ grade.name_ar }} - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:grade_list' %}">درجات الجودة</a>
+    <span class="sep">/</span>
+    <span class="current">{{ grade.name_ar }}</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
@@ -32,7 +44,7 @@
         </div>
         <div class="detail-item">
             <div class="detail-label">ترتيب العرض</div>
-            <div class="detail-value">{{ grade.sort_order }}</div>
+            <div class="detail-value mono">{{ grade.sort_order }}</div>
         </div>
         <div class="detail-item">
             <div class="detail-label">الحالة</div>

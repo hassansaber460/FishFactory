@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}دفعات الاستلام - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:dashboard' %}">الاستلام والجودة</a>
+    <span class="sep">/</span>
+    <span class="current">دفعات الاستلام</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">دفعات الاستلام</h1>
+        <p class="page-subtitle">استلام الأسماك من المورّدين ورحلات الصيد وإدارة جاهزيتها للفحص والإنتاج</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'receiving:batch_create' %}" class="btn btn-primary">+ دفعة استلام جديدة</a>
+        <a href="{% url 'receiving:inspection_list' %}" class="btn btn-secondary">فحوصات الجودة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث برقم الدفعة أو مرجع الرحلة أو إذن التسليم أو المورّد">
+        </div>
+        <div class="filter-field">
+            <label for="id_status">الحالة</label>
+            <select id="id_status" name="status" class="form-select">
+                <option value="">الكل</option>
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_supplier">المورّد</label>
+            <select id="id_supplier" name="supplier" class="form-select">
+                <option value="">الكل</option>
+                {% for sup in supplier_options %}
+                <option value="{{ sup.pk }}" {% if selected_supplier == sup.pk|stringformat:"s" %}selected{% endif %}>{{ sup.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_date_from">من تاريخ</label>
+            <input id="id_date_from" type="date" name="date_from" value="{{ date_from }}" class="form-control">
+        </div>
+        <div class="filter-field">
+            <label for="id_date_to">إلى تاريخ</label>
+            <input id="id_date_to" type="date" name="date_to" value="{{ date_to }}" class="form-control">
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'receiving:batch_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if batches %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>رقم الدفعة</th>
+                <th>المورّد</th>
+                <th class="col-hide-tablet">مرجع رحلة الصيد</th>
+                <th class="col-hide-tablet">رقم إذن التسليم</th>
+                <th>تاريخ الاستلام</th>
+                <th>الحالة</th>
+                <th>الفحوصات / البنود</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for batch in batches %}
+            <tr>
+                <td class="mono"><a href="{% url 'receiving:batch_detail' batch.pk %}">{{ batch.batch_code }}</a></td>
+                <td>{{ batch.supplier.name }}</td>
+                <td class="col-hide-tablet">{{ batch.trip_reference|default:"—" }}</td>
+                <td class="mono col-hide-tablet">{{ batch.delivery_note_no|default:"—" }}</td>
+                <td dir="ltr">{{ batch.received_at|date:"Y-m-d H:i" }}</td>
+                <td>
+                    {% if batch.status == 'COMPLETED' %}
+                        <span class="badge badge-success">{{ batch.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge badge-warning">{{ batch.get_status_display }}</span>
+                    {% endif %}
+                </td>
+                <td class="mono">{{ batch.inspections_count }} / {{ batch.items_count }}</td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'receiving:batch_detail' batch.pk %}" class="btn btn-secondary btn-sm">متابعة</a>
+                        {% if batch.status == 'IN_PROGRESS' %}
+                            <a href="{% url 'receiving:batch_complete' batch.pk %}" class="btn btn-primary btn-sm">إتمام</a>
+                            <a href="{% url 'receiving:batch_update' batch.pk %}" class="btn btn-outline btn-sm">تعديل</a>
+                            <a href="{% url 'receiving:batch_delete' batch.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد دفعات استلام مطابقة لمعايير البحث.</div>
+    {% endif %}
+</div>
+{% endblock %}

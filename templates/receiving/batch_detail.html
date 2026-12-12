@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% block title %}دفعة الاستلام: {{ batch.batch_code }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:dashboard' %}">الاستلام والجودة</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:batch_list' %}">دفعات الاستلام</a>
+    <span class="sep">/</span>
+    <span class="current mono">{{ batch.batch_code }}</span>
+</nav>
+{% endblock %}
+
+{% block workflow_stepper %}
+<div class="workflow-stepper" aria-label="تقدم دفعة الاستلام">
+    <div class="step-pill is-done">
+        <span class="step-num">1</span>
+        <div class="step-meta">
+            <span class="step-title">تسجيل الاستلام</span>
+            <span class="step-sub">{{ batch.supplier.name }}</span>
+        </div>
+    </div>
+    <div class="step-pill {% if inspections %}is-done{% else %}is-current{% endif %}">
+        <span class="step-num">2</span>
+        <div class="step-meta">
+            <span class="step-title">فحص الجودة</span>
+            <span class="step-sub">{{ inspections|length }} فحص مسجل</span>
+        </div>
+    </div>
+    <div class="step-pill {% if items %}is-done{% elif inspections %}is-current{% endif %}">
+        <span class="step-num">3</span>
+        <div class="step-meta">
+            <span class="step-title">الفرز والكميات</span>
+            <span class="step-sub">مقبول: {{ total_accepted }} كجم</span>
+        </div>
+    </div>
+    <div class="step-pill {% if is_completed %}is-done{% elif completion_blockers %}is-blocked{% else %}is-current{% endif %}">
+        <span class="step-num">4</span>
+        <div class="step-meta">
+            <span class="step-title">الإتمام والإتاحة للإنتاج</span>
+            <span class="step-sub">{% if is_completed %}متاحة للإنتاج ({{ total_available }} كجم){% elif not completion_blockers %}جاهزة للإتمام{% else %}تحتاج استيفاء الفحص{% endif %}</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">دفعة الاستلام: <span class="mono">{{ batch.batch_code }}</span></h1>
+        <p class="page-subtitle">تفاصيل الاستلام وفحوصات الجودة المرتبطة وتوفر الكميات للإنتاج</p>
+    </div>
+    <div class="actions-bar">
+        {% if not is_completed %}
+            <a href="{% url 'receiving:batch_inspection_create' batch.pk %}" class="btn btn-teal">+ إضافة فحص جودة</a>
+            <form method="post" action="{% url 'receiving:batch_complete' batch.pk %}" style="display: inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary">إتمام الدفعة وإتاحتها للإنتاج</button>
+            </form>
+            {% if not is_consumed %}
+                <a href="{% url 'receiving:batch_update' batch.pk %}" class="btn btn-secondary">تعديل</a>
+                <a href="{% url 'receiving:batch_delete' batch.pk %}" class="btn btn-danger">حذف</a>
+            {% endif %}
+        {% else %}
+            <a href="{% url 'inventory:batch_create' %}" class="btn btn-primary">بدء دفعة إنتاج بهذه الكميات</a>
+        {% endif %}
+        <a href="{% url 'receiving:batch_list' %}" class="btn btn-outline">عودة للقائمة</a>
+    </div>
+</div>
+
+{% if is_completed %}
+<div class="next-step-banner anim-check">
+    <div>
+        <h2 class="next-step-title">الخطوة التالية: دفعة الاستلام مكتملة وجاهزة للتصنيع</h2>
+        <p class="next-step-desc">تم قفل الدفعة بنجاح وإتاحة <strong class="mono">{{ total_available }} كجم</strong> مقبولة لخط الإنتاج والتجميد (تاريخ التعديل والإلغاء مقفل لحماية التتبع).</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:batch_create' %}" class="btn btn-primary">بدء دفعة إنتاج بهذه الكميات &larr;</a>
+    </div>
+</div>
+{% else %}
+    {% if completion_blockers %}
+    <div class="next-step-banner" style="border-color: var(--warning-border); border-right-color: var(--warning); background: linear-gradient(135deg, #FEF5E6 0%, #FFFFFF 100%);">
+        <div>
+            <h2 class="next-step-title">الخطوة التالية: استكمال متطلبات فحص الجودة والفرز</h2>
+            <p class="next-step-desc">لا يمكن إتمام الدفعة أو تحويل كمياتها للإنتاج قبل معالجة العوائق التالية:</p>
+            <ul style="margin: 0.4rem 0 0; padding-right: 1.25rem; font-size: 0.85rem; color: var(--warning); font-weight: 700;">
+                {% for blocker in completion_blockers %}
+                <li>{{ blocker }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="actions-bar">
+            {% if not inspections %}
+                <a href="{% url 'receiving:batch_inspection_create' batch.pk %}" class="btn btn-teal">+ إضافة فحص جودة الآن</a>
+            {% else %}
+                <a href="{% url 'receiving:inspection_item_create' inspections.0.pk %}" class="btn btn-teal">+ إضافة بند فرز</a>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="next-step-banner anim-check">
+        <div>
+            <h2 class="next-step-title">جاهزة للإتمام اليدوي الآن</h2>
+            <p class="next-step-desc">تم استيفاء فحوصات الجودة وميزان الفرز بنجاح؛ اضغط «إتمام الدفعة» لإتاحتها لخط الإنتاج.</p>
+        </div>
+        <form method="post" action="{% url 'receiving:batch_complete' batch.pk %}" style="display: inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary">إتمام الدفعة وإتاحتها للإنتاج &larr;</button>
+        </form>
+    </div>
+    {% endif %}
+{% endif %}
+
+{% if is_consumed %}
+<div class="alert alert-info">
+    <div class="alert-body">تنبيه: تم استهلاك جزء من كميات هذه الدفعة في الإنتاج، لذلك فهي محمية من التعديل والحذف حفاظاً على سلسلة التتبع.</div>
+</div>
+{% endif %}
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <span class="stat-label">إجمالي المستلم</span>
+        <span class="stat-value mono">{{ total_received }} كجم</span>
+    </div>
+    <div class="stat-card stat-success">
+        <span class="stat-label">إجمالي المقبول</span>
+        <span class="stat-value mono">{{ total_accepted }} كجم</span>
+    </div>
+    <div class="stat-card stat-warning">
+        <span class="stat-label">المرفوض / الهالك</span>
+        <span class="stat-value mono">{{ total_rejected }} / {{ total_waste }}</span>
+    </div>
+    <div class="stat-card stat-turquoise">
+        <span class="stat-label">المتاح للإنتاج</span>
+        <span class="stat-value mono">{{ total_available }} كجم</span>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">بيانات دفعة الاستلام</h2>
+        {% if is_completed %}
+            <span class="badge badge-success">{{ batch.get_status_display }}</span>
+        {% else %}
+            <span class="badge badge-warning">{{ batch.get_status_display }}</span>
+        {% endif %}
+    </div>
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">رقم الدفعة</div>
+            <div class="detail-value mono">{{ batch.batch_code }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">المورّد</div>
+            <div class="detail-value">{{ batch.supplier.name }} ({{ batch.supplier.get_source_type_display }})</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">رقم العربية / المركبة</div>
+            <div class="detail-value mono">{{ batch.vehicle_number|default:"—" }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">مرجع رحلة الصيد</div>
+            <div class="detail-value">{{ batch.trip_reference|default:"—" }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">رقم إذن التسليم</div>
+            <div class="detail-value mono">{{ batch.delivery_note_no|default:"—" }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">تاريخ الاستلام</div>
+            <div class="detail-value" dir="ltr">{{ batch.received_at|date:"Y-m-d H:i" }}</div>
+        </div>
+        {% if is_completed %}
+        <div class="detail-item">
+            <div class="detail-label">تاريخ الإتمام</div>
+            <div class="detail-value" dir="ltr">{{ batch.completed_at|date:"Y-m-d H:i"|default:"—" }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">تم الإتمام بواسطة</div>
+            <div class="detail-value">{% if batch.completed_by %}{{ batch.completed_by.full_name|default:batch.completed_by.username }}{% else %}—{% endif %}</div>
+        </div>
+        {% endif %}
+        <div class="detail-item" style="grid-column: 1 / -1;">
+            <div class="detail-label">ملاحظات</div>
+            <div class="detail-value">{{ batch.notes|default:"—" }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">فحوصات الجودة المرتبطة</h2>
+        {% if not is_completed %}
+            <a href="{% url 'receiving:batch_inspection_create' batch.pk %}" class="btn btn-primary btn-sm">+ فحص جودة</a>
+        {% endif %}
+    </div>
+    {% if inspections %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>رقم الفحص</th>
+                <th>تاريخ الفحص</th>
+                <th>الفاحص</th>
+                <th>درجة حرارة الوصول</th>
+                <th>عدد البنود</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for insp in inspections %}
+            <tr>
+                <td class="mono"><a href="{% url 'receiving:inspection_detail' insp.pk %}">QI-{{ insp.pk }}</a></td>
+                <td dir="ltr">{{ insp.inspection_date|date:"Y-m-d H:i" }}</td>
+                <td>{% if insp.inspected_by %}{{ insp.inspected_by.full_name|default:insp.inspected_by.username }}{% else %}—{% endif %}</td>
+                <td class="mono">{{ insp.arrival_temperature|default:"—" }}</td>
+                <td class="mono">{{ insp.items_count }}</td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'receiving:inspection_detail' insp.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        {% if not is_completed %}
+                            <a href="{% url 'receiving:inspection_item_create' insp.pk %}" class="btn btn-primary btn-sm">+ إضافة بند فرز</a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لم تُسجّل فحوصات جودة لهذه الدفعة بعد.</div>
+    {% endif %}
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">ملخص بنود الفحص وتوفرها للإنتاج</h2>
+    </div>
+    {% if items %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الفحص</th>
+                <th>نوع السمك</th>
+                <th>المستلمة (كجم)</th>
+                <th>المقبولة (كجم)</th>
+                <th>المستهلك في الإنتاج (كجم)</th>
+                <th>المتاح للإنتاج (كجم)</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td class="mono"><a href="{% url 'receiving:inspection_detail' item.quality_inspection_id %}">QI-{{ item.quality_inspection_id }}</a></td>
+                <td><a href="{% url 'receiving:item_detail' item.pk %}">{{ item.fish_species.name_ar }}</a></td>
+                <td class="mono">{{ item.received_quantity }}</td>
+                <td class="mono">{{ item.accepted_quantity }}</td>
+                <td class="mono">{{ item.consumed_qty }}</td>
+                <td class="mono"><strong>{{ item.available_qty }}</strong></td>
+                <td>
+                    <a href="{% url 'receiving:item_detail' item.pk %}" class="btn btn-secondary btn-sm">تفاصيل</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد بنود فحص مسجلة لهذه الدفعة.</div>
+    {% endif %}
+</div>
+{% endblock %}

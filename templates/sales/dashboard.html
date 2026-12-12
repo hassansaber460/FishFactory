@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}لوحة المبيعات والتصدير - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <span class="current">المبيعات والتصدير</span>
+</nav>
+{% endblock %}
+
+{% block workflow_stepper %}
+<div class="workflow-stepper" aria-label="مراحل البيع والصرف">
+    <div class="step-pill is-current">
+        <span class="step-num">1</span>
+        <div class="step-meta">
+            <span class="step-title">مسودة الفاتورة والبنود</span>
+            <span class="step-sub">تحديد العميل والعملة والأسعار</span>
+        </div>
+    </div>
+    <div class="step-pill">
+        <span class="step-num">2</span>
+        <div class="step-meta">
+            <span class="step-title">اعتماد الفاتورة</span>
+            <span class="step-sub">تثبيت البنود والمصروفات</span>
+        </div>
+    </div>
+    <div class="step-pill">
+        <span class="step-num">3</span>
+        <div class="step-meta">
+            <span class="step-title">الصرف الفعلي من المخزون</span>
+            <span class="step-sub">اختيار اللوطات وتحديث الأرصدة</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">لوحة المبيعات والتصدير</h1>
+        <p class="page-subtitle">إدارة العملاء وفواتير البيع المحلي والتصدير والاعتماد والصرف المخزوني</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:invoice_create' %}" class="btn btn-primary">+ فاتورة بيع جديدة</a>
+        <a href="{% url 'inventory:sale_issue_create' %}" class="btn btn-teal">صرف مبيعات مباشر</a>
+        <a href="{% url 'parties:customer_create' %}" class="btn btn-outline">+ عميل جديد</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card stat-navy">
+        <div class="stat-label">فواتير البيع</div>
+        <div class="stat-value mono">{{ invoices_total }}</div>
+        <div class="stat-hint">مسودة: {{ invoices_draft }} | معتمدة: {{ invoices_approved }} | ملغاة: {{ invoices_cancelled }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'sales:invoice_list' %}" class="btn btn-sm btn-secondary">عرض الفواتير</a>
+            <a href="{% url 'sales:invoice_create' %}" class="btn btn-sm btn-primary">+ إنشاء</a>
+        </div>
+    </div>
+
+    <div class="stat-card stat-warning">
+        <div class="stat-label">بنود بانتظار الصرف</div>
+        <div class="stat-value mono">{{ pending_dispatch_count }}</div>
+        <div class="stat-hint">بنود معتمدة لم يكتمل صرفها</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'sales:invoice_list' %}?status=APPROVED" class="btn btn-sm btn-secondary">الفواتير المعتمدة</a>
+        </div>
+    </div>
+
+    <div class="stat-card stat-turquoise">
+        <div class="stat-label">العملاء النشطون</div>
+        <div class="stat-value mono">{{ customers_count }}</div>
+        <div class="stat-hint">عملاء محليون وتصدير</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'parties:customer_list' %}" class="btn btn-sm btn-secondary">عرض العملاء</a>
+            <a href="{% url 'parties:customer_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
+        </div>
+    </div>
+
+    <div class="stat-card stat-success">
+        <div class="stat-label">حركات الصرف للبيع</div>
+        <div class="stat-value mono">{{ sale_issues_count }}</div>
+        <div class="stat-hint">أنواع المصروفات النشطة: {{ expense_types_count }}</div>
+        <div class="actions-bar" style="margin-top: 0.45rem;">
+            <a href="{% url 'inventory:movement_list' %}?movement_type=SALE_ISSUE" class="btn btn-sm btn-secondary">سجل الصرف</a>
+            <a href="{% url 'sales:expense_type_list' %}" class="btn btn-sm btn-outline">المصروفات</a>
+        </div>
+    </div>
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">بنود فواتير البيع المعتمدة الجاهزة للصرف</h2>
+    </div>
+    {% if pending_dispatch_items %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>رقم الفاتورة</th>
+                <th>العميل</th>
+                <th>المنتج</th>
+                <th>المطلوب (كجم)</th>
+                <th>المنصرف صافي (كجم)</th>
+                <th>المتبقي للصرف (كجم)</th>
+                <th>الإجراء</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in pending_dispatch_items %}
+            <tr>
+                <td class="mono"><a href="{% url 'sales:invoice_detail' item.sales_invoice_id %}">{{ item.sales_invoice.invoice_number }}</a></td>
+                <td>{{ item.sales_invoice.customer.name }}</td>
+                <td class="mono">{{ item.product.code }}</td>
+                <td class="mono">{{ item.quantity }}</td>
+                <td class="mono">{{ item.net_dispatched }}</td>
+                <td class="mono"><strong>{{ item.remaining_to_dispatch }}</strong></td>
+                <td>
+                    <a href="{% url 'sales:invoice_item_dispatch' item.sales_invoice_id item.pk %}" class="btn btn-primary btn-sm">صرف من المخزون</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد بنود فواتير معتمدة بانتظار الصرف حالياً.</div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}حذف شرط التسليم: {{ term.name_ar }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:delivery_term_list' %}">شروط التسليم</a>
+    <span class="sep">/</span>
+    <span class="current">تأكيد الحذف</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تأكيد حذف شرط التسليم: {{ term.name_ar }}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:delivery_term_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+<div class="card">
+    {% if is_referenced %}
+    <div class="alert alert-error">
+        <div class="alert-body">لا يمكن حذف شرط التسليم هذا لارتباطه بفواتير بيع مسجلة. يمكنك تعطيله بدلاً من الحذف.</div>
+    </div>
+    <a href="{% url 'sales:delivery_term_list' %}" class="btn btn-secondary">رجوع</a>
+    {% else %}
+    <p>هل أنت متأكد من حذف شرط التسليم <strong>{{ term.name_ar }}</strong> (<span class="mono">{{ term.code }}</span>)؟</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="actions-bar">
+            <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            <a href="{% url 'sales:delivery_term_list' %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

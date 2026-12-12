@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}{% if object %}تعديل مقاس نوع سمك{% else %}إضافة مقاس نوع سمك{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:fish_size_list' %}">مقاسات أنواع السمك</a>
+    <span class="sep">/</span>
+    <span class="current">{% if object %}تعديل{% else %}إضافة{% endif %}</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>

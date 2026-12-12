@@ -1,7 +1,8 @@
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 
 from catalog.models import FishGrade
 from catalog.services.exceptions import CatalogValidationError
+from core.db import immediate_tx
 
 
 def _validate_grade_rules(*, code: str, name_ar: str, sort_order: int, instance_pk=None):
@@ -19,7 +20,7 @@ def _validate_grade_rules(*, code: str, name_ar: str, sort_order: int, instance_
         raise CatalogValidationError("توجد درجة جودة مسجلة بنفس الرمز بالفعل.", field="code")
 
 
-@transaction.atomic
+@immediate_tx
 def create_grade(
     *,
     code: str,
@@ -47,7 +48,7 @@ def create_grade(
     return grade
 
 
-@transaction.atomic
+@immediate_tx
 def update_grade(
     grade: FishGrade,
     *,
@@ -80,7 +81,7 @@ def update_grade(
     return grade
 
 
-@transaction.atomic
+@immediate_tx
 def set_grade_active(grade: FishGrade, is_active: bool) -> FishGrade:
     grade.is_active = bool(is_active)
     grade.save(update_fields=["is_active"])

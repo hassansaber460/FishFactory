@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}بنود فحص الجودة والفرز - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:dashboard' %}">الاستلام والجودة</a>
+    <span class="sep">/</span>
+    <span class="current">بنود الفرز والكميات</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">بنود فحص الجودة والفرز</h1>
+        <p class="page-subtitle">متابعة الكميات المستلمة والمقبولة والمستهلكة والمتاحة للإنتاج</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'receiving:item_create' %}" class="btn btn-primary">+ إضافة بند فحص</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بدفعة الاستلام أو نوع السمك أو سبب الرفض">
+        </div>
+        <div class="filter-field">
+            <label for="id_quality_inspection">فحص الجودة</label>
+            <select id="id_quality_inspection" name="quality_inspection" class="form-select">
+                <option value="">الكل</option>
+                {% for insp in inspection_options %}
+                <option value="{{ insp.pk }}" {% if selected_inspection == insp.pk|stringformat:"s" %}selected{% endif %}>QI-{{ insp.pk }} ({{ insp.receiving_batch.batch_code }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_fish_species">نوع السمك</label>
+            <select id="id_fish_species" name="fish_species" class="form-select">
+                <option value="">الكل</option>
+                {% for sp in species_options %}
+                <option value="{{ sp.pk }}" {% if selected_species == sp.pk|stringformat:"s" %}selected{% endif %}>{{ sp.name_ar }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_available_only">التوفر للإنتاج</label>
+            <select id="id_available_only" name="available_only" class="form-select">
+                <option value="">الكل</option>
+                <option value="1" {% if available_only == '1' %}selected{% endif %}>متاح للإنتاج فقط (&gt; 0)</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'receiving:item_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if items %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>فحص الجودة</th>
+                <th>دفعة الاستلام</th>
+                <th>نوع السمك</th>
+                <th>المستلمة (كجم)</th>
+                <th>المقبولة (كجم)</th>
+                <th>المرفوضة (كجم)</th>
+                <th>الهالك (كجم)</th>
+                <th>المستهلك بالإنتاج</th>
+                <th>المتاح للإنتاج</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td class="mono"><a href="{% url 'receiving:inspection_detail' item.quality_inspection_id %}">QI-{{ item.quality_inspection_id }}</a></td>
+                <td class="mono"><a href="{% url 'receiving:batch_detail' item.quality_inspection.receiving_batch_id %}">{{ item.quality_inspection.receiving_batch.batch_code }}</a></td>
+                <td><a href="{% url 'receiving:item_detail' item.pk %}">{{ item.fish_species.name_ar }}</a></td>
+                <td class="mono">{{ item.received_quantity }}</td>
+                <td class="mono">{{ item.accepted_quantity }}</td>
+                <td class="mono">{{ item.rejected_quantity }}</td>
+                <td class="mono">{{ item.waste_quantity }}</td>
+                <td class="mono">{{ item.consumed_qty }}</td>
+                <td class="mono"><strong>{{ item.available_qty }}</strong></td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'receiving:item_detail' item.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        {% if item.quality_inspection.receiving_batch.status == 'IN_PROGRESS' %}
+                            <a href="{% url 'receiving:item_update' item.pk %}" class="btn btn-outline btn-sm">تعديل</a>
+                            <a href="{% url 'receiving:item_delete' item.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد بنود فحص جودة مطابقة لمعايير التصفية.</div>
+    {% endif %}
+</div>
+{% endblock %}

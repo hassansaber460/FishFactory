@@ -1,7 +1,8 @@
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 
 from catalog.models import FishSpecies
 from catalog.services.exceptions import CatalogValidationError
+from core.db import immediate_tx
 
 
 def _validate_species_rules(*, code: str, name_ar: str, instance_pk=None):
@@ -17,7 +18,7 @@ def _validate_species_rules(*, code: str, name_ar: str, instance_pk=None):
         raise CatalogValidationError("يوجد نوع سمك مسجل بنفس الرمز بالفعل.", field="code")
 
 
-@transaction.atomic
+@immediate_tx
 def create_species(
     *,
     code: str,
@@ -45,7 +46,7 @@ def create_species(
     return species
 
 
-@transaction.atomic
+@immediate_tx
 def update_species(
     species: FishSpecies,
     *,
@@ -73,7 +74,7 @@ def update_species(
     return species
 
 
-@transaction.atomic
+@immediate_tx
 def set_species_active(species: FishSpecies, is_active: bool) -> FishSpecies:
     species.is_active = bool(is_active)
     species.save(update_fields=["is_active"])

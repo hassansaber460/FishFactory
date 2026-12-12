@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% block title %}تفاصيل وحدة القياس: {{ unit.name }} - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:unit_list' %}">وحدات القياس</a>
+    <span class="sep">/</span>
+    <span class="current">{{ unit.name }}</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>

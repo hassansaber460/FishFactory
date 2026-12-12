@@ -1,6 +1,16 @@
 {% extends "base.html" %}
 {% block title %}المقاسات - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <span class="current">المقاسات</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
@@ -9,6 +19,7 @@
     </div>
     <div class="actions-bar">
         <a href="{% url 'catalog:size_create' %}" class="btn btn-primary">+ إضافة مقاس</a>
+        <a href="{% url 'core:settings' %}" class="btn btn-outline">الإعدادات</a>
     </div>
 </div>
 
@@ -18,7 +29,7 @@
             <label for="id_q">بحث</label>
             <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بالرمز أو الاسم بالعربية">
         </div>
-        <button type="submit" class="btn btn-secondary">بحث</button>
+        <button type="submit" class="btn btn-teal">بحث</button>
         <a href="{% url 'catalog:size_list' %}" class="btn btn-secondary">إعادة ضبط</a>
     </form>
 </div>
@@ -39,11 +50,11 @@
             <tr>
                 <td class="mono">{{ item.code }}</td>
                 <td><a href="{% url 'catalog:size_detail' item.pk %}">{{ item.name_ar }}</a></td>
-                <td>{{ item.sort_order }}</td>
+                <td class="mono">{{ item.sort_order }}</td>
                 <td>
                     <div class="actions-bar">
                         <a href="{% url 'catalog:size_detail' item.pk %}" class="btn btn-secondary btn-sm">عرض</a>
-                        <a href="{% url 'catalog:size_update' item.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                        <a href="{% url 'catalog:size_update' item.pk %}" class="btn btn-outline btn-sm">تعديل</a>
                         <a href="{% url 'catalog:size_delete' item.pk %}" class="btn btn-danger btn-sm">حذف</a>
                     </div>
                 </td>

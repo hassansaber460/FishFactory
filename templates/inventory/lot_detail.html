@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% block title %}لوط المخزون: {{ lot.lot_code }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:lot_list' %}">لوطات المخزون</a>
+    <span class="sep">/</span>
+    <span class="current mono">{{ lot.lot_code }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">لوط المخزون: <span class="mono">{{ lot.lot_code }}</span></h1>
+        <p class="page-subtitle">المنتج <span class="mono">{{ lot.product.code }}</span> &mdash; {{ lot.product.fish_size.fish_species.name_ar }} | <a href="{% url 'inventory:batch_detail' lot.production_batch.pk %}" class="mono">{{ lot.production_batch.batch_code }}</a></p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ lot.pk }}" class="btn btn-primary">نقل إلى غرفة التبريد / مستودع</a>
+        <a href="{% url 'inventory:lot_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+{% if lot.status == 'QUARANTINE' %}
+<div class="next-step-banner" style="border-color: var(--warning-border); border-right-color: var(--warning); background: linear-gradient(135deg, #FEF5E6 0%, #FFFFFF 100%);">
+    <div>
+        <h2 class="next-step-title">هذا اللوط حالياً في «الحجر الصحي»</h2>
+        <p class="next-step-desc">يمكن نقله بين المواقع أو مراجعته، ولكنه لا يدخل ضمن أرصدة المبيعات المتاحة للصرف حتى تُحوّل حالته إلى «متاح».</p>
+    </div>
+</div>
+{% elif lot.status == 'BLOCKED' %}
+<div class="alert alert-error">
+    <div class="alert-body">هذا اللوط محظور حالياً ولا يمكن صرفه للمبيعات حتى المراجعة الإدارية.</div>
+</div>
+{% elif lot.status == 'AVAILABLE' %}
+<div class="next-step-banner anim-check">
+    <div>
+        <h2 class="next-step-title">اللوط بحالة «متاح» وموثّق التجميد</h2>
+        <p class="next-step-desc">يمكنك نقله من الفريزر إلى غرفة التبريد أو صرفه مباشرة عبر فواتير المبيعات المعتمدة.</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ lot.pk }}" class="btn btn-teal">نقل بين المواقع &larr;</a>
+        <a href="{% url 'inventory:sale_issue_create' %}" class="btn btn-success">صرف لفاتورة بيع</a>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">بيانات اللوط والتجميد</h2>
+        {% if lot.status == 'AVAILABLE' %}
+            <span class="badge badge-success">{{ lot.get_status_display }}</span>
+        {% elif lot.status == 'QUARANTINE' %}
+            <span class="badge badge-warning">{{ lot.get_status_display }}</span>
+        {% else %}
+            <span class="badge badge-danger">{{ lot.get_status_display }}</span>
+        {% endif %}
+    </div>
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">كود اللوط</div>
+            <div class="detail-value mono">{{ lot.lot_code }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">المنتج</div>
+            <div class="detail-value">{{ lot.product.code }} - {{ lot.product.fish_size.fish_species.name_ar }} ({{ lot.product.fish_size.size.name_ar }} / {{ lot.product.fish_grade.name_ar }})</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">دفعة الإنتاج</div>
+            <div class="detail-value mono"><a href="{% url 'inventory:batch_detail' lot.production_batch.pk %}">{{ lot.production_batch.batch_code }}</a></div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">عدد الصناديق</div>
+            <div class="detail-value mono">{{ lot.box_count }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">الكمية المنتجة / المتاحة حالياً</div>
+            <div class="detail-value mono">{{ lot.quantity_produced }} كجم / {{ total_available_on_hand }} كجم متاح</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">تاريخ الإنتاج</div>
+            <div class="detail-value" dir="ltr">{{ lot.produced_at|date:"Y-m-d H:i" }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">وقت بدء التجميد الفعلي</div>
+            <div class="detail-value" dir="ltr">{% if lot.freezing_started_at %}{{ lot.freezing_started_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">انتهاء التجميد المتوقع (+8س)</div>
+            <div class="detail-value" dir="ltr">{% if lot.expected_freezing_ended_at %}{{ lot.expected_freezing_ended_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">وقت انتهاء التجميد الفعلي</div>
+            <div class="detail-value" dir="ltr">{% if lot.freezing_ended_at %}{{ lot.freezing_ended_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">تاريخ الصلاحية</div>
+            <div class="detail-value" dir="ltr">{% if lot.expiry_date %}{{ lot.expiry_date|date:"Y-m-d" }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="detail-item" style="grid-column: 1 / -1;">
+            <div class="detail-label">ملاحظات التعبئة واللوط</div>
+            <div class="detail-value">{{ lot.notes|default:"—" }}</div>
+        </div>
+    </div>
+</div>
+
+{% if lot_boxes %}
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">تفاصيل أوزان الصناديق المسجلة ({{ lot_boxes|length }} صندوق)</h2>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>رقم الصندوق</th>
+                <th>الوزن الفعلي (كجم)</th>
+                <th>النوع</th>
+                <th>ملاحظات التعبئة</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for b in lot_boxes %}
+            <tr>
+                <td class="mono">#{{ b.box_number }}</td>
+                <td class="mono"><strong>{{ b.weight_kg }}</strong></td>
+                <td>
+                    {% if b.is_separate %}
+                        <span class="badge badge-warning">صندوق منفصل</span>
+                    {% else %}
+                        <span class="badge badge-primary">صندوق قياسي</span>
+                    {% endif %}
+                </td>
+                <td>{{ b.notes|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">تغيير حالة اللوط</h2>
+    </div>
+    <p class="help-text" style="margin: 0 0 0.85rem;">
+        تُصرف المبيعات فقط من اللوطات بحالة <strong>متاح</strong>. تغيير الحالة لا يعدّل الأرصدة الفعلية بالمخزون.
+    </p>
+    <form method="post" action="{% url 'inventory:lot_change_status' lot.pk %}" novalidate>
+        {% csrf_token %}
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="{{ status_form.status.id_for_label }}">{{ status_form.status.label }}</label>
+                {{ status_form.status }}
+            </div>
+            <div class="form-group" style="grid-column: 1 / -1;">
+                <label for="{{ status_form.reason.id_for_label }}">{{ status_form.reason.label }}</label>
+                {{ status_form.reason }}
+            </div>
+        </div>
+        <div class="actions-bar" style="margin-top: 0.85rem;">
+            <button type="submit" class="btn btn-primary">تحديث حالة اللوط</button>
+        </div>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">سلسلة التتبع من الاستلام وفحص الجودة (مدخلات دفعة الإنتاج)</h2>
+    </div>
+    {% if batch_inputs %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>دفعة الاستلام</th>
+                <th>المورّد</th>
+                <th>فحص الجودة</th>
+                <th>بند الفحص / نوع السمك</th>
+                <th>الكمية المستخدمة في الإنتاج (كجم)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inp in batch_inputs %}
+            <tr>
+                <td class="mono"><a href="{% url 'receiving:batch_detail' inp.quality_inspection_item.quality_inspection.receiving_batch_id %}">{{ inp.quality_inspection_item.quality_inspection.receiving_batch.batch_code }}</a></td>
+                <td>{{ inp.quality_inspection_item.quality_inspection.receiving_batch.supplier.name }}</td>
+                <td class="mono"><a href="{% url 'receiving:inspection_detail' inp.quality_inspection_item.quality_inspection_id %}">QI-{{ inp.quality_inspection_item.quality_inspection_id }}</a></td>
+                <td><a href="{% url 'receiving:item_detail' inp.quality_inspection_item_id %}">QII-{{ inp.quality_inspection_item_id }} ({{ inp.quality_inspection_item.fish_species.name_ar }})</a></td>
+                <td class="mono">{{ inp.quantity_used }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد مدخلات مسجلة لهذه الدفعة.</div>
+    {% endif %}
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">الأرصدة الحالية حسب مواقع التخزين</h2>
+        <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ lot.pk }}" class="btn btn-sm btn-teal">تحويل من موقع لآخر</a>
+    </div>
+    {% if balances %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الموقع</th>
+                <th>النوع</th>
+                <th>الكمية المتاحة (كجم)</th>
+                <th>آخر تحديث</th>
+                <th>نقل</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for bal in balances %}
+            <tr>
+                <td><a href="{% url 'inventory:balance_detail' bal.pk %}">{{ bal.storage_location.code }} - {{ bal.storage_location.name }}</a></td>
+                <td><span class="badge badge-neutral">{{ bal.storage_location.get_location_type_display }}</span></td>
+                <td class="mono"><strong>{{ bal.quantity_on_hand }}</strong></td>
+                <td dir="ltr">{{ bal.updated_at|date:"Y-m-d H:i" }}</td>
+                <td>
+                    {% if bal.quantity_on_hand > 0 %}
+                    <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ lot.pk }}&from_location={{ bal.storage_location_id }}" class="btn btn-sm btn-outline">نقل</a>
+                    {% else %}—{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد أرصدة مسجلة لهذا اللوط.</div>
+    {% endif %}
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">سجل حركات اللوط</h2>
+    </div>
+    {% if movements %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>نوع الحركة</th>
+                <th>من موقع</th>
+                <th>إلى موقع</th>
+                <th>الكمية (كجم)</th>
+                <th>وقت الحدوث</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for mv in movements %}
+            <tr>
+                <td><a href="{% url 'inventory:movement_detail' mv.pk %}">#{{ mv.pk }}</a></td>
+                <td><span class="badge badge-primary">{{ mv.get_movement_type_display }}</span></td>
+                <td>{% if mv.from_location %}{{ mv.from_location.code }}{% else %}—{% endif %}</td>
+                <td>{% if mv.to_location %}{{ mv.to_location.code }}{% else %}—{% endif %}</td>
+                <td class="mono">{{ mv.quantity }}</td>
+                <td dir="ltr">{{ mv.occurred_at|date:"Y-m-d H:i" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد حركات مسجلة لهذا اللوط.</div>
+    {% endif %}
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">سجل تغييرات حالة اللوط</h2>
+    </div>
+    {% if status_history %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>التاريخ والوقت</th>
+                <th>المستخدم</th>
+                <th>تفاصيل التغيير والسبب</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in status_history %}
+            <tr>
+                <td dir="ltr">{{ entry.action_time|date:"Y-m-d H:i:s" }}</td>
+                <td>{{ entry.user.full_name|default:entry.user.username }}</td>
+                <td>{{ entry.change_message }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لم يُسجّل أي تغيير على حالة هذا اللوط بعد.</div>
+    {% endif %}
+</div>
+{% endblock %}

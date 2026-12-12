@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}الإعدادات المركزية والبيانات الأساسية - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <span class="current">الإعدادات المركزية والبيانات الأساسية</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">الإعدادات المركزية والبيانات الأساسية</h1>
+        <p class="page-subtitle">تهيئة تعريفات المنتجات والمستودعات والشركاء والمالية وإدارة المستخدمين بعيداً عن شاشات التشغيل اليومية</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:dashboard' %}" class="btn btn-secondary">لوحة الدليل الموحد</a>
+        <a href="/admin/" class="btn btn-outline">لوحة إدارة Django</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">1. إعدادات المنتجات والأصناف والوحدات</h2>
+    </div>
+    <div class="module-grid">
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">أنواع الأسماك</h3>
+                <span class="badge badge-primary mono">{{ species_count }}</span>
+            </div>
+            <p class="module-card-desc">إدارة الأنواع المعتمدة للاستلام وفحص الجودة والإنتاج.</p>
+            <div class="actions-bar">
+                <a href="{% url 'catalog:species_list' %}" class="btn btn-sm btn-secondary">عرض القائمة</a>
+                <a href="{% url 'catalog:species_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">الأحجام ومقاسات الأسماك</h3>
+                <span class="badge badge-primary mono">{{ sizes_count }} / {{ fish_sizes_count }}</span>
+            </div>
+            <p class="module-card-desc">تعريف المقاسات العامة وربطها بأوزان وأسعار كل نوع سمك.</p>
+            <div class="actions-bar">
+                <a href="{% url 'catalog:size_list' %}" class="btn btn-sm btn-secondary">الأحجام</a>
+                <a href="{% url 'catalog:fish_size_list' %}" class="btn btn-sm btn-primary">مقاسات الأنواع</a>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">درجات الجودة</h3>
+                <span class="badge badge-primary mono">{{ grades_count }}</span>
+            </div>
+            <p class="module-card-desc">درجات التصنيف والفرز للمنتجات النهائية.</p>
+            <div class="actions-bar">
+                <a href="{% url 'catalog:grade_list' %}" class="btn btn-sm btn-secondary">عرض القائمة</a>
+                <a href="{% url 'catalog:grade_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">دليل المنتجات النهائية</h3>
+                <span class="badge badge-primary mono">{{ products_count }}</span>
+            </div>
+            <p class="module-card-desc">ربط نوع السمك والحجم والدرجة وصافي وزن الصندوق (كجم).</p>
+            <div class="actions-bar">
+                <a href="{% url 'catalog:product_list' %}" class="btn btn-sm btn-secondary">عرض المنتجات</a>
+                <a href="{% url 'catalog:product_create' %}" class="btn btn-sm btn-primary">+ منتج جديد</a>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">وحدات القياس</h3>
+                <span class="badge badge-primary mono">{{ units_count }}</span>
+            </div>
+            <p class="module-card-desc">وحدات الوزن والتعبئة ومعاملات التحويل الأساسية.</p>
+            <div class="actions-bar">
+                <a href="{% url 'catalog:unit_list' %}" class="btn btn-sm btn-secondary">عرض القائمة</a>
+                <a href="{% url 'catalog:unit_create' %}" class="btn btn-sm btn-primary">+ إضافة</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">2. إعدادات المستودعات وسعات التجميد والتبريد</h2>
+    </div>
+    <div class="module-grid">
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">مواقع التخزين والتجميد</h3>
+                <span class="badge badge-primary mono">{{ active_locations_count }} نشط / {{ locations_count }}</span>
+            </div>
+            <p class="module-card-desc">تهيئة المخازن والفريزرات وغرف التبريد والصفوف والأرفف وسعاتها الاستيعابية بالكيلوجرام.</p>
+            <div class="actions-bar">
+                <a href="{% url 'catalog:storage_location_list' %}" class="btn btn-sm btn-secondary">إدارة المواقع</a>
+                <a href="{% url 'catalog:storage_location_create' %}" class="btn btn-sm btn-primary">+ موقع جديد</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">3. شركاء الأعمال</h2>
+    </div>
+    <div class="module-grid">
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">الموردون</h3>
+                <span class="badge badge-primary mono">{{ suppliers_count }}</span>
+            </div>
+            <p class="module-card-desc">بيانات مورّدي الأسماك الطازجة المرتبطة بدفعات الاستلام.</p>
+            <div class="actions-bar">
+                <a href="{% url 'parties:supplier_list' %}" class="btn btn-sm btn-secondary">عرض الموردين</a>
+                <a href="{% url 'parties:supplier_create' %}" class="btn btn-sm btn-primary">+ مورد جديد</a>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">العملاء</h3>
+                <span class="badge badge-primary mono">{{ customers_count }}</span>
+            </div>
+            <p class="module-card-desc">بيانات العملاء المحليين وعملاء التصدير المرتبطين بفواتير البيع.</p>
+            <div class="actions-bar">
+                <a href="{% url 'parties:customer_list' %}" class="btn btn-sm btn-secondary">عرض العملاء</a>
+                <a href="{% url 'parties:customer_create' %}" class="btn btn-sm btn-primary">+ عميل جديد</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">4. الإعدادات المالية</h2>
+    </div>
+    <div class="module-grid">
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">العملات</h3>
+                <span class="badge badge-primary mono">{{ currencies_count }}</span>
+            </div>
+            <p class="module-card-desc">العملة الأساسية والعملات الأجنبية ودقتها العشرية.</p>
+            <div class="actions-bar">
+                <a href="{% url 'catalog:currency_list' %}" class="btn btn-sm btn-secondary">عرض العملات</a>
+                <a href="{% url 'catalog:currency_create' %}" class="btn btn-sm btn-primary">+ عملة</a>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">أسعار الصرف التاريخية</h3>
+                <span class="badge badge-primary mono">{{ rates_count }}</span>
+            </div>
+            <p class="module-card-desc">سجل أسعار الصرف المعتمدة لحساب فواتير التصدير والعملات.</p>
+            <div class="actions-bar">
+                <a href="{% url 'catalog:exchange_rate_list' %}" class="btn btn-sm btn-secondary">عرض الأسعار</a>
+                <a href="{% url 'catalog:exchange_rate_create' %}" class="btn btn-sm btn-primary">+ سعر صرف</a>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">أنواع المصروفات الإضافية</h3>
+                <span class="badge badge-primary mono">{{ expense_types_count }}</span>
+            </div>
+            <p class="module-card-desc">بنود الشحن والتبريد والتخليص المضافة على فواتير البيع.</p>
+            <div class="actions-bar">
+                <a href="{% url 'sales:expense_type_list' %}" class="btn btn-sm btn-secondary">عرض الأنواع</a>
+                <a href="{% url 'sales:expense_type_create' %}" class="btn btn-sm btn-primary">+ نوع مصروف</a>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">شروط التسليم الاختيارية</h3>
+                <span class="badge badge-primary mono">{{ delivery_terms_count }}</span>
+            </div>
+            <p class="module-card-desc">الشروط القابلة للاختيار المتعدد على فواتير البيع والمطبوعة.</p>
+            <div class="actions-bar">
+                <a href="{% url 'sales:delivery_term_list' %}" class="btn btn-sm btn-secondary">عرض الشروط</a>
+                <a href="{% url 'sales:delivery_term_create' %}" class="btn btn-sm btn-primary">+ شرط تسليم</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">5. إدارة النظام والمستخدمين</h2>
+    </div>
+    <div class="module-grid">
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">مستخدمو النظام</h3>
+                <span class="badge badge-primary mono">{{ active_users_count }} نشط / {{ users_count }}</span>
+            </div>
+            <p class="module-card-desc">إدارة حسابات المديرين المخوّلين بتشغيل النظام وتغيير كلمات المرور.</p>
+            <div class="actions-bar">
+                <a href="{% url 'accounts:user_list' %}" class="btn btn-sm btn-secondary">إدارة المستخدمين</a>
+                <a href="{% url 'accounts:user_create' %}" class="btn btn-sm btn-primary">+ مستخدم جديد</a>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="module-card-head">
+                <h3 class="module-card-title">لوحة إدارة Django</h3>
+                <span class="badge badge-neutral">Admin</span>
+            </div>
+            <p class="module-card-desc">وصول إداري متقدم لسجلات النظام والمراجعة والصلاحيات.</p>
+            <div class="actions-bar">
+                <a href="/admin/" class="btn btn-sm btn-outline">فتح لوحة الإدارة</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

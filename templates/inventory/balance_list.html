@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}أرصدة المخزون - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:dashboard' %}">الإنتاج والمخزون</a>
+    <span class="sep">/</span>
+    <span class="current">أرصدة المستودعات</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">أرصدة المخزون الفعلية</h1>
+        <p class="page-subtitle">عرض الأرصدة المشتقة من حركات المخزون (الإجمالي المصفّى: <strong class="mono">{{ total_quantity }}</strong> كجم)</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:cold_storage_3d' %}" class="btn btn-teal">جولة الثلاجات 3D</a>
+        <a href="{% url 'inventory:transfer_create' %}" class="btn btn-primary">+ تحويل بين المواقع</a>
+        <a href="{% url 'catalog:storage_location_list' %}" class="btn btn-outline">سعات ومواقع التخزين</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بكود اللوط أو المنتج أو الموقع">
+        </div>
+        <div class="filter-field">
+            <label for="id_stock_lot">اللوط</label>
+            <select id="id_stock_lot" name="stock_lot" class="form-select">
+                <option value="">الكل</option>
+                {% for lt in lot_options %}
+                <option value="{{ lt.pk }}" {% if selected_lot == lt.pk|stringformat:"s" %}selected{% endif %}>{{ lt.lot_code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_product">المنتج</label>
+            <select id="id_product" name="product" class="form-select">
+                <option value="">الكل</option>
+                {% for pr in product_options %}
+                <option value="{{ pr.pk }}" {% if selected_product == pr.pk|stringformat:"s" %}selected{% endif %}>{{ pr.code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_storage_location">موقع التخزين</label>
+            <select id="id_storage_location" name="storage_location" class="form-select">
+                <option value="">الكل</option>
+                {% for loc in location_options %}
+                <option value="{{ loc.pk }}" {% if selected_location == loc.pk|stringformat:"s" %}selected{% endif %}>{{ loc.code }} - {{ loc.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'inventory:balance_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if balances %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>اللوط</th>
+                <th>المنتج</th>
+                <th>موقع التخزين</th>
+                <th class="col-hide-tablet">نوع الموقع</th>
+                <th>الكمية المتاحة (كجم)</th>
+                <th class="col-hide-tablet">آخر تحديث</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for bal in balances %}
+            <tr>
+                <td class="mono"><a href="{% url 'inventory:lot_detail' bal.stock_lot.pk %}">{{ bal.stock_lot.lot_code }}</a></td>
+                <td>{{ bal.stock_lot.product.code }} ({{ bal.stock_lot.product.fish_size.fish_species.name_ar }})</td>
+                <td>{{ bal.storage_location.code }} - {{ bal.storage_location.name }}</td>
+                <td class="col-hide-tablet"><span class="badge badge-neutral">{{ bal.storage_location.get_location_type_display }}</span></td>
+                <td class="mono"><strong>{{ bal.quantity_on_hand }}</strong></td>
+                <td dir="ltr" class="col-hide-tablet">{{ bal.updated_at|date:"Y-m-d H:i" }}</td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'inventory:balance_detail' bal.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        {% if bal.quantity_on_hand > 0 %}
+                        <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ bal.stock_lot_id }}&from_location={{ bal.storage_location_id }}" class="btn btn-teal btn-sm">نقل</a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد أرصدة مخزون مطابقة لمعايير التصفية.</div>
+    {% endif %}
+</div>
+{% endblock %}

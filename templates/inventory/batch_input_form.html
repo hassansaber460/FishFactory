@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}إضافة مدخل إنتاج{% else %}تعديل مدخل إنتاج{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:batch_detail' batch.pk %}" class="mono">{{ batch.batch_code }}</a>
+    <span class="sep">/</span>
+    <span class="current">{% if is_create %}إضافة مدخل إنتاج{% else %}تعديل مدخل{% endif %}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if is_create %}إضافة مدخل لدفعة{% else %}تعديل مدخل في دفعة{% endif %}: <span class="mono">{{ batch.batch_code }}</span></h1>
+        <p class="page-subtitle">اختر من بنود الفحص المقبولة في دفعات الاستلام المكتملة وحدد الكمية المستخدمة بالكيلوجرام</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:batch_detail' batch.pk %}" class="btn btn-secondary">عودة للدفعة</a>
+    </div>
+</div>
+
+<div class="card">
+    {% if is_create and not has_available_items %}
+    <div class="alert alert-warning">
+        <div class="alert-body">
+            لا توجد بنود فحص جودة متاحة للإضافة لهذه الدفعة حالياً (تأكد من إتمام دفعة الاستلام أولاً ومن توفر كمية مقبولة متبقية). يمكنك مراجعة
+            <a href="{% url 'receiving:batch_list' %}">دفعات الاستلام</a>
+            أو
+            <a href="{% url 'receiving:item_list' %}?available_only=1">البنود المتاحة للإنتاج</a>.
+        </div>
+    </div>
+    {% endif %}
+    <div id="input-qty-assistant" class="alert alert-info" style="display: none;">
+        <div class="alert-body" id="input-qty-assistant-text"></div>
+    </div>
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary" {% if is_create and not has_available_items %}disabled{% endif %}>حفظ المدخل</button>
+            <a href="{% url 'inventory:batch_detail' batch.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+
+{% if available_items %}
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">بنود فحص الجودة المتاحة حالياً للتخصيص</h2>
+        <span class="badge badge-primary">اضغط «اختيار» لتحديد البند في النموذج مباشرة</span>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>دفعة الاستلام</th>
+                <th>المورّد</th>
+                <th class="col-hide-tablet">فحص الجودة</th>
+                <th>نوع السمك</th>
+                <th class="col-hide-tablet">المقبول (كجم)</th>
+                <th>المتاح للإنتاج (كجم)</th>
+                <th>اختيار</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in available_items %}
+            <tr data-item-id="{{ item.pk }}" data-available-qty="{{ item.available_qty|floatformat:3 }}" data-item-label="{{ item.quality_inspection.receiving_batch.batch_code }} — {{ item.fish_species.name_ar }}">
+                <td class="mono"><a href="{% url 'receiving:batch_detail' item.quality_inspection.receiving_batch_id %}">{{ item.quality_inspection.receiving_batch.batch_code }}</a></td>
+                <td>{{ item.quality_inspection.receiving_batch.supplier.name }}</td>
+                <td class="mono col-hide-tablet"><a href="{% url 'receiving:inspection_detail' item.quality_inspection_id %}">QI-{{ item.quality_inspection_id }}</a></td>
+                <td>{{ item.fish_species.name_ar }}</td>
+                <td class="mono col-hide-tablet">{{ item.accepted_quantity }}</td>
+                <td class="mono"><strong>{{ item.available_qty|floatformat:3 }}</strong></td>
+                <td>
+                    <button type="button" class="btn btn-teal btn-sm pick-item-btn">اختيار هذا البند</button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const itemSel = document.getElementById("id_quality_inspection_item");
+    const qtyInput = document.getElementById("id_quantity_used");
+    const box = document.getElementById("input-qty-assistant");
+    const boxText = document.getElementById("input-qty-assistant-text");
+    const availMap = {};
+
+    document.querySelectorAll("tr[data-item-id]").forEach(function (tr) {
+        availMap[tr.dataset.itemId] = {
+            qty: parseFloat(tr.dataset.availableQty) || 0,
+            label: tr.dataset.itemLabel || "",
+            row: tr
+        };
+        const btn = tr.querySelector(".pick-item-btn");
+        if (btn && itemSel && !itemSel.disabled) {
+            btn.addEventListener("click", function () {
+                itemSel.value = tr.dataset.itemId;
+                itemSel.dispatchEvent(new Event("change"));
+                if (qtyInput) qtyInput.focus();
+            });
+        } else if (btn && itemSel && itemSel.disabled) {
+            btn.style.display = "none";
+        }
+    });
+
+    function checkAvail() {
+        if (!itemSel || !box || !boxText) return;
+        const info = availMap[itemSel.value];
+        document.querySelectorAll("tr[data-item-id]").forEach(function (r) {
+            r.classList.toggle("is-selected-row", r.dataset.itemId === itemSel.value);
+        });
+        if (!info) {
+            box.style.display = "none";
+            return;
+        }
+        const entered = qtyInput ? (parseFloat(qtyInput.value) || 0) : 0;
+        box.style.display = "flex";
+        box.classList.remove("alert-info", "alert-success", "alert-warning", "alert-error");
+        if (entered > info.qty + 0.0005) {
+            box.classList.add("alert-error");
+            boxText.textContent = "تنبيه: الكمية المدخلة (" + entered.toFixed(3) + " كجم) تتجاوز المتاح المتبقي للبند (" + info.qty.toFixed(3) + " كجم).";
+        } else if (entered > 0) {
+            const remAfter = Math.max(info.qty - entered, 0);
+            box.classList.add("alert-success");
+            boxText.textContent = "المحدد: " + info.label + " — المتاح حالياً: " + info.qty.toFixed(3) + " كجم (سيتبقى بعد التخصيص: " + remAfter.toFixed(3) + " كجم).";
+        } else {
+            box.classList.add("alert-info");
+            boxText.textContent = "المحدد: " + info.label + " — المتاح حالياً للتخصيص: " + info.qty.toFixed(3) + " كجم.";
+        }
+    }
+
+    if (itemSel) itemSel.addEventListener("change", checkAvail);
+    if (qtyInput) {
+        qtyInput.addEventListener("input", checkAvail);
+        qtyInput.addEventListener("change", checkAvail);
+    }
+    checkAvail();
+});
+</script>
+{% endblock %}

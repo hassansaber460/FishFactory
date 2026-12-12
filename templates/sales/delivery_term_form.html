@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}شرط تسليم جديد{% else %}تعديل شرط التسليم: {{ term.name_ar }}{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:delivery_term_list' %}">شروط التسليم</a>
+    <span class="sep">/</span>
+    <span class="current">{% if is_create %}شرط تسليم جديد{% else %}{{ term.name_ar }}{% endif %}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if is_create %}إضافة شرط تسليم جديد{% else %}تعديل شرط التسليم: {{ term.name_ar }}{% endif %}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:delivery_term_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ البيانات</button>
+            <a href="{% url 'sales:delivery_term_list' %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

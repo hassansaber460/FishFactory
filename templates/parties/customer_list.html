@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}العملاء - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <span class="current">العملاء</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">العملاء</h1>
+        <p class="page-subtitle">إدارة عملاء البيع المحلي والتصدير والعملة الافتراضية لكل عميل</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'parties:customer_create' %}" class="btn btn-primary">+ عميل جديد</a>
+        <a href="{% url 'core:settings' %}" class="btn btn-outline">الإعدادات المركزية</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بالكود أو الاسم أو الدولة أو الهاتف">
+        </div>
+        <div class="filter-field">
+            <label for="id_customer_type">نوع العميل</label>
+            <select id="id_customer_type" name="customer_type" class="form-select">
+                <option value="">الكل</option>
+                {% for val, label in customer_types %}
+                <option value="{{ val }}" {% if selected_type == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_is_active">الحالة</label>
+            <select id="id_is_active" name="is_active" class="form-select">
+                <option value="">الكل</option>
+                <option value="1" {% if selected_active == '1' %}selected{% endif %}>نشط</option>
+                <option value="0" {% if selected_active == '0' %}selected{% endif %}>معطّل</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'parties:customer_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if customers %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الكود</th>
+                <th>اسم العميل</th>
+                <th>النوع</th>
+                <th>الدولة</th>
+                <th>العملة الافتراضية</th>
+                <th>الهاتف</th>
+                <th>الفواتير</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for customer in customers %}
+            <tr>
+                <td class="mono"><a href="{% url 'parties:customer_detail' customer.pk %}">{{ customer.code }}</a></td>
+                <td><a href="{% url 'parties:customer_detail' customer.pk %}">{{ customer.name }}</a></td>
+                <td>{{ customer.get_customer_type_display }}</td>
+                <td>{{ customer.country|default:"—" }}</td>
+                <td class="mono">{{ customer.default_currency.code }}</td>
+                <td class="mono">{{ customer.phone|default:"—" }}</td>
+                <td class="mono">{{ customer.invoices_count }}</td>
+                <td>
+                    {% if customer.is_active %}
+                        <span class="badge badge-success">نشط</span>
+                    {% else %}
+                        <span class="badge badge-neutral">معطّل</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'parties:customer_detail' customer.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        <a href="{% url 'parties:customer_update' customer.pk %}" class="btn btn-outline btn-sm">تعديل</a>
+                        {% if customer.invoices_count == 0 %}
+                        <a href="{% url 'parties:customer_delete' customer.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا يوجد عملاء مطابقون لمعايير البحث.</div>
+    {% endif %}
+</div>
+{% endblock %}

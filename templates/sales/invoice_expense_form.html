@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}إضافة مصروف إضافي{% else %}تعديل مصروف إضافي{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="mono">{{ invoice.invoice_number }}</a>
+    <span class="sep">/</span>
+    <span class="current">{% if is_create %}إضافة مصروف إضافي{% else %}تعديل مصروف{% endif %}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if is_create %}إضافة مصروف إضافي للفاتورة{% else %}تعديل مصروف إضافي للفاتورة{% endif %}: <span class="mono">{{ invoice.invoice_number }}</span></h1>
+        <p class="page-subtitle">المصروف يرث عملة الفاتورة (<span class="mono">{{ invoice.currency.code }}</span>) وسعر الصرف (<span class="mono">{{ invoice.exchange_rate }}</span>)</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">عودة للفاتورة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ المصروف</button>
+            <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

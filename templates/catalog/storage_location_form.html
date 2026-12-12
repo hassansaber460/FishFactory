@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}تعديل موقع تخزين{% else %}إضافة موقع تخزين{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:storage_location_list' %}">مواقع التخزين</a>
+    <span class="sep">/</span>
+    <span class="current">{% if object %}{{ object.code }}{% else %}إضافة موقع تخزين{% endif %}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if object %}تعديل موقع التخزين: <span class="mono">{{ object.code }}</span>{% else %}إضافة موقع تخزين جديد{% endif %}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:storage_location_list' %}" class="btn btn-secondary">عودة للقائمة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ البيانات</button>
+            <a href="{% if object %}{% url 'catalog:storage_location_detail' object.pk %}{% else %}{% url 'catalog:storage_location_list' %}{% endif %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

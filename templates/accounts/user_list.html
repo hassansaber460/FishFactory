@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}حسابات المستخدمين - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <span class="current">حسابات المستخدمين</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">حسابات المستخدمين (الإدارة)</h1>
+        <p class="page-subtitle">إدارة حسابات مدراء النظام وحالة التفعيل والصلاحيات</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'accounts:user_create' %}" class="btn btn-primary">+ مستخدم جديد</a>
+        <a href="{% url 'core:settings' %}" class="btn btn-secondary">عودة للإعدادات</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث باسم المستخدم أو الاسم الكامل">
+        </div>
+        <div class="filter-field">
+            <label for="id_is_active">الحالة</label>
+            <select id="id_is_active" name="is_active" class="form-select">
+                <option value="">الكل</option>
+                <option value="1" {% if selected_active == '1' %}selected{% endif %}>نشط</option>
+                <option value="0" {% if selected_active == '0' %}selected{% endif %}>معطّل</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'accounts:user_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if users %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>اسم المستخدم</th>
+                <th>الاسم الكامل</th>
+                <th>دخول لوحة الإدارة</th>
+                <th>آخر دخول</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td class="mono"><a href="{% url 'accounts:user_detail' u.pk %}">{{ u.username }}</a></td>
+                <td><a href="{% url 'accounts:user_detail' u.pk %}">{{ u.full_name }}</a></td>
+                <td>{% if u.is_staff %}نعم{% else %}لا{% endif %}</td>
+                <td dir="ltr">{% if u.last_login %}{{ u.last_login|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+                <td>
+                    {% if u.is_active %}
+                        <span class="badge badge-success">نشط</span>
+                    {% else %}
+                        <span class="badge badge-neutral">معطّل</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'accounts:user_detail' u.pk %}" class="btn btn-secondary btn-sm">عرض</a>
+                        <a href="{% url 'accounts:user_update' u.pk %}" class="btn btn-outline btn-sm">تعديل</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد حسابات مطابقة لمعايير البحث.</div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}إضافة بند فحص جودة{% else %}تعديل بند فحص جودة{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:item_list' %}">بنود الفرز</a>
+    <span class="sep">/</span>
+    <span class="current">{% if is_create %}إضافة بند فحص جودة{% else %}تعديل QII-{{ item.pk }}{% endif %}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if is_create %}إضافة بند فحص جودة وفرز{% else %}تعديل بند فحص الجودة: <span class="mono">QII-{{ item.pk }}</span>{% endif %}</h1>
+        <p class="page-subtitle">يجب أن تساوي الكمية المستلمة مجموع: المقبولة + المرفوضة + الهالك</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:species_list' %}" class="btn btn-outline">إدارة أنواع الأسماك</a>
+        <a href="{% if item %}{% url 'receiving:item_detail' item.pk %}{% elif preselected_inspection %}{% url 'receiving:inspection_detail' preselected_inspection.pk %}{% else %}{% url 'receiving:item_list' %}{% endif %}" class="btn btn-secondary">عودة</a>
+    </div>
+</div>
+
+{% if consumed_qty > 0 %}
+<div class="alert alert-warning">
+    <div class="alert-body">تنبيه: تم استهلاك <strong class="mono">{{ consumed_qty }}</strong> كجم من هذا البند في الإنتاج؛ لا يمكن إنقاص الكمية المقبولة عن هذا الحد.</div>
+</div>
+{% endif %}
+
+<div id="qc-balance-bar" class="card" style="background: var(--seafoam-soft); border-color: var(--turquoise);">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.65rem;">
+        <div>
+            <strong id="qc-status-title" style="color: var(--navy); font-size: 0.96rem;">مساعد ميزان الفرز الحي</strong>
+            <div id="qc-status-hint" class="help-text" style="margin-top: 2px;">أدخل الكميات بحيث يساوي مجموع (المقبولة + المرفوضة + الهالك) الكمية المستلمة تماماً.</div>
+        </div>
+        <span id="qc-status-badge" class="badge badge-primary">بانتظار الإدخال</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.88rem; margin-bottom: 0.55rem;">
+        <span>المستلمة: <strong id="qc-rec" class="mono">0.000</strong> كجم</span>
+        <span>الموزّع (مقبول + مرفوض + هالك): <strong id="qc-sum" class="mono">0.000</strong> كجم</span>
+        <span>الفرق للمطابقة: <strong id="qc-diff" class="mono">0.000</strong> كجم</span>
+    </div>
+    <div class="progress-track">
+        <div id="qc-progress-fill" class="progress-fill" style="width: 0%;"></div>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ بند الفرز</button>
+            <a href="{% if item %}{% url 'receiving:item_detail' item.pk %}{% elif preselected_inspection %}{% url 'receiving:inspection_detail' preselected_inspection.pk %}{% else %}{% url 'receiving:item_list' %}{% endif %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const recEl = document.getElementById("id_received_quantity");
+    const accEl = document.getElementById("id_accepted_quantity");
+    const rejEl = document.getElementById("id_rejected_quantity");
+    const wstEl = document.getElementById("id_waste_quantity");
+    const bar = document.getElementById("qc-balance-bar");
+    const recOut = document.getElementById("qc-rec");
+    const sumOut = document.getElementById("qc-sum");
+    const diffOut = document.getElementById("qc-diff");
+    const statusBadge = document.getElementById("qc-status-badge");
+    const statusHint = document.getElementById("qc-status-hint");
+    const progFill = document.getElementById("qc-progress-fill");
+
+    function recalc() {
+        const rec = parseFloat(recEl && recEl.value) || 0;
+        const acc = parseFloat(accEl && accEl.value) || 0;
+        const rej = parseFloat(rejEl && rejEl.value) || 0;
+        const wst = parseFloat(wstEl && wstEl.value) || 0;
+        const total = acc + rej + wst;
+        const diff = rec - total;
+        if (recOut) recOut.textContent = rec.toFixed(3);
+        if (sumOut) sumOut.textContent = total.toFixed(3);
+        if (diffOut) diffOut.textContent = diff.toFixed(3);
+
+        const pct = rec > 0 ? Math.min(Math.max(Math.round((total / rec) * 100), 0), 100) : 0;
+        if (progFill) {
+            progFill.style.width = pct + "%";
+            progFill.classList.remove("is-high", "is-full");
+            if (diff < -0.0005) progFill.classList.add("is-full");
+        }
+
+        if (bar && statusBadge && statusHint) {
+            bar.classList.remove("anim-check");
+            statusBadge.classList.remove("badge-primary", "badge-success", "badge-warning", "badge-danger");
+            if (rec > 0 && Math.abs(diff) < 0.0005) {
+                bar.style.background = "var(--success-bg)";
+                bar.style.borderColor = "var(--success-border)";
+                bar.classList.add("anim-check");
+                statusBadge.classList.add("badge-success");
+                statusBadge.textContent = "متوازن ✓";
+                statusHint.textContent = "ممتاز! مجموع الفرز يطابق الكمية المستلمة ويمكنك الحفظ الآن.";
+            } else if (diff < -0.0005) {
+                bar.style.background = "var(--danger-bg)";
+                bar.style.borderColor = "var(--danger-border)";
+                statusBadge.classList.add("badge-danger");
+                statusBadge.textContent = "تجاوز المستلمة";
+                statusHint.textContent = "مجموع الفرز يزيد عن الكمية المستلمة بمقدار " + Math.abs(diff).toFixed(3) + " كجم.";
+            } else if (rec > 0) {
+                bar.style.background = "var(--warning-bg)";
+                bar.style.borderColor = "var(--warning-border)";
+                statusBadge.classList.add("badge-warning");
+                statusBadge.textContent = "ينقص " + diff.toFixed(3) + " كجم";
+                statusHint.textContent = "يتبقى " + diff.toFixed(3) + " كجم من الكمية المستلمة لتوزيعها بين المقبول أو المرفوض أو الهالك.";
+            } else {
+                bar.style.background = "var(--seafoam-soft)";
+                bar.style.borderColor = "var(--turquoise)";
+                statusBadge.classList.add("badge-primary");
+                statusBadge.textContent = "بانتظار الإدخال";
+                statusHint.textContent = "أدخل الكميات بحيث يساوي مجموع (المقبولة + المرفوضة + الهالك) الكمية المستلمة تماماً.";
+            }
+        }
+    }
+
+    [recEl, accEl, rejEl, wstEl].forEach(function (el) {
+        if (el) {
+            el.addEventListener("input", recalc);
+            el.addEventListener("change", recalc);
+        }
+    });
+    recalc();
+});
+</script>
+{% endblock %}

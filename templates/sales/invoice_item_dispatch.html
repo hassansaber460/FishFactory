@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}صرف بند الفاتورة: {{ invoice.invoice_number }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="mono">{{ invoice.invoice_number }}</a>
+    <span class="sep">/</span>
+    <span class="current">صرف بند من المخزون</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">صرف مخزوني لبند الفاتورة: <span class="mono">{{ invoice.invoice_number }}</span></h1>
+        <p class="page-subtitle">
+            العميل: {{ invoice.customer.name }} | المنتج: <span class="mono">{{ item.product.code }}</span> &mdash; {{ item.product.fish_size.fish_species.name_ar }}
+        </p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">عودة للفاتورة</a>
+    </div>
+</div>
+
+<div class="alert alert-info">
+    <div class="alert-body">
+        كمية البند: <strong class="mono">{{ item.quantity }}</strong> كجم |
+        المنصرف صافي: <strong class="mono">{{ stats.net_dispatched }}</strong> كجم |
+        المتبقي للصرف: <strong class="mono">{{ stats.remaining }}</strong> كجم |
+        وزن الصندوق: <strong class="mono">{{ item.product.net_weight_per_box }}</strong> كجم
+    </div>
+</div>
+
+<div id="dispatch-helper-alert" class="alert alert-info" style="display: none;">
+    <div class="alert-body" id="dispatch-helper-text"></div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">تأكيد الصرف للبيع (SALE_ISSUE)</button>
+            <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">الأرصدة المتاحة حالياً للمنتج <span class="mono">{{ item.product.code }}</span> — انقر للاختيار</h2>
+    </div>
+    {% if available_balances %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>كود اللوط</th>
+                <th class="col-hide-tablet">دفعة الإنتاج</th>
+                <th>موقع التخزين</th>
+                <th class="col-hide-tablet">تاريخ الصلاحية</th>
+                <th>الكمية المتاحة (كجم)</th>
+                <th>اختيار</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for bal in available_balances %}
+            <tr data-lot-id="{{ bal.stock_lot_id }}"
+                data-loc-id="{{ bal.storage_location_id }}"
+                data-bal-qty="{{ bal.quantity_on_hand }}"
+                data-bal-label="{{ bal.stock_lot.lot_code }} ({{ bal.storage_location.code }})">
+                <td class="mono"><a href="{% url 'inventory:lot_detail' bal.stock_lot_id %}">{{ bal.stock_lot.lot_code }}</a></td>
+                <td class="mono col-hide-tablet"><a href="{% url 'inventory:batch_detail' bal.stock_lot.production_batch_id %}">{{ bal.stock_lot.production_batch.batch_code }}</a></td>
+                <td>{{ bal.storage_location.code }} - {{ bal.storage_location.name }} ({{ bal.storage_location.get_location_type_display }})</td>
+                <td dir="ltr" class="col-hide-tablet">{% if bal.stock_lot.expiry_date %}{{ bal.stock_lot.expiry_date|date:"Y-m-d" }}{% else %}—{% endif %}</td>
+                <td class="mono"><strong>{{ bal.quantity_on_hand }}</strong></td>
+                <td><button type="button" class="btn btn-teal btn-sm pick-bal-btn">تحديد للصرف</button></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد أرصدة متاحة حالياً لهذا المنتج (بلوطات بحالة متاح).</div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const lotSel = document.getElementById("id_stock_lot");
+    const locSel = document.getElementById("id_from_location");
+    const qtyInp = document.getElementById("id_quantity");
+    const maxItemRem = parseFloat("{{ stats.remaining }}") || 0;
+    const helperBox = document.getElementById("dispatch-helper-alert");
+    const helperTxt = document.getElementById("dispatch-helper-text");
+    const balRows = Array.from(document.querySelectorAll("tr[data-lot-id]"));
+
+    balRows.forEach(function (tr) {
+        const btn = tr.querySelector(".pick-bal-btn");
+        if (btn) {
+            btn.addEventListener("click", function () {
+                if (lotSel) {
+                    lotSel.value = tr.dataset.lotId;
+                    lotSel.dispatchEvent(new Event("change"));
+                }
+                if (locSel) {
+                    locSel.value = tr.dataset.locId;
+                    locSel.dispatchEvent(new Event("change"));
+                }
+                if (qtyInp) qtyInp.focus();
+            });
+        }
+    });
+
+    function checkDispatch() {
+        const qty = qtyInp ? (parseFloat(qtyInp.value) || 0) : 0;
+        const selectedLot = lotSel ? lotSel.value : "";
+        const selectedLoc = locSel ? locSel.value : "";
+        let matchedRow = null;
+        balRows.forEach(function (tr) {
+            const match = tr.dataset.lotId === selectedLot && tr.dataset.locId === selectedLoc;
+            tr.classList.toggle("is-selected-row", match);
+            if (match) matchedRow = tr;
+        });
+
+        if (!helperBox || !helperTxt) return;
+        if (!selectedLot || !selectedLoc) {
+            helperBox.style.display = "none";
+            return;
+        }
+        helperBox.style.display = "flex";
+        helperBox.classList.remove("alert-info", "alert-success", "alert-error", "alert-warning");
+
+        const lotBal = matchedRow ? (parseFloat(matchedRow.dataset.balQty) || 0) : null;
+        if (qty > maxItemRem + 0.0005) {
+            helperBox.classList.add("alert-error");
+            helperTxt.textContent = "خطأ: الكمية المدخلة (" + qty.toFixed(3) + " كجم) تتجاوز المتبقي للصرف على البند (" + maxItemRem.toFixed(3) + " كجم).";
+        } else if (lotBal !== null && qty > lotBal + 0.0005) {
+            helperBox.classList.add("alert-error");
+            helperTxt.textContent = "خطأ: الكمية المدخلة تتجاوز الرصيد المتاح في اللوط والموقع المحدد (" + lotBal.toFixed(3) + " كجم).";
+        } else if (lotBal !== null) {
+            helperBox.classList.add("alert-success");
+            helperTxt.textContent = "الرصيد المختار: " + matchedRow.dataset.balLabel + " (متاح " + lotBal.toFixed(3) + " كجم | متبقي على البند " + maxItemRem.toFixed(3) + " كجم).";
+        } else {
+            helperBox.classList.add("alert-warning");
+            helperTxt.textContent = "يرجى التأكد من أن اللوط والموقع يحتويان على رصيد متاح لهذا المنتج.";
+        }
+    }
+
+    if (lotSel) lotSel.addEventListener("change", checkDispatch);
+    if (locSel) locSel.addEventListener("change", checkDispatch);
+    if (qtyInp) {
+        qtyInp.addEventListener("input", checkDispatch);
+        qtyInp.addEventListener("change", checkDispatch);
+    }
+    checkDispatch();
+});
+</script>
+{% endblock %}

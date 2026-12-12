@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}سجل حركات المخزون - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:dashboard' %}">الإنتاج والمخزون</a>
+    <span class="sep">/</span>
+    <span class="current">سجل الحركات</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">سجل حركات المخزون</h1>
+        <p class="page-subtitle">دفتر أستاذ غير قابل للتعديل أو الحذف؛ التصحيح يتم عبر حركة عكس (REVERSAL) فقط</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'inventory:transfer_create' %}" class="btn btn-primary">+ تحويل مخزوني</a>
+        <a href="{% url 'inventory:sale_issue_create' %}" class="btn btn-teal">+ صرف مبيعات</a>
+        <a href="{% url 'inventory:adjustment_create' %}" class="btn btn-secondary">+ تسوية مخزونية</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field">
+            <label for="id_movement_type">نوع الحركة</label>
+            <select id="id_movement_type" name="movement_type" class="form-select">
+                <option value="">الكل</option>
+                {% for val, label in movement_types %}
+                <option value="{{ val }}" {% if selected_type == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_stock_lot">اللوط</label>
+            <select id="id_stock_lot" name="stock_lot" class="form-select">
+                <option value="">الكل</option>
+                {% for lt in lot_options %}
+                <option value="{{ lt.pk }}" {% if selected_lot == lt.pk|stringformat:"s" %}selected{% endif %}>{{ lt.lot_code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_location">الموقع</label>
+            <select id="id_location" name="location" class="form-select">
+                <option value="">الكل</option>
+                {% for loc in location_options %}
+                <option value="{{ loc.pk }}" {% if selected_location == loc.pk|stringformat:"s" %}selected{% endif %}>{{ loc.code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_sales_invoice">فاتورة البيع</label>
+            <select id="id_sales_invoice" name="sales_invoice" class="form-select">
+                <option value="">الكل</option>
+                {% for inv in invoice_options %}
+                <option value="{{ inv.pk }}" {% if selected_invoice == inv.pk|stringformat:"s" %}selected{% endif %}>{{ inv.invoice_number }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_date_from">من تاريخ</label>
+            <input id="id_date_from" type="date" name="date_from" value="{{ date_from }}" class="form-control">
+        </div>
+        <div class="filter-field">
+            <label for="id_date_to">إلى تاريخ</label>
+            <input id="id_date_to" type="date" name="date_to" value="{{ date_to }}" class="form-control">
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'inventory:movement_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if movements %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>النوع</th>
+                <th>اللوط</th>
+                <th>من موقع</th>
+                <th>إلى موقع</th>
+                <th>الكمية (كجم)</th>
+                <th>فاتورة البيع</th>
+                <th>وقت الحدوث</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for mv in movements %}
+            <tr>
+                <td class="mono"><a href="{% url 'inventory:movement_detail' mv.pk %}">#{{ mv.pk }}</a></td>
+                <td><span class="badge badge-primary">{{ mv.get_movement_type_display }}</span></td>
+                <td class="mono"><a href="{% url 'inventory:lot_detail' mv.stock_lot_id %}">{{ mv.stock_lot.lot_code }}</a></td>
+                <td>{% if mv.from_location %}{{ mv.from_location.code }}{% else %}—{% endif %}</td>
+                <td>{% if mv.to_location %}{{ mv.to_location.code }}{% else %}—{% endif %}</td>
+                <td class="mono">{{ mv.quantity }}</td>
+                <td class="mono">{% if mv.sales_invoice_item %}{{ mv.sales_invoice_item.sales_invoice.invoice_number }}{% else %}—{% endif %}</td>
+                <td dir="ltr">{{ mv.occurred_at|date:"Y-m-d H:i" }}</td>
+                <td><a href="{% url 'inventory:movement_detail' mv.pk %}" class="btn btn-secondary btn-sm">عرض</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد حركات مخزون مطابقة لمعايير التصفية.</div>
+    {% endif %}
+</div>
+{% endblock %}

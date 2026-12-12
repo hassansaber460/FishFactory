@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}حذف العميل: {{ customer.name }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'parties:customer_detail' customer.pk %}">{{ customer.name }}</a>
+    <span class="sep">/</span>
+    <span class="current">تأكيد الحذف</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">تأكيد حذف العميل: {{ customer.name }}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'parties:customer_detail' customer.pk %}" class="btn btn-secondary">عودة</a>
+    </div>
+</div>
+
+<div class="card">
+    {% if is_referenced %}
+    <div class="alert alert-error">
+        <div class="alert-body">لا يمكن حذف هذا العميل لارتباطه بفواتير بيع مسجلة. يمكنك تعطيله بدلاً من الحذف.</div>
+    </div>
+    <a href="{% url 'parties:customer_detail' customer.pk %}" class="btn btn-secondary">رجوع لبطاقة العميل</a>
+    {% else %}
+    <p>هل أنت متأكد من حذف العميل <strong>{{ customer.name }}</strong> (<span class="mono">{{ customer.code }}</span>)؟</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="actions-bar">
+            <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            <a href="{% url 'parties:customer_detail' customer.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}إلغاء دفعة الإنتاج: {{ batch.batch_code }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:batch_detail' batch.pk %}" class="mono">{{ batch.batch_code }}</a>
+    <span class="sep">/</span>
+    <span class="current">إلغاء الدفعة</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">تأكيد إلغاء دفعة الإنتاج</h1>
+</div>
+
+<div class="card">
+    <div class="alert alert-warning">
+        <div class="alert-body">تنبيه: بعد إلغاء الدفعة <strong class="mono">{{ batch.batch_code }}</strong> لن يمكن تعديلها أو إتمامها لاحقاً، وسيتم تحرير كميات المدخلات المخصصة لها لإعادة استخدامها.</div>
+    </div>
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1rem;">
+            <button type="submit" class="btn btn-danger">تأكيد إلغاء الدفعة</button>
+            <a href="{% url 'inventory:batch_detail' batch.pk %}" class="btn btn-secondary">تراجع</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

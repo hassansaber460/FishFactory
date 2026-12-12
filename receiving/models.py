@@ -14,6 +14,11 @@ from django.db.models.functions import Round
 from accounts.models import AuditMixin
 
 
+class ReceivingBatchStatus(models.TextChoices):
+    IN_PROGRESS = "IN_PROGRESS", "قيد الفحص"
+    COMPLETED = "COMPLETED", "مكتملة"
+
+
 class ReceivingBatch(AuditMixin):
     id = models.BigAutoField(primary_key=True)
     batch_code = models.CharField(verbose_name="رقم الدفعة", max_length=60, unique=True)
@@ -23,7 +28,23 @@ class ReceivingBatch(AuditMixin):
     )
     trip_reference = models.CharField(verbose_name="مرجع رحلة الصيد", max_length=100, null=True, blank=True)
     delivery_note_no = models.CharField(verbose_name="رقم إذن التسليم", max_length=60, null=True, blank=True)
+    vehicle_number = models.CharField(verbose_name="رقم العربية / المركبة", max_length=60, null=True, blank=True)
     received_at = models.DateTimeField(verbose_name="تاريخ الاستلام")
+    status = models.CharField(
+        verbose_name="الحالة",
+        max_length=20,
+        choices=ReceivingBatchStatus.choices,
+        default=ReceivingBatchStatus.IN_PROGRESS,
+    )
+    completed_at = models.DateTimeField(verbose_name="تاريخ الإتمام", null=True, blank=True)
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="تم الإتمام بواسطة",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="completed_receiving_batches",
+    )
     notes = models.TextField(verbose_name="ملاحظات", null=True, blank=True)
 
     class Meta:

@@ -1,8 +1,9 @@
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.db.models import ProtectedError
 
 from catalog.models import Currency
 from catalog.services.exceptions import CatalogProtectedError, CatalogValidationError
+from core.db import immediate_tx
 
 
 def _validate_currency_rules(
@@ -43,7 +44,7 @@ def _validate_currency_rules(
             )
 
 
-@transaction.atomic
+@immediate_tx
 def create_currency(*, code: str, name: str, symbol: str, decimal_places: int, is_base_currency: bool) -> Currency:
     normalized_code = (code or "").strip().upper()
     normalized_name = (name or "").strip()
@@ -71,7 +72,7 @@ def create_currency(*, code: str, name: str, symbol: str, decimal_places: int, i
     return currency
 
 
-@transaction.atomic
+@immediate_tx
 def update_currency(
     currency: Currency,
     *,
@@ -107,7 +108,7 @@ def update_currency(
     return currency
 
 
-@transaction.atomic
+@immediate_tx
 def delete_currency(currency: Currency) -> None:
     if (
         currency.exchange_rates_from.exists()

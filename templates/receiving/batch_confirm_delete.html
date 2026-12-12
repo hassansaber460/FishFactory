@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}حذف دفعة الاستلام: {{ batch.batch_code }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:batch_list' %}">دفعات الاستلام</a>
+    <span class="sep">/</span>
+    <a href="{% url 'receiving:batch_detail' batch.pk %}" class="mono">{{ batch.batch_code }}</a>
+    <span class="sep">/</span>
+    <span class="current">تأكيد الحذف</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">تأكيد حذف دفعة الاستلام</h1>
+</div>
+
+<div class="card">
+    {% if is_completed %}
+        <div class="alert alert-warning"><div class="alert-body">تنبيه: دفعة الاستلام هذه مكتملة ومقفلة، ولن يُسمح بحذفها.</div></div>
+    {% elif is_referenced %}
+        <div class="alert alert-warning"><div class="alert-body">تنبيه: دفعة الاستلام هذه مرتبطة بفحوصات جودة مسجلة، ولن يُسمح بحذفها.</div></div>
+    {% endif %}
+    <p>هل أنت متأكد من رغبتك في حذف دفعة الاستلام <strong class="mono">{{ batch.batch_code }}</strong> ({{ batch.supplier.name }})؟</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="actions-bar">
+            {% if not is_completed and not is_referenced %}
+                <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            {% endif %}
+            <a href="{% url 'receiving:batch_detail' batch.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

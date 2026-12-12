@@ -1,10 +1,22 @@
 {% extends "base.html" %}
 {% block title %}{% if object %}تعديل منتج{% else %}إضافة منتج{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
 
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:product_list' %}">المنتجات</a>
+    <span class="sep">/</span>
+    <span class="current">{% if object %}{{ object.code }}{% else %}إضافة منتج{% endif %}</span>
+</nav>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
     <div>
-        <h1 class="page-title">{% if object %}تعديل المنتج: {{ object.code }}{% else %}إضافة منتج جديد{% endif %}</h1>
+        <h1 class="page-title">{% if object %}تعديل المنتج: <span class="mono">{{ object.code }}</span>{% else %}إضافة منتج جديد{% endif %}</h1>
     </div>
     <div class="actions-bar">
         <a href="{% url 'catalog:product_list' %}" class="btn btn-secondary">عودة للقائمة</a>
@@ -13,7 +25,7 @@
 
 {% if has_stock_lots %}
 <div class="alert alert-warning">
-    تنبيه: توجد لوطات مخزون مرتبطة بهذا المنتج، لذا تم قفل حقل صافي وزن الصندوق لمنع تغييره.
+    <div class="alert-body">تنبيه: توجد لوطات مخزون مرتبطة بهذا المنتج، لذا تم قفل حقل صافي وزن الصندوق لمنع تغييره.</div>
 </div>
 {% endif %}
 

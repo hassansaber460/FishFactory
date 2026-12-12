@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+{% block title %}لوحة المصنع الرئيسية - ربوع الوطن ERP{% endblock %}
+
+{% block content %}
+<section class="ff-hero-banner" aria-label="لوحة التشغيل الحية لمصنع ربوع الوطن">
+    <svg class="ff-hero-scene" viewBox="0 0 900 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <circle cx="140" cy="45" r="55" fill="rgba(215,239,234,0.06)"/>
+        <circle cx="760" cy="50" r="85" fill="rgba(21,163,155,0.14)"/>
+
+        <g class="anim-fish" style="opacity:0.42">
+            <path d="M615 96C627 86 649 85 661 95C649 105 627 104 615 96Z" fill="#B9DFD8"/>
+            <path d="M660 95L671 87V103L660 95Z" fill="#B9DFD8"/>
+            <path d="M555 118C564 111 579 110 587 117C579 124 564 123 555 118Z" fill="#D7EFEA"/>
+        </g>
+
+        <g class="anim-wave-1" style="opacity:0.40">
+            <path d="M-40 158 Q 90 132 220 156 T 480 152 T 740 158 T 960 150 L 960 230 L -40 230 Z" fill="#15A39B"/>
+        </g>
+
+        <g class="anim-boat">
+            <path d="M635 142 L748 142 L732 162 L649 162 Z" fill="#072530" stroke="#B9DFD8" stroke-width="1.5"/>
+            <rect x="665" y="114" width="40" height="28" rx="3" fill="#E8F5F3"/>
+            <rect x="673" y="121" width="10" height="8" rx="1" fill="#0F767E"/>
+            <rect x="687" y="121" width="10" height="8" rx="1" fill="#0F767E"/>
+            <line x1="686" y1="84" x2="686" y2="114" stroke="#E8F5F3" stroke-width="3"/>
+            <path d="M686 86 L716 105 L686 105 Z" fill="rgba(215,239,234,0.65)"/>
+            <circle cx="654" cy="148" r="2.5" fill="#15A39B"/>
+        </g>
+
+        <g class="anim-wave-2" style="opacity:0.68">
+            <path d="M-40 174 Q 110 154 260 174 T 560 172 T 860 175 L 960 172 L 960 230 L -40 230 Z" fill="#072530"/>
+        </g>
+    </svg>
+
+    <div class="ff-hero-foreground">
+        <div>
+            <div class="ff-live-pill">
+                <span class="ff-live-dot anim-halo"></span>
+                <span>خط تشغيل ربوع الوطن متصل</span>
+            </div>
+            <h1 class="ff-hero-title">مركز قيادة المصنع — من البحر إلى التصدير</h1>
+            <p class="ff-hero-sub">تابع الاستلام، الفحص، الإنتاج والتجميد، غرف التبريد، وصرف المبيعات بسلاسة من أي جهاز.</p>
+        </div>
+
+        <div class="ff-hero-progress-box">
+            <div class="ff-hero-progress-row">
+                <span>المحطات النشطة فعلياً</span>
+                <span class="mono">{{ active_stages_count }} / 4 ({{ pipeline_percent }}%)</span>
+            </div>
+            <div class="ff-hero-track">
+                <div class="ff-hero-fill" style="width: {{ pipeline_percent }}%;"></div>
+            </div>
+            <div class="ff-hero-note">
+                المخزون الفعلي: <strong class="mono">{{ total_stock_kg }} كجم</strong> &mdash;
+                متاح للإنتاج: <strong class="mono">{{ ready_for_production_kg }} كجم</strong>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="card" style="margin-bottom: 1.25rem; border-right: 4px solid var(--turquoise);">
+    <div class="card-header" style="margin-bottom: 0.65rem;">
+        <div>
+            <h2 class="card-title"><i data-feather="layers"></i> جولة الفريزرات ثلاثية الأبعاد (FREEZER 3D)</h2>
+            <p class="page-subtitle" style="margin: 0.2rem 0 0;">
+                {{ freezer_tree.freezers_count }} فريزر رئيسي &bull; إجمالي المخزون المبرد: <strong class="mono">{{ freezer_tree.total_used_kg }}</strong> كجم
+                {% if freezer_tree.total_capacity_kg %} من سعة <strong class="mono">{{ freezer_tree.total_capacity_kg }}</strong> كجم{% endif %}
+            </p>
+        </div>
+        <a href="{% url 'inventory:cold_storage_3d' %}" class="btn btn-primary">دخول جولة الثلاجات 3D &larr;</a>
+    </div>
+    {% if freezer_tree.has_capacity_warning %}
+    <div class="alert alert-warning" style="margin-bottom: 0.65rem;">
+        <div class="alert-body">
+            <strong>تنبيه السعة: الثلاجات تقترب من السعة الكاملة.</strong>
+            {% for u in freezer_tree.near_or_full %}
+                <span class="mono" style="margin-inline-start: 0.4rem;">{{ u.code }} ({{ u.percent }}%)</span>{% if not forloop.last %}،{% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    {% if freezer_tree.freezers %}
+    <div class="actions-bar">
+        {% for fz in freezer_tree.freezers %}
+        <a href="{% url 'inventory:cold_storage_3d' %}" class="btn btn-sm btn-outline">
+            <span class="mono">{{ fz.code }}</span> ({{ fz.name }}) — {{ fz.total_used_kg }} كجم
+            ({{ fz.children_count }} قسم / {{ fz.total_lots_count }} لوط)
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+
+<section class="stations-grid" aria-label="محطات العمل الأربع">
+    <article class="station-card">
+        <div class="station-card-top">
+            <div>
+                <h2 class="station-title">1. الاستلام والجودة</h2>
+                <div class="station-metric mono">{{ receiving_in_progress_count }} قيد الفحص</div>
+                <div class="station-sub">{{ ready_to_complete_receiving }} جاهزة للإتمام &bull; {{ receiving_completed_count }} مكتملة</div>
+            </div>
+            <svg class="station-svg" width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <circle cx="24" cy="24" r="22" fill="#E8F5F3"/>
+                <g class="anim-fish">
+                    <path d="M11 24C16 17 28 16 34 23C28 30 16 29 11 24Z" fill="#15A39B"/>
+                    <path d="M33 23L39 17V29L33 23Z" fill="#0F767E"/>
+                    <circle cx="17" cy="22" r="1.5" fill="#fff"/>
+                </g>
+                <path class="anim-wave-2" d="M10 34C16 31 22 35 28 32C34 30 38 33 41 32" stroke="#0F767E" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <div class="actions-bar">
+            <a href="{% url 'receiving:batch_create' %}" class="btn btn-teal station-cta">+ استلام جديد</a>
+            <a href="{% url 'receiving:batch_list' %}" class="btn btn-secondary btn-sm" style="width: 100%;">عرض دفعات الاستلام</a>
+        </div>
+    </article>
+
+    <article class="station-card">
+        <div class="station-card-top">
+            <div>
+                <h2 class="station-title">2. الإنتاج والتجميد واللوط</h2>
+                <div class="station-metric mono">{{ production_in_progress_count }} دفعة نشطة</div>
+                <div class="station-sub">{{ ready_for_production_kg }} كجم متاح &bull; {{ available_lots_count }} لوط متاح</div>
+            </div>
+            <svg class="station-svg" width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <circle cx="24" cy="24" r="22" fill="#E8F5F3"/>
+                <path d="M10 36V22L19 26V22L28 26V16H37V36H10Z" fill="#0F767E"/>
+                <circle class="anim-steam" cx="32" cy="11" r="2.2" fill="#15A39B"/>
+                <circle class="anim-steam" style="animation-delay:0.9s" cx="35" cy="9" r="1.6" fill="#15A39B"/>
+                <rect x="15" y="29" width="4" height="4" rx="1" fill="#fff"/>
+                <rect x="23" y="29" width="4" height="4" rx="1" fill="#fff"/>
+                <rect x="30" y="29" width="4" height="4" rx="1" fill="#fff"/>
+            </svg>
+        </div>
+        <div class="actions-bar">
+            <a href="{% url 'inventory:batch_create' %}" class="btn btn-primary station-cta">+ دفعة إنتاج جديدة</a>
+            <a href="{% url 'inventory:batch_list' %}" class="btn btn-secondary btn-sm" style="width: 100%;">خط الإنتاج واللوطات</a>
+        </div>
+    </article>
+
+    <article class="station-card">
+        <div class="station-card-top">
+            <div>
+                <h2 class="station-title">3. الفريزر وغرف التبريد</h2>
+                <div class="station-metric mono">{{ freezer_stock_kg }} كجم بالفريزر</div>
+                <div class="station-sub">بالتبريد: {{ cold_storage_kg }} كجم &bull; حجر: {{ quarantined_count }} لوط</div>
+            </div>
+            <svg class="station-svg" width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <circle cx="24" cy="24" r="22" fill="#E6F4F3"/>
+                <g class="anim-spin">
+                    <path d="M24 10V38M12 17L36 31M36 17L12 31" stroke="#0B3646" stroke-width="2.6" stroke-linecap="round"/>
+                    <circle cx="24" cy="24" r="3.5" fill="#15A39B"/>
+                </g>
+            </svg>
+        </div>
+        <div class="actions-bar">
+            <a href="{% url 'inventory:transfer_create' %}" class="btn btn-teal station-cta" style="background: var(--navy);">نقل إلى غرف التبريد</a>
+            <a href="{% url 'inventory:balance_list' %}" class="btn btn-secondary btn-sm" style="width: 100%;">أرصدة المستودعات</a>
+        </div>
+    </article>
+
+    <article class="station-card">
+        <div class="station-card-top">
+            <div>
+                <h2 class="station-title">4. المبيعات والصرف</h2>
+                <div class="station-metric mono">{{ approved_invoices_count }} معتمدة للصرف</div>
+                <div class="station-sub">متبقي: {{ total_pending_dispatch_kg }} كجم &bull; {{ draft_invoices_count }} مسودة</div>
+            </div>
+            <svg class="station-svg" width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <circle cx="24" cy="24" r="22" fill="#E5F6EF"/>
+                <g class="anim-boat">
+                    <path d="M12 27H36L33 34H15L12 27Z" fill="#147D5C"/>
+                    <rect x="18" y="17" width="12" height="9" rx="1.5" fill="#15A39B"/>
+                    <rect x="22" y="12" width="4" height="5" fill="#0B3646"/>
+                </g>
+                <path class="anim-wave-1" d="M11 37C17 34 24 38 30 35C35 33 38 36 40 35" stroke="#147D5C" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <div class="actions-bar">
+            <a href="{% url 'sales:invoice_create' %}" class="btn btn-success station-cta">+ فاتورة بيع جديدة</a>
+            <a href="{% url 'sales:invoice_list' %}" class="btn btn-secondary btn-sm" style="width: 100%;">متابعة الفواتير والصرف</a>
+        </div>
+    </article>
+</section>
+
+<div class="card" style="margin-bottom: 1.25rem;">
+    <div class="card-header">
+        <h2 class="card-title"><i data-feather="compass"></i> مساعدك التشغيلي</h2>
+        <span class="badge badge-primary">إجراءات مقترحة من السجلات الفعلية</span>
+    </div>
+    {% if assistant_missions %}
+    <div class="missions-list">
+        {% for mission in assistant_missions %}
+        <div class="mission-card is-{{ mission.level }}">
+            <div>
+                <div class="mission-meta">
+                    <span class="badge {% if mission.level == 'warning' %}badge-warning{% elif mission.level == 'success' or mission.level == 'ready' %}badge-success{% else %}badge-primary{% endif %}">{{ mission.badge }}</span>
+                </div>
+                <h3 class="mission-title">{{ mission.title }}</h3>
+                <p class="mission-reason">{{ mission.reason }}</p>
+                {% if mission.blocker %}
+                <div class="mission-blocker">عائق حالي: {{ mission.blocker }}</div>
+                {% endif %}
+            </div>
+            <div class="mission-actions">
+                <a href="{{ mission.url }}" class="btn btn-sm {% if mission.level == 'warning' %}btn-warning{% elif mission.level == 'success' %}btn-success{% else %}btn-primary{% endif %}">{{ mission.cta }}</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">لا توجد مهام معلقة أو عوائق حالياً — جميع مراحل التشغيل منتظمة. يمكنك البدء بتسجيل دفعة استلام جديدة.</div>
+    {% endif %}
+</div>
+
+<div class="dashboard-split">
+    <div class="card table-wrap">
+        <div class="card-header">
+            <h2 class="card-title">دفعات الاستلام قيد المتابعة</h2>
+            <a href="{% url 'receiving:batch_list' %}" class="btn btn-sm btn-secondary">كل دفعات الاستلام</a>
+        </div>
+        {% if pending_receiving_rows %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>رقم الدفعة</th>
+                    <th>المورّد</th>
+                    <th class="col-hide-tablet">الفحوصات</th>
+                    <th>حالة الجاهزية</th>
+                    <th>الإجراء التالي</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in pending_receiving_rows %}
+                <tr>
+                    <td class="mono"><a href="{% url 'receiving:batch_detail' row.batch.pk %}">{{ row.batch.batch_code }}</a></td>
+                    <td>{{ row.batch.supplier.name }}</td>
+                    <td class="mono col-hide-tablet">{{ row.inspections_count }}</td>
+                    <td>
+                        {% if row.is_ready %}
+                            <span class="badge badge-success">جاهزة للإتمام</span>
+                        {% else %}
+                            <span class="badge badge-warning">{{ row.blockers.0 }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="actions-bar">
+                        {% if row.is_ready %}
+                            <a href="{% url 'receiving:batch_complete' row.batch.pk %}" class="btn btn-sm btn-primary">إتمام الدفعة</a>
+                        {% elif row.inspections_count == 0 %}
+                            <a href="{% url 'receiving:batch_inspection_create' row.batch.pk %}" class="btn btn-sm btn-teal">تسجيل فحص</a>
+                        {% else %}
+                            <a href="{% url 'receiving:batch_detail' row.batch.pk %}" class="btn btn-sm btn-secondary">استكمال الفحص</a>
+                        {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">لا توجد دفعات استلام معلّقة حالياً.</div>
+        {% endif %}
+    </div>
+
+    <div class="card table-wrap">
+        <div class="card-header">
+            <h2 class="card-title">دفعات الإنتاج والتجميد النشطة</h2>
+            <a href="{% url 'inventory:batch_list' %}" class="btn btn-sm btn-secondary">كل دفعات الإنتاج</a>
+        </div>
+        {% if production_rows %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>رقم الدفعة</th>
+                    <th>موقع التجميد</th>
+                    <th>المدخلات (كجم)</th>
+                    <th class="col-hide-tablet">وقت البدء</th>
+                    <th>الإجراء</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for prow in production_rows %}
+                <tr>
+                    <td class="mono"><a href="{% url 'inventory:batch_detail' prow.batch.pk %}">{{ prow.batch.batch_code }}</a></td>
+                    <td>{{ prow.batch.freezing_location.code }} - {{ prow.batch.freezing_location.name }}</td>
+                    <td class="mono">{{ prow.inputs_total_kg }} ({{ prow.inputs_count }})</td>
+                    <td dir="ltr" class="col-hide-tablet">{{ prow.batch.started_at|date:"Y-m-d H:i" }}</td>
+                    <td>
+                        <div class="actions-bar">
+                            <a href="{% url 'inventory:batch_input_create' prow.batch.pk %}" class="btn btn-sm btn-secondary">+ مدخل</a>
+                            {% if prow.can_complete %}
+                            <a href="{% url 'inventory:batch_complete' prow.batch.pk %}" class="btn btn-sm btn-primary">إتمام وتجميد</a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">لا توجد دفعات إنتاج قيد التنفيذ حالياً.</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="dashboard-split">
+    <div class="card table-wrap">
+        <div class="card-header">
+            <h2 class="card-title">أرصدة الفريزر الجاهزة للنقل إلى غرف التبريد</h2>
+            <a href="{% url 'inventory:transfer_create' %}" class="btn btn-sm btn-primary">تحويل مخزوني</a>
+        </div>
+        {% if freezer_balances %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>اللوط</th>
+                    <th>المنتج</th>
+                    <th>الفريزر</th>
+                    <th>الكمية (كجم)</th>
+                    <th>نقل</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for bal in freezer_balances %}
+                <tr>
+                    <td class="mono"><a href="{% url 'inventory:lot_detail' bal.stock_lot_id %}">{{ bal.stock_lot.lot_code }}</a></td>
+                    <td>{{ bal.stock_lot.product.code }}</td>
+                    <td>{{ bal.storage_location.code }} - {{ bal.storage_location.name }}</td>
+                    <td class="mono"><strong>{{ bal.quantity_on_hand }}</strong></td>
+                    <td>
+                        <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ bal.stock_lot_id }}&from_location={{ bal.storage_location_id }}" class="btn btn-sm btn-teal">نقل للتبريد</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">لا توجد أرصدة مخزنة حالياً في مواقع الفريزر.</div>
+        {% endif %}
+    </div>
+
+    <div class="card table-wrap">
+        <div class="card-header">
+            <h2 class="card-title">الفواتير المعتمدة بانتظار الصرف</h2>
+            <a href="{% url 'sales:invoice_list' %}" class="btn btn-sm btn-secondary">كل الفواتير</a>
+        </div>
+        {% if approved_invoice_rows %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>الفاتورة</th>
+                    <th>العميل</th>
+                    <th>المتبقي للصرف</th>
+                    <th>الإجراء</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in approved_invoice_rows %}
+                <tr>
+                    <td class="mono"><a href="{% url 'sales:invoice_detail' row.invoice.pk %}">{{ row.invoice.invoice_number }}</a></td>
+                    <td>{{ row.invoice.customer.name }}</td>
+                    <td class="mono"><strong>{{ row.remaining_kg }}</strong> / {{ row.ordered_kg }} كجم</td>
+                    <td>
+                        <a href="{% url 'sales:invoice_detail' row.invoice.pk %}" class="btn btn-sm btn-success">متابعة الصرف</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">لا توجد فواتير معتمدة بانتظار الصرف حالياً.</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">أحدث حركات المخزون</h2>
+        <a href="{% url 'inventory:movement_list' %}" class="btn btn-sm btn-secondary">سجل الحركات الكامل</a>
+    </div>
+    {% if recent_movements %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>نوع الحركة</th>
+                <th>اللوط</th>
+                <th class="col-hide-tablet">المنتج</th>
+                <th>من</th>
+                <th>إلى</th>
+                <th>الكمية (كجم)</th>
+                <th class="col-hide-tablet">وقت الحدوث</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for mv in recent_movements %}
+            <tr>
+                <td class="mono"><a href="{% url 'inventory:movement_detail' mv.pk %}">#{{ mv.pk }}</a></td>
+                <td><span class="badge badge-primary">{{ mv.get_movement_type_display }}</span></td>
+                <td class="mono"><a href="{% url 'inventory:lot_detail' mv.stock_lot_id %}">{{ mv.stock_lot.lot_code }}</a></td>
+                <td class="col-hide-tablet">{{ mv.stock_lot.product.code }}</td>
+                <td>{% if mv.from_location %}{{ mv.from_location.code }}{% else %}—{% endif %}</td>
+                <td>{% if mv.to_location %}{{ mv.to_location.code }}{% else %}—{% endif %}</td>
+                <td class="mono">{{ mv.quantity }}</td>
+                <td dir="ltr" class="col-hide-tablet">{{ mv.occurred_at|date:"Y-m-d H:i" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد حركات مخزون مسجلة بعد.</div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -329,21 +329,26 @@ class StorageLocation(models.Model):
 
     class LocationType(models.TextChoices):
         WAREHOUSE = "WAREHOUSE", "مخزن"
+        FREEZER = "FREEZER", "فريزر"
         COLD_ROOM = "COLD_ROOM", "غرفة تبريد"
         ROW = "ROW", "صف"
         RACK = "RACK", "حامل رفوف"
         SHELF = "SHELF", "رف"
         PALLET = "PALLET", "موقع طبلية"
+        POSITION = "POSITION", "موضع"
 
-    # child type -> allowed parent types. Only WAREHOUSE may be a root.
+    # child type -> allowed parent types. WAREHOUSE and FREEZER are standalone roots.
     ALLOWED_PARENT_TYPES = {
         LocationType.WAREHOUSE: set(),
-        LocationType.COLD_ROOM: {LocationType.WAREHOUSE},
+        LocationType.FREEZER: set(),
+        LocationType.COLD_ROOM: {LocationType.FREEZER},
         LocationType.ROW: {LocationType.COLD_ROOM},
         LocationType.RACK: {LocationType.ROW},
         LocationType.SHELF: {LocationType.RACK},
         LocationType.PALLET: {LocationType.SHELF},
+        LocationType.POSITION: {LocationType.SHELF},
     }
+    ROOT_LOCATION_TYPES = {LocationType.WAREHOUSE, LocationType.FREEZER}
 
     parent = models.ForeignKey(
         "self",
@@ -440,8 +445,10 @@ class StorageLocation(models.Model):
         if "parent" not in errors and self.location_type in self.ALLOWED_PARENT_TYPES:
             allowed = self.ALLOWED_PARENT_TYPES[self.location_type]
             if self.parent_id is None:
-                if self.location_type != self.LocationType.WAREHOUSE:
+                if self.location_type not in self.ROOT_LOCATION_TYPES:
                     errors["parent"] = "هذا النوع من المواقع يجب أن يكون تابعاً لموقع أب."
+            elif not allowed:
+                errors["parent"] = "هذا النوع من المواقع يجب أن يكون مستقلاً بدون موقع أب."
             elif parent_type and parent_type not in allowed:
                 errors["parent"] = "نوع الموقع الأب غير متوافق مع نوع الموقع الحالي."
 
@@ -459,6 +466,30 @@ class StorageLocation(models.Model):
                         "غير متوافق مع أحد المواقع التابعة."
                     )
                     break
+
+            previous_type = (
+                StorageLocation.objects.filter(pk=self.pk)
+                .values_list("location_type", flat=True)
+                .first()
+            )
+            if previous_type and self.location_type != previous_type and "location_type" not in errors:
+                if self.production_batches.exists() and self.location_type != self.LocationType.FREEZER:
+                    errors["location_type"] = (
+                        "لا يمكن تغيير نوع موقع التخزين لارتباطه بدفعات إنتاج تتطلب موقع فريزر (FREEZER)."
+                    )
+                else:
+                    balance_types = {
+                        self.LocationType.FREEZER,
+                        self.LocationType.COLD_ROOM,
+                        self.LocationType.POSITION,
+                    }
+                    if self.balances.filter(quantity_on_hand__gt=0).exists() and self.location_type not in balance_types:
+                        errors["location_type"] = (
+                            "لا يمكن تغيير نوع الموقع إلى نوع لا يدعم أرصدة المخزون لوجود رصيد مخزون غير صفري."
+                        )
+
+        if self.pk and not self.is_active and self.balances.filter(quantity_on_hand__gt=0).exists():
+            errors["is_active"] = "لا يمكن تعطيل موقع تخزين يحتوي على رصيد مخزون غير صفري."
 
         # 4. Temperature range.
         if (
@@ -493,7 +524,7 @@ class StorageLocation(models.Model):
                     siblings = siblings.exclude(pk=self.pk)
 
                 siblings_capacity = sum(
-                    siblings.values_list("capacity_kg", flat=True),
+                    (c for c in siblings.values_list("capacity_kg", flat=True) if c is not None),
                     Decimal("0"),
                 )
 
@@ -504,6 +535,18 @@ class StorageLocation(models.Model):
                         f"السعة المطلوبة ({self.capacity_kg} كجم) تتجاوز "
                         f"السعة المتبقية للموقع الأب ({remaining_capacity} كجم)."
                     )
+
+        # Ensure a parent's capacity is not reduced below the sum of its direct children.
+        if self.pk is not None and self.capacity_kg is not None and "capacity_kg" not in errors:
+            children_capacity = sum(
+                (c for c in self.children.values_list("capacity_kg", flat=True) if c is not None),
+                Decimal("0"),
+            )
+            if self.capacity_kg < children_capacity:
+                errors["capacity_kg"] = (
+                    f"السعة المدخلة ({self.capacity_kg} كجم) أقل من مجموع سعات "
+                    f"المواقع التابعة المباشرة ({children_capacity} كجم)."
+                )
         if errors:
             raise ValidationError(errors)
 
@@ -651,6 +694,20 @@ class Product(models.Model):
     net_weight_per_box = models.DecimalField(
         verbose_name="صافي وزن الصندوق (كجم)", max_digits=10, decimal_places=3
     )
+    min_box_weight = models.DecimalField(
+        verbose_name="الحد الأدنى لوزن الصندوق (كجم)",
+        max_digits=10,
+        decimal_places=3,
+        null=True,
+        blank=True,
+    )
+    max_box_weight = models.DecimalField(
+        verbose_name="الحد الأقصى لوزن الصندوق (كجم)",
+        max_digits=10,
+        decimal_places=3,
+        null=True,
+        blank=True,
+    )
     description = models.TextField(verbose_name="الوصف", null=True, blank=True)
     is_active = models.BooleanField(verbose_name="نشط")
 
@@ -663,7 +720,43 @@ class Product(models.Model):
                 condition=Q(net_weight_per_box__gt=0),
                 name="chk_product_net_weight_per_box_gt_0",
             ),
+            models.CheckConstraint(
+                condition=Q(min_box_weight__isnull=True) | Q(min_box_weight__gt=0),
+                name="chk_product_min_box_weight_gt_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(max_box_weight__isnull=True) | Q(max_box_weight__gt=0),
+                name="chk_product_max_box_weight_gt_0",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(min_box_weight__isnull=True)
+                    | Q(max_box_weight__isnull=True)
+                    | Q(min_box_weight__lte=F("max_box_weight"))
+                ),
+                name="chk_product_min_lte_max_box_weight",
+            ),
         ]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        min_w = self.min_box_weight
+        max_w = self.max_box_weight
+        std_w = self.net_weight_per_box
+        if min_w is not None and min_w <= Decimal("0"):
+            errors["min_box_weight"] = "الحد الأدنى لوزن الصندوق يجب أن يكون أكبر من صفر."
+        if max_w is not None and max_w <= Decimal("0"):
+            errors["max_box_weight"] = "الحد الأقصى لوزن الصندوق يجب أن يكون أكبر من صفر."
+        if min_w is not None and max_w is not None and min_w > max_w:
+            errors["min_box_weight"] = "الحد الأدنى لوزن الصندوق لا يمكن أن يتجاوز الحد الأقصى."
+        if std_w is not None:
+            if min_w is not None and std_w < min_w:
+                errors["net_weight_per_box"] = "صافي وزن الصندوق القياسي لا يمكن أن يقل عن الحد الأدنى للصندوق."
+            if max_w is not None and std_w > max_w:
+                errors["net_weight_per_box"] = "صافي وزن الصندوق القياسي لا يمكن أن يتجاوز الحد الأقصى للصندوق."
+        if errors:
+            raise ValidationError(errors)
 
     def __str__(self):
         return self.code

@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block title %}دفعة الإنتاج: {{ batch.batch_code }} - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:batch_list' %}">دفعات الإنتاج</a>
+    <span class="sep">/</span>
+    <span class="current mono">{{ batch.batch_code }}</span>
+</nav>
+{% endblock %}
+
+{% block workflow_stepper %}
+<div class="workflow-stepper" aria-label="تقدم دفعة الإنتاج">
+    <div class="step-pill is-done">
+        <span class="step-num">1</span>
+        <div class="step-meta">
+            <span class="step-title">إنشاء الدفعة</span>
+            <span class="step-sub">{{ batch.freezing_location.code }}</span>
+        </div>
+    </div>
+    <div class="step-pill {% if inputs %}is-done{% elif is_in_progress %}is-current{% endif %}">
+        <span class="step-num">2</span>
+        <div class="step-meta">
+            <span class="step-title">مدخلات الأسماك</span>
+            <span class="step-sub">{{ total_input }} كجم مخصصة</span>
+        </div>
+    </div>
+    <div class="step-pill {% if batch.status == 'COMPLETED' %}is-done{% elif batch.status == 'CANCELLED' %}is-blocked{% elif inputs %}is-current{% endif %}">
+        <span class="step-num">3</span>
+        <div class="step-meta">
+            <span class="step-title">التجميد وإنتاج اللوطات</span>
+            <span class="step-sub">{{ lots|length }} لوط منتج ({{ total_output }} كجم)</span>
+        </div>
+    </div>
+    <div class="step-pill {% if lots %}is-current{% endif %}">
+        <span class="step-num">4</span>
+        <div class="step-meta">
+            <span class="step-title">التخزين في غرف التبريد</span>
+            <span class="step-sub">نقل اللوطات من الفريزر</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">دفعة الإنتاج: <span class="mono">{{ batch.batch_code }}</span></h1>
+        <p class="page-subtitle">تفاصيل الدفعة والمدخلات ومخرجات اللوطات والتجميد</p>
+    </div>
+    <div class="actions-bar">
+        {% if is_in_progress %}
+            <a href="{% url 'inventory:batch_input_create' batch.pk %}" class="btn btn-teal">+ إضافة مدخل من الاستلام</a>
+            <a href="{% url 'inventory:batch_complete' batch.pk %}" class="btn btn-primary">إتمام الدفعة والتجميد</a>
+            <a href="{% url 'inventory:batch_update' batch.pk %}" class="btn btn-secondary">تعديل</a>
+            <a href="{% url 'inventory:batch_cancel' batch.pk %}" class="btn btn-danger">إلغاء الدفعة</a>
+        {% elif batch.status == 'COMPLETED' and lots %}
+            <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ lots.0.pk }}" class="btn btn-primary">نقل إلى غرفة التبريد</a>
+        {% endif %}
+        <a href="{% url 'inventory:batch_list' %}" class="btn btn-outline">عودة للقائمة</a>
+    </div>
+</div>
+
+{% if batch.status == 'CANCELLED' %}
+<div class="alert alert-warning">
+    <div class="alert-body">دفعة الإنتاج هذه ملغاة؛ يتم الاحتفاظ بسجل المدخلات أدناه كأثر تاريخي، بينما تم تحرير كمياتها بالكامل لإعادة استخدامها في دفعات إنتاج جديدة.</div>
+</div>
+{% elif is_in_progress and not inputs %}
+<div class="next-step-banner">
+    <div>
+        <h2 class="next-step-title">الخطوة التالية: تخصيص مدخلات الأسماك</h2>
+        <p class="next-step-desc">أضف مدخلاً واحداً على الأقل من بنود الفحص المقبولة والمكتملة حتى تتمكن من توثيق التجميد وتوليد اللوطات.</p>
+    </div>
+    <a href="{% url 'inventory:batch_input_create' batch.pk %}" class="btn btn-teal">+ إضافة مدخل من الاستلام</a>
+</div>
+{% elif is_in_progress and inputs %}
+<div class="next-step-banner anim-check">
+    <div>
+        <h2 class="next-step-title">الدفعة جاهزة للتجميد وإصدار اللوطات (<span class="mono">{{ total_input }}</span> كجم)</h2>
+        <p class="next-step-desc">يمكنك إضافة مدخلات إضافية أو الانتقال الآن لتوثيق أوقات التجميد وإصدار لوطات المخزون.</p>
+    </div>
+    <a href="{% url 'inventory:batch_complete' batch.pk %}" class="btn btn-primary">إتمام الدفعة والتجميد &larr;</a>
+</div>
+{% elif batch.status == 'COMPLETED' and lots %}
+<div class="next-step-banner anim-check">
+    <div>
+        <h2 class="next-step-title">تم إنتاج {{ lots|length }} لوط وتخزينها بالفريزر (<span class="mono">{{ batch.freezing_location.code }}</span>)</h2>
+        <p class="next-step-desc">الخطوة التالية: نقل اللوطات المجمدة إلى غرف التبريد المعتمدة لتجهيزها للمبيعات.</p>
+    </div>
+    <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ lots.0.pk }}" class="btn btn-primary">نقل إلى غرفة التبريد &larr;</a>
+</div>
+{% endif %}
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <span class="stat-label">إجمالي المدخلات</span>
+        <span class="stat-value mono">{{ total_input }} كجم</span>
+    </div>
+    <div class="stat-card stat-success">
+        <span class="stat-label">إجمالي المخرجات</span>
+        <span class="stat-value mono">{{ total_output }} كجم</span>
+    </div>
+    <div class="stat-card stat-warning">
+        <span class="stat-label">هالك الإنتاج</span>
+        <span class="stat-value mono">{{ batch.waste_quantity }} كجم</span>
+    </div>
+    <div class="stat-card stat-turquoise">
+        <span class="stat-label">عدد اللوطات الناتجة</span>
+        <span class="stat-value mono">{{ lots|length }}</span>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">بيانات دفعة الإنتاج</h2>
+        {% if batch.status == 'COMPLETED' %}
+            <span class="badge badge-success">{{ batch.get_status_display }}</span>
+        {% elif batch.status == 'CANCELLED' %}
+            <span class="badge badge-danger">{{ batch.get_status_display }}</span>
+        {% else %}
+            <span class="badge badge-warning">{{ batch.get_status_display }}</span>
+        {% endif %}
+    </div>
+    <div class="detail-list">
+        <div class="detail-item">
+            <div class="detail-label">رقم الدفعة</div>
+            <div class="detail-value mono">{{ batch.batch_code }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">موقع التجميد (الفريزر)</div>
+            <div class="detail-value">{{ batch.freezing_location.code }} - {{ batch.freezing_location.name }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">وقت البدء الفعلي</div>
+            <div class="detail-value" dir="ltr">{{ batch.started_at|date:"Y-m-d H:i" }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">انتهاء التجميد المتوقع (+8س)</div>
+            <div class="detail-value" dir="ltr">{% if batch.expected_freezing_ended_at %}{{ batch.expected_freezing_ended_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">وقت الانتهاء الفعلي</div>
+            <div class="detail-value" dir="ltr">{% if batch.ended_at %}{{ batch.ended_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="detail-item" style="grid-column: 1 / -1;">
+            <div class="detail-label">ملاحظات</div>
+            <div class="detail-value">{{ batch.notes|default:"—" }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">مدخلات دفعة الإنتاج (من بنود فحص الجودة المعتمدة)</h2>
+        {% if is_in_progress %}
+        <a href="{% url 'inventory:batch_input_create' batch.pk %}" class="btn btn-primary btn-sm">+ إضافة مدخل</a>
+        {% endif %}
+    </div>
+    {% if inputs %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>دفعة الاستلام</th>
+                <th>المورّد</th>
+                <th>فحص الجودة</th>
+                <th>نوع السمك</th>
+                <th>الكمية المقبولة في البند (كجم)</th>
+                <th>الكمية المستخدمة في الدفعة (كجم)</th>
+                {% if is_in_progress %}<th>الإجراءات</th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for inp in inputs %}
+            <tr>
+                <td class="mono"><a href="{% url 'receiving:batch_detail' inp.quality_inspection_item.quality_inspection.receiving_batch_id %}">{{ inp.quality_inspection_item.quality_inspection.receiving_batch.batch_code }}</a></td>
+                <td>{{ inp.quality_inspection_item.quality_inspection.receiving_batch.supplier.name }}</td>
+                <td class="mono"><a href="{% url 'receiving:inspection_detail' inp.quality_inspection_item.quality_inspection_id %}">QI-{{ inp.quality_inspection_item.quality_inspection_id }}</a></td>
+                <td><a href="{% url 'receiving:item_detail' inp.quality_inspection_item_id %}">{{ inp.quality_inspection_item.fish_species.name_ar }}</a></td>
+                <td class="mono">{{ inp.quality_inspection_item.accepted_quantity }}</td>
+                <td class="mono"><strong>{{ inp.quantity_used }}</strong></td>
+                {% if is_in_progress %}
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'inventory:batch_input_update' batch.pk inp.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                        <a href="{% url 'inventory:batch_input_delete' batch.pk inp.pk %}" class="btn btn-danger btn-sm">حذف</a>
+                    </div>
+                </td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لم تُضف مدخلات لهذه الدفعة بعد.</div>
+    {% endif %}
+</div>
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">لوطات المخزون الناتجة</h2>
+    </div>
+    {% if lots %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>كود اللوط</th>
+                <th>المنتج</th>
+                <th class="col-hide-tablet">نوع السمك</th>
+                <th>عدد الصناديق</th>
+                <th>الكمية المنتجة (كجم)</th>
+                <th class="col-hide-tablet">بداية التجميد</th>
+                <th class="col-hide-tablet">انتهاء التجميد</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for lot in lots %}
+            <tr>
+                <td class="mono"><a href="{% url 'inventory:lot_detail' lot.pk %}">{{ lot.lot_code }}</a></td>
+                <td class="mono">{{ lot.product.code }}</td>
+                <td class="col-hide-tablet">{{ lot.product.fish_size.fish_species.name_ar }}</td>
+                <td class="mono">{{ lot.box_count }}</td>
+                <td class="mono">{{ lot.quantity_produced }}</td>
+                <td dir="ltr" class="col-hide-tablet">{% if lot.freezing_started_at %}{{ lot.freezing_started_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+                <td dir="ltr" class="col-hide-tablet">{% if lot.freezing_ended_at %}{{ lot.freezing_ended_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+                <td>
+                    {% if lot.status == 'AVAILABLE' %}
+                        <span class="badge badge-success">{{ lot.get_status_display }}</span>
+                    {% elif lot.status == 'QUARANTINE' %}
+                        <span class="badge badge-warning">{{ lot.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge badge-danger">{{ lot.get_status_display }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        <a href="{% url 'inventory:lot_detail' lot.pk %}" class="btn btn-secondary btn-sm">تفاصيل</a>
+                        <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ lot.pk }}" class="btn btn-teal btn-sm">نقل للتبريد</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">تُنشأ اللوطات تلقائياً عند إتمام دفعة الإنتاج والتحقق من توازن الكتلة وتواريخ التجميد.</div>
+    {% endif %}
+</div>
+{% endblock %}

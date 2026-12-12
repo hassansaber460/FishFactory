@@ -1,28 +1,46 @@
 {% include "includes/form_errors.html" %}
+{% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
 <div class="form-grid">
-    {% for field in form %}
-        <div class="form-group {% if field.name == 'description' %}full-width{% endif %}">
-            {% if field.field.widget.input_type == 'checkbox' %}
-                <div class="form-check-row">
-                    {{ field }}
-                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {% for field in form.visible_fields %}
+    <div class="form-group{% if field.field.disabled %} is-locked{% endif %}"{% if field.field.widget.allow_multiple_selected %} style="grid-column: 1 / -1;"{% endif %}>
+        {% if field.field.widget.input_type == 'checkbox' and not field.field.widget.allow_multiple_selected %}
+            <div class="form-check-row">
+                {{ field }}
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {% if field.field.disabled %}
+                <span class="locked-field-pill" title="حقل مقفول لمنع التعديل بالخطأ"><i data-feather="lock"></i> مقفول</span>
+                {% endif %}
+            </div>
+        {% else %}
+            <label for="{{ field.id_for_label }}" style="display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; flex-wrap: wrap;">
+                <span>{{ field.label }}{% if field.field.required %}<span class="req-star">*</span>{% endif %}</span>
+                {% if field.field.disabled %}
+                <span class="locked-field-pill" title="حقل مقفول لمنع التعديل بالخطأ"><i data-feather="lock"></i> مقفول</span>
+                {% endif %}
+            </label>
+            {% if field.field.widget.allow_multiple_selected %}
+                <div class="terms-checklist">
+                    {% for choice in field %}
+                    <label class="term-option-card" for="{{ choice.id_for_label }}">
+                        {{ choice.tag }}
+                        <span>{{ choice.choice_label }}</span>
+                    </label>
+                    {% endfor %}
                 </div>
             {% else %}
-                <label for="{{ field.id_for_label }}">
-                    {{ field.label }}{% if field.field.required %} <span style="color: var(--danger);">*</span>{% endif %}
-                </label>
                 {{ field }}
             {% endif %}
-            {% if field.help_text %}
-                <div class="help-text">{{ field.help_text }}</div>
-            {% endif %}
-            {% if field.errors %}
-                <ul class="field-errors">
-                    {% for error in field.errors %}
-                        <li>{{ error }}</li>
-                    {% endfor %}
-                </ul>
-            {% endif %}
-        </div>
+        {% endif %}
+        {% if field.help_text %}
+        <span class="help-text">{{ field.help_text }}</span>
+        {% endif %}
+        {% if field.errors %}
+        <ul class="field-errors">
+            {% for error in field.errors %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
     {% endfor %}
 </div>

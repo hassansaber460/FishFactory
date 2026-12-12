@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}حذف مدخل إنتاج - نظام مصنع الأسماك ERP{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'inventory:batch_detail' batch.pk %}" class="mono">{{ batch.batch_code }}</a>
+    <span class="sep">/</span>
+    <span class="current">حذف مدخل</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">تأكيد حذف مدخل دفعة الإنتاج</h1>
+</div>
+
+<div class="card">
+    <p>
+        هل أنت متأكد من رغبتك في إزالة المدخل
+        <strong>{{ batch_input.quality_inspection_item.fish_species.name_ar }} ({{ batch_input.quantity_used }} كجم)</strong>
+        من الدفعة <strong class="mono">{{ batch.batch_code }}</strong>؟
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="actions-bar">
+            <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            <a href="{% url 'inventory:batch_detail' batch.pk %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
