@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if is_create %}إضافة مدخل إنتاج{% else %}تعديل مدخل إنتاج{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}{% if is_create %}إضافة مدخل إنتاج{% else %}تعديل مدخل إنتاج{% endif %} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -124,16 +124,17 @@ document.addEventListener("DOMContentLoaded", function () {
         const entered = qtyInput ? (parseFloat(qtyInput.value) || 0) : 0;
         box.style.display = "flex";
         box.classList.remove("alert-info", "alert-success", "alert-warning", "alert-error");
+        const fmt = function (v) { return window.FishFactoryUI ? window.FishFactoryUI.fmtNum(v, 3) : String(v).replace(/\.0+$/, ""); };
         if (entered > info.qty + 0.0005) {
             box.classList.add("alert-error");
-            boxText.textContent = "تنبيه: الكمية المدخلة (" + entered.toFixed(3) + " كجم) تتجاوز المتاح المتبقي للبند (" + info.qty.toFixed(3) + " كجم).";
+            boxText.textContent = "تنبيه: الكمية المدخلة (" + fmt(entered) + " كجم) تتجاوز المتاح المتبقي للبند (" + fmt(info.qty) + " كجم).";
         } else if (entered > 0) {
             const remAfter = Math.max(info.qty - entered, 0);
             box.classList.add("alert-success");
-            boxText.textContent = "المحدد: " + info.label + " — المتاح حالياً: " + info.qty.toFixed(3) + " كجم (سيتبقى بعد التخصيص: " + remAfter.toFixed(3) + " كجم).";
+            boxText.textContent = "المحدد: " + info.label + " — المتاح حالياً: " + fmt(info.qty) + " كجم (سيتبقى بعد التخصيص: " + fmt(remAfter) + " كجم).";
         } else {
             box.classList.add("alert-info");
-            boxText.textContent = "المحدد: " + info.label + " — المتاح حالياً للتخصيص: " + info.qty.toFixed(3) + " كجم.";
+            boxText.textContent = "المحدد: " + info.label + " — المتاح حالياً للتخصيص: " + fmt(info.qty) + " كجم.";
         }
     }
 

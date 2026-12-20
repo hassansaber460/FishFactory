@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}سجل أسعار الصرف - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}سجل أسعار الصرف - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -18,6 +18,10 @@
         <p class="page-subtitle">سجل تاريخي غير قابل للتعديل أو الحذف للحفاظ على نزاهة الفواتير التاريخية</p>
     </div>
     <div class="actions-bar">
+        <form method="post" action="{% url 'catalog:exchange_rate_sync' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-teal">🔄 تحديث الأسعار الآن (API)</button>
+        </form>
         <a href="{% url 'catalog:exchange_rate_create' %}" class="btn btn-primary">+ تسجيل سعر صرف</a>
         <a href="{% url 'core:settings' %}" class="btn btn-outline">الإعدادات</a>
     </div>

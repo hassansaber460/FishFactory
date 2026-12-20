@@ -15,6 +15,7 @@ urlpatterns = [
     # Exchange Rates (Immutable history: list, create, detail only)
     path("exchange-rates/", views.ExchangeRateListView.as_view(), name="exchange_rate_list"),
     path("exchange-rates/create/", views.ExchangeRateCreateView.as_view(), name="exchange_rate_create"),
+    path("exchange-rates/sync/", views.exchange_rate_sync_now_view, name="exchange_rate_sync"),
     path("exchange-rates/<int:pk>/", views.ExchangeRateDetailView.as_view(), name="exchange_rate_detail"),
     # Units of Measure
     path("units/", views.UnitOfMeasureListView.as_view(), name="unit_list"),
@@ -52,6 +53,7 @@ urlpatterns = [
     path("products/<int:pk>/", views.ProductDetailView.as_view(), name="product_detail"),
     path("products/<int:pk>/edit/", views.ProductUpdateView.as_view(), name="product_update"),
     path("products/<int:pk>/toggle-active/", views.toggle_product_active_view, name="product_toggle_active"),
+    path("prices/", views.product_price_list_view, name="product_price_list"),
     # Storage Locations
     path("storage-locations/", views.StorageLocationListView.as_view(), name="storage_location_list"),
     path("storage-locations/create/", views.StorageLocationCreateView.as_view(), name="storage_location_create"),

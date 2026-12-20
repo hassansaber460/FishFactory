@@ -1,3 +1,4 @@
+from .account_service import build_customer_accounts_snapshot
 from .exceptions import SalesError, SalesProtectedError, SalesValidationError
 from .sales_service import (
     add_invoice_expense,
@@ -16,12 +17,14 @@ from .sales_service import (
     remove_invoice_expense,
     remove_invoice_item,
     resolve_exchange_rate,
+    resolve_exchange_rate_info,
     set_delivery_term_active,
     set_expense_type_active,
     update_delivery_term,
     update_expense_type,
     update_invoice_expense,
     update_invoice_item,
+    update_invoice_payment,
     update_sales_invoice,
 )
 
@@ -32,6 +35,7 @@ __all__ = [
     "add_invoice_expense",
     "add_invoice_item",
     "approve_sales_invoice",
+    "build_customer_accounts_snapshot",
     "cancel_sales_invoice",
     "create_delivery_term",
     "create_expense_type",
@@ -45,11 +49,13 @@ __all__ = [
     "remove_invoice_expense",
     "remove_invoice_item",
     "resolve_exchange_rate",
+    "resolve_exchange_rate_info",
     "set_delivery_term_active",
     "set_expense_type_active",
     "update_delivery_term",
     "update_expense_type",
     "update_invoice_expense",
     "update_invoice_item",
+    "update_invoice_payment",
     "update_sales_invoice",
 ]

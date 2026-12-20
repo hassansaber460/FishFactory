@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}حذف دفعة الاستلام: {{ batch.batch_code }} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}حذف الكمية المستلمة: {{ batch.batch_code }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
     <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
     <span class="sep">/</span>
-    <a href="{% url 'receiving:batch_list' %}">دفعات الاستلام</a>
+    <a href="{% url 'receiving:batch_list' %}">سجل الكميات المستلمة</a>
     <span class="sep">/</span>
     <a href="{% url 'receiving:batch_detail' batch.pk %}" class="mono">{{ batch.batch_code }}</a>
     <span class="sep">/</span>
@@ -15,23 +15,38 @@
 
 {% block content %}
 <div class="page-header">
-    <h1 class="page-title">تأكيد حذف دفعة الاستلام</h1>
+    <h1 class="page-title">⚠️ تأكيد حذف الكمية المستلمة</h1>
 </div>
 
 <div class="card">
-    {% if is_completed %}
-        <div class="alert alert-warning"><div class="alert-body">تنبيه: دفعة الاستلام هذه مكتملة ومقفلة، ولن يُسمح بحذفها.</div></div>
-    {% elif is_referenced %}
-        <div class="alert alert-warning"><div class="alert-body">تنبيه: دفعة الاستلام هذه مرتبطة بفحوصات جودة مسجلة، ولن يُسمح بحذفها.</div></div>
+    {% if is_consumed %}
+        <div class="alert alert-danger">
+            <div class="alert-body">
+                <strong>تنبيه:</strong> هذه الكمية المستلمة مستخدمة بالفعل ضمن دفعة إنتاج، ولا يمكن حذفها للحفاظ على سلامة بيانات الإنتاج.
+            </div>
+        </div>
+    {% else %}
+        <div class="alert alert-warning">
+            <div class="alert-body">
+                <strong>⚠️ إشعار هام قبل الحذف:</strong> حذف هذه الكمية المستلمة سيؤدي إلى حذفها نهائيًا <strong>من سجل الاستلام ومن قسم الجودة</strong>
+                {% if inspections %}
+                    (سيتم حذف <strong>{{ inspections|length }}</strong> فحص جودة وجميع بنوده المرتبطة بهذه الكمية).
+                {% else %}
+                    (وأي سجلات مرتبطة بها).
+                {% endif %}
+            </div>
+        </div>
     {% endif %}
-    <p>هل أنت متأكد من رغبتك في حذف دفعة الاستلام <strong class="mono">{{ batch.batch_code }}</strong> ({{ batch.supplier.name }})؟</p>
+
+    <p>هل أنت متأكد من رغبتك في حذف الكمية المستلمة <strong class="mono">{{ batch.batch_code }}</strong> للمورّد <strong>{{ batch.supplier.name }}</strong> ({{ batch.box_count }} BOX — {{ batch.received_weight_kg|floatformat:1 }} كجم)؟</p>
+
     <form method="post">
         {% csrf_token %}
         <div class="actions-bar">
-            {% if not is_completed and not is_referenced %}
-                <button type="submit" class="btn btn-danger">تأكيد الحذف</button>
+            {% if not is_consumed %}
+                <button type="submit" class="btn btn-danger">🗑️ تأكيد الحذف من الاستلام والجودة</button>
             {% endif %}
-            <a href="{% url 'receiving:batch_detail' batch.pk %}" class="btn btn-secondary">إلغاء</a>
+            <a href="{% url 'receiving:batch_list' %}" class="btn btn-secondary">إلغاء</a>
         </div>
     </form>
 </div>

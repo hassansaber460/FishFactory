@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}سجل وبحث أسعار البيع والشراء - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'catalog:product_list' %}">المنتجات</a>
+    <span class="sep">/</span>
+    <span class="current">سجل وبحث أسعار البيع والشراء</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">سجل وبحث أسعار البيع والشراء</h1>
+        <p class="page-subtitle">جدولان منفصلان لسجل أسعار البيع وأسعار الشراء مع اليوم والتاريخ وإمكانية البحث</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'catalog:product_list' %}" class="btn btn-secondary">عودة للمنتجات</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">+ تسجيل أو تحديث سعر بيع / شراء لمنتج</h2>
+    </div>
+    <form method="post" class="filter-form">
+        {% csrf_token %}
+        {% for field in entry_form %}
+        <div class="filter-field" style="flex: 1 1 180px;">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}
+            <div class="field-error">{{ field.errors|join:"، " }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary" style="align-self: flex-end;">حفظ السعر في السجل ✓</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">🔍 البحث والتصفية في أسعار البيع والشراء</h2>
+    </div>
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1 1 200px;">
+            <label for="id_q">بحث (كود / اسم / ملاحظات)</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث عن منتج أو كود...">
+        </div>
+        <div class="filter-field">
+            <label for="id_product">المنتج</label>
+            <select id="id_product" name="product" class="form-select">
+                <option value="">كل المنتجات</option>
+                {% for p in products_options %}
+                <option value="{{ p.pk }}" {% if selected_product == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.code }} — {{ p.fish_size.fish_species.name_ar }} ({{ p.fish_size.size.name_ar }} / {{ p.fish_grade.name_ar }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_price_type">نوع السعر</label>
+            <select id="id_price_type" name="price_type" class="form-select">
+                <option value="all" {% if price_type == 'all' %}selected{% endif %}>الكل (البيع والشراء)</option>
+                <option value="selling" {% if price_type == 'selling' %}selected{% endif %}>أسعار البيع فقط</option>
+                <option value="purchase" {% if price_type == 'purchase' %}selected{% endif %}>أسعار الشراء فقط</option>
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_date_from">من تاريخ</label>
+            <input id="id_date_from" type="date" name="date_from" value="{{ date_from }}" class="form-control">
+        </div>
+        <div class="filter-field">
+            <label for="id_date_to">إلى تاريخ</label>
+            <input id="id_date_to" type="date" name="date_to" value="{{ date_to }}" class="form-control">
+        </div>
+        <div class="filter-field">
+            <label for="id_min_price">أقل سعر</label>
+            <input id="id_min_price" type="number" step="0.001" min="0" name="min_price" value="{{ min_price }}" class="form-control" dir="ltr">
+        </div>
+        <div class="filter-field">
+            <label for="id_max_price">أعلى سعر</label>
+            <input id="id_max_price" type="number" step="0.001" min="0" name="max_price" value="{{ max_price }}" class="form-control" dir="ltr">
+        </div>
+        <button type="submit" class="btn btn-teal">بحث</button>
+        <a href="{% url 'catalog:product_price_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+{% if price_type == 'all' or price_type == 'selling' %}
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">💰 جدول سجل أسعار البيع</h2>
+        <span class="badge badge-success">{{ selling_rows|length }} سجل</span>
+    </div>
+    {% if selling_rows %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>المنتج</th>
+                <th>سعر البيع</th>
+                <th>اليوم</th>
+                <th>التاريخ والوقت</th>
+                <th>المسجل</th>
+                <th>ملاحظات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in selling_rows %}
+            <tr>
+                <td>
+                    <a href="{% url 'catalog:product_detail' row.product_id %}" class="mono"><strong>{{ row.product.code }}</strong></a>
+                    &mdash; {{ row.product.fish_size.fish_species.name_ar }} ({{ row.product.fish_size.size.name_ar }} / {{ row.product.fish_grade.name_ar }})
+                </td>
+                <td class="mono"><strong style="color: var(--teal-dark);">{{ row.price }}</strong></td>
+                <td><span class="badge badge-primary">{{ row.day_name_ar }}</span></td>
+                <td class="mono" dir="ltr">{{ row.recorded_at|date:"Y-m-d H:i" }}</td>
+                <td>{% if row.recorded_by %}{{ row.recorded_by.full_name|default:row.recorded_by.username }}{% else %}—{% endif %}</td>
+                <td>{{ row.notes|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد سجلات أسعار بيع مطابقة للبحث.</div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if price_type == 'all' or price_type == 'purchase' %}
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">🛒 جدول سجل أسعار الشراء</h2>
+        <span class="badge badge-info">{{ purchase_rows|length }} سجل</span>
+    </div>
+    {% if purchase_rows %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>المنتج</th>
+                <th>سعر الشراء</th>
+                <th>اليوم</th>
+                <th>التاريخ والوقت</th>
+                <th>المسجل</th>
+                <th>ملاحظات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in purchase_rows %}
+            <tr>
+                <td>
+                    <a href="{% url 'catalog:product_detail' row.product_id %}" class="mono"><strong>{{ row.product.code }}</strong></a>
+                    &mdash; {{ row.product.fish_size.fish_species.name_ar }} ({{ row.product.fish_size.size.name_ar }} / {{ row.product.fish_grade.name_ar }})
+                </td>
+                <td class="mono"><strong style="color: var(--navy);">{{ row.price }}</strong></td>
+                <td><span class="badge badge-secondary">{{ row.day_name_ar }}</span></td>
+                <td class="mono" dir="ltr">{{ row.recorded_at|date:"Y-m-d H:i" }}</td>
+                <td>{% if row.recorded_by %}{{ row.recorded_by.full_name|default:row.recorded_by.username }}{% else %}—{% endif %}</td>
+                <td>{{ row.notes|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد سجلات أسعار شراء مطابقة للبحث.</div>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

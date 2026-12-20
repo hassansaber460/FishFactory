@@ -18,6 +18,8 @@ from catalog.models import (
     FishSize,
     FishSpecies,
     Product,
+    ProductPurchasePriceHistory,
+    ProductSellingPriceHistory,
     Size,
     StorageLocation,
     UnitOfMeasure,
@@ -270,7 +272,7 @@ class FishGradeAdmin(admin.ModelAdmin):
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     form = ProductForm
-    list_display = ("code", "fish_size", "fish_grade", "net_weight_per_box", "is_active")
+    list_display = ("code", "fish_size", "fish_grade", "net_weight_per_box", "selling_price", "purchase_price", "is_active")
     list_filter = ("is_active", "fish_grade")
     search_fields = ("code", "fish_size__fish_species__name_ar", "fish_grade__name_ar")
 
@@ -279,10 +281,24 @@ class ProductAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         if change:
-            saved = update_product(obj, **form.cleaned_data)
+            saved = update_product(obj, **form.cleaned_data, recorded_by=request.user)
         else:
-            saved = create_product(**form.cleaned_data)
+            saved = create_product(**form.cleaned_data, recorded_by=request.user)
         obj.pk = saved.pk
+
+
+@admin.register(ProductSellingPriceHistory)
+class ProductSellingPriceHistoryAdmin(admin.ModelAdmin):
+    list_display = ("product", "price", "recorded_at", "recorded_by", "notes")
+    list_filter = ("recorded_at", "product")
+    search_fields = ("product__code", "product__fish_size__fish_species__name_ar", "notes")
+
+
+@admin.register(ProductPurchasePriceHistory)
+class ProductPurchasePriceHistoryAdmin(admin.ModelAdmin):
+    list_display = ("product", "price", "recorded_at", "recorded_by", "notes")
+    list_filter = ("recorded_at", "product")
+    search_fields = ("product__code", "product__fish_size__fish_species__name_ar", "notes")
 
 
 @admin.register(StorageLocation)

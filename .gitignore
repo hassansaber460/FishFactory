@@ -226,3 +226,6 @@ __marimo__/
 *.sqlite3.bak
 *.sqlite3.pre_appuser
 catalog_backup.json
+logs/
+media/
+backups/

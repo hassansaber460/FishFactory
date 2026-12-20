@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}تأكيد عكس الحركة #{{ movement.pk }} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}تأكيد عكس الحركة #{{ movement.pk }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -20,7 +20,7 @@
     <div class="alert alert-warning">
         <div class="alert-body">
             سيتم إنشاء حركة عكس (REVERSAL) عكسية لمرة واحدة فقط بنفس الكمية (<strong class="mono">{{ movement.quantity }}</strong> كجم)
-            للوط <strong class="mono">{{ movement.stock_lot.lot_code }}</strong> وعكس مواقع المصدر والوجهة.
+            للبالتة <strong class="mono">{{ movement.stock_lot.lot_code }}</strong> وعكس مواقع المصدر والوجهة.
         </div>
     </div>
     <form method="post" novalidate>

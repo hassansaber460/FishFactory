@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}لوحة الإنتاج والتجميد والمخزون - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}لوحة الإنتاج والتجميد والمخزون - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -28,7 +28,7 @@
     <div class="step-pill">
         <span class="step-num">3</span>
         <div class="step-meta">
-            <span class="step-title">لوطات المخزون</span>
+            <span class="step-title">بالتات المخزون</span>
             <span class="step-sub">ترحيل أولي إلى الفريزر</span>
         </div>
     </div>
@@ -46,7 +46,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">لوحة الإنتاج والتجميد والمخزون</h1>
-        <p class="page-subtitle">متابعة دفعات الإنتاج والتجميد، اللوطات النهائية، الأرصدة الفعلية، وسجل الحركات</p>
+        <p class="page-subtitle">متابعة دفعات الإنتاج والتجميد، البالتات النهائية، الأرصدة الفعلية، وسجل الحركات</p>
     </div>
     <div class="actions-bar">
         <a href="{% url 'inventory:cold_storage_3d' %}" class="btn btn-primary">عرض الثلاجات 3D</a>
@@ -69,11 +69,11 @@
     </div>
 
     <div class="stat-card stat-turquoise">
-        <div class="stat-label">لوطات المخزون</div>
+        <div class="stat-label">بالتات المخزون</div>
         <div class="stat-value mono">{{ lots_total }}</div>
         <div class="stat-hint">المتاحة للبيع: {{ lots_available }}</div>
         <div class="actions-bar" style="margin-top: 0.45rem;">
-            <a href="{% url 'inventory:lot_list' %}" class="btn btn-sm btn-secondary">عرض اللوطات</a>
+            <a href="{% url 'inventory:lot_list' %}" class="btn btn-sm btn-secondary">عرض البالتات</a>
         </div>
     </div>
 

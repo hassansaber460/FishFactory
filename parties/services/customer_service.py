@@ -2,7 +2,7 @@ from django.db import IntegrityError
 from django.db.models import ProtectedError
 
 from core.db import run_in_immediate_tx
-from parties.models import Customer, CustomerType
+from parties.models import Customer, CustomerSegment, CustomerType
 from parties.services.exceptions import PartiesProtectedError, PartiesValidationError
 
 
@@ -41,6 +41,7 @@ def create_customer(
     name: str,
     customer_type: str,
     default_currency,
+    customer_segment: str = CustomerSegment.GENERAL,
     country: str | None = None,
     phone: str | None = None,
     address: str | None = None,
@@ -53,12 +54,15 @@ def create_customer(
             customer_type=customer_type,
             default_currency=default_currency,
         )
+        seg = customer_segment if customer_segment in CustomerSegment.values else CustomerSegment.GENERAL
+        eff_country = (country or "").strip() or ("عمان" if customer_type == CustomerType.LOCAL else None)
         customer = Customer(
             code=normalized_code,
             name=normalized_name,
             customer_type=customer_type,
+            customer_segment=seg,
             default_currency=default_currency,
-            country=(country or "").strip() or None,
+            country=eff_country,
             phone=(phone or "").strip() or None,
             address=(address or "").strip() or None,
             is_active=bool(is_active),
@@ -80,6 +84,7 @@ def update_customer(
     name: str,
     customer_type: str,
     default_currency,
+    customer_segment: str | None = None,
     country: str | None = None,
     phone: str | None = None,
     address: str | None = None,
@@ -97,6 +102,8 @@ def update_customer(
         current.code = normalized_code
         current.name = normalized_name
         current.customer_type = customer_type
+        if customer_segment in CustomerSegment.values:
+            current.customer_segment = customer_segment
         current.default_currency = default_currency
         current.country = (country or "").strip() or None
         current.phone = (phone or "").strip() or None

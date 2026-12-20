@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ report.title }} — تقرير ديناميكي | FishFactory{% endblock %}
+
+{% block content %}
+<div class="card" style="padding:1.25rem;max-width:1280px;margin:0 auto;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;">
+        <div>
+            <h1 style="margin:0 0 0.35rem 0;color:#072530;font-size:1.35rem;">📊 {{ report.title }}</h1>
+            {% if report.description %}
+            <p style="margin:0;color:#475569;font-size:0.9rem;">{{ report.description }}</p>
+            {% endif %}
+            <div style="margin-top:0.35rem;font-size:0.78rem;color:#64748b;">
+                رقم التقرير: <strong>#{{ report.pk }}</strong> •
+                تاريخ التوليد: <span dir="ltr">{{ report.created_at|date:"Y-m-d H:i" }}</span>
+                {% if report.created_by %} • أنشأه: {{ report.created_by.full_name|default:report.created_by.username }}{% endif %}
+            </div>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <a href="{% url 'assistant:dynamic_report_export' report.pk 'xlsx' %}" class="btn btn-teal btn-sm">📥 تحميل Excel</a>
+            <a href="{% url 'assistant:dynamic_report_export' report.pk 'pdf' %}" class="btn btn-sm" style="background:#072530;color:#fff;">📄 تحميل PDF</a>
+            <a href="{% url 'assistant:chat' %}" class="btn btn-outline btn-sm">↩ العودة للمساعد الذكي</a>
+        </div>
+    </div>
+
+    {% if report.summary_json %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:0.75rem;margin-bottom:1.25rem;">
+        {% for label, value in report.summary_json.items %}
+        <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:0.7rem 0.9rem;">
+            <div style="font-size:0.76rem;color:#0f766e;font-weight:700;">{{ label }}</div>
+            <div style="font-size:1.05rem;font-weight:800;color:#072530;margin-top:0.2rem;">{{ value }}</div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% for tbl in report.tables_json %}
+    <section style="margin-bottom:1.25rem;">
+        <h2 style="margin:0 0 0.5rem 0;font-size:1.02rem;color:#072530;">{{ tbl.title }}</h2>
+        <div style="overflow-x:auto;border:1px solid #cbd5e1;border-radius:10px;">
+            <table class="data-table" style="width:100%;border-collapse:collapse;font-size:0.86rem;">
+                <thead>
+                    <tr style="background:#f1f5f9;">
+                        {% for col in tbl.columns %}
+                        <th style="padding:0.55rem 0.7rem;text-align:right;white-space:nowrap;">{{ col }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in tbl.rows %}
+                    <tr>
+                        {% for cell in row %}
+                        <td style="padding:0.5rem 0.7rem;border-top:1px solid #e2e8f0;white-space:nowrap;">{{ cell }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="{{ tbl.columns|length }}" style="padding:1rem;text-align:center;color:#64748b;">
+                            لا توجد سجلات مطابقة حالياً في قاعدة البيانات.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}تحويل مخزوني - ربوع الوطن ERP{% endblock %}
+{% block title %}تحويل مخزوني - ربوع الوطن{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -15,7 +15,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">تنفيذ تحويل مخزوني (TRANSFER)</h1>
-        <p class="page-subtitle">نقل لوطات الأسماك المجمدة من الفريزر إلى غرف التبريد ومواضع التخزين المعتمدة مع التحقق من السعة</p>
+        <p class="page-subtitle">نقل بالتات الأسماك المجمدة من الفريزر إلى غرف التبريد ومواضع التخزين المعتمدة مع التحقق من السعة</p>
     </div>
     <div class="actions-bar">
         <a href="{% url 'inventory:balance_list' %}" class="btn btn-outline">الأرصدة الحالية</a>
@@ -109,15 +109,16 @@ document.addEventListener("DOMContentLoaded", function () {
         const qty = qtyInp ? (parseFloat(qtyInp.value) || 0) : 0;
         alertBox.style.display = "flex";
         alertBox.classList.remove("alert-info", "alert-success", "alert-warning", "alert-error");
+        const fmt = function (v) { return window.FishFactoryUI ? window.FishFactoryUI.fmtNum(v, 3) : String(v).replace(/\.0+$/, ""); };
         if (info.rem === null) {
             alertBox.classList.add("alert-info");
             alertTxt.textContent = "الوجهة المحددة: " + info.label + " (سعة تخزين غير محددة).";
         } else if (qty > info.rem + 0.0005) {
             alertBox.classList.add("alert-error");
-            alertTxt.textContent = "تحذير سعة: الكمية المطلوبة (" + qty.toFixed(3) + " كجم) تتجاوز السعة المتبقية في " + info.label + " (" + info.rem.toFixed(3) + " كجم).";
+            alertTxt.textContent = "تحذير سعة: الكمية المطلوبة (" + fmt(qty) + " كجم) تتجاوز السعة المتبقية في " + info.label + " (" + fmt(info.rem) + " كجم).";
         } else {
             alertBox.classList.add("alert-success");
-            alertTxt.textContent = "الوجهة المحددة: " + info.label + " — السعة المتبقية المتاحة: " + info.rem.toFixed(3) + " كجم.";
+            alertTxt.textContent = "الوجهة المحددة: " + info.label + " — السعة المتبقية المتاحة: " + fmt(info.rem) + " كجم.";
         }
     }
 

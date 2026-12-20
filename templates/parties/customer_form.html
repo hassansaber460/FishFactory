@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if is_create %}عميل جديد{% else %}تعديل العميل: {{ customer.name }}{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}{% if is_create %}عميل جديد{% else %}تعديل العميل: {{ customer.name }}{% endif %} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -31,4 +31,20 @@
         </div>
     </form>
 </div>
+<script>
+(function () {
+    const typeSel = document.getElementById("id_customer_type");
+    const countryInp = document.getElementById("id_country");
+    if (!typeSel || !countryInp) return;
+    function syncCountry() {
+        if (typeSel.value === "LOCAL") {
+            if (!countryInp.value.trim()) countryInp.value = "عمان";
+        } else if (countryInp.value.trim() === "عمان") {
+            countryInp.value = "";
+        }
+    }
+    typeSel.addEventListener("change", syncCountry);
+    syncCountry();
+})();
+</script>
 {% endblock %}

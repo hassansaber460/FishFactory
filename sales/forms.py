@@ -12,6 +12,7 @@ from parties.models import Customer
 from sales.models import (
     DeliveryTerm,
     ExpenseType,
+    PaymentType,
     SalesAdditionalExpense,
     SalesInvoice,
     SalesInvoiceItem,
@@ -37,7 +38,11 @@ class ProductChoiceField(forms.ModelChoiceField):
 class StockLotChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, obj):
         expiry = obj.expiry_date.strftime("%Y-%m-%d") if obj.expiry_date else "بدون صلاحية"
-        return f"{obj.lot_code} | {obj.product.code} | إنتاج: {obj.produced_at:%Y-%m-%d} | صلاحية: {expiry}"
+        prod_name = (
+            f"{obj.product.fish_size.fish_species.name_ar} "
+            f"({obj.product.fish_size.size.name_ar} / {obj.product.fish_grade.name_ar})"
+        )
+        return f"{obj.lot_code} | {prod_name} [{obj.product.code}] | إنتاج: {obj.produced_at:%Y-%m-%d} | صلاحية: {expiry}"
 
 
 class StorageLocationChoiceField(forms.ModelChoiceField):
@@ -69,10 +74,13 @@ class DeliveryTermForm(ArabicModelFormMixin, forms.ModelForm):
 class ExpenseTypeForm(ArabicModelFormMixin, forms.ModelForm):
     class Meta:
         model = ExpenseType
-        fields = ["code", "name_ar", "is_active"]
+        fields = ["code", "name_ar", "default_unit_price", "is_active"]
         widgets = {
             "code": forms.TextInput(attrs={"class": "form-control", "dir": "ltr"}),
             "name_ar": forms.TextInput(attrs={"class": "form-control"}),
+            "default_unit_price": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.0001", "min": "0", "dir": "ltr"}
+            ),
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
         error_messages = {
@@ -167,6 +175,25 @@ class SalesInvoiceForm(ArabicModelFormMixin, forms.ModelForm):
         widget=forms.CheckboxSelectMultiple(attrs={"class": "terms-checkbox-list"}),
         help_text="يمكن اختيار عدة شروط تسليم؛ وإذا لم يتم اختيار أي شرط فسيظهر في الفاتورة والمطبوعة: «لا توجد شروط تسليم».",
     )
+    payment_type = forms.ChoiceField(
+        label="نوع السداد",
+        choices=PaymentType.choices,
+        initial=PaymentType.CREDIT,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    paid_amount = forms.DecimalField(
+        label="المبلغ المسدد (للفاتورة الآجل)",
+        required=False,
+        initial=Decimal("0"),
+        min_value=Decimal("0"),
+        max_digits=18,
+        decimal_places=4,
+        widget=forms.NumberInput(
+            attrs={"class": "form-control", "step": "0.001", "min": "0", "dir": "ltr"}
+        ),
+        help_text="للفاتورة الآجل: اكتب المبلغ المسدد حتى الآن (أو 0)؛ وإذا اخترت «مدفوعة بالكامل» يُحتسب المسدد مساوياً للإجمالي تلقائياً.",
+        error_messages={"invalid": "صيغة المبلغ المسدد غير صالحة.", "min_value": "المبلغ المسدد لا يمكن أن يكون سالباً."},
+    )
 
     class Meta:
         model = SalesInvoice
@@ -176,6 +203,8 @@ class SalesInvoiceForm(ArabicModelFormMixin, forms.ModelForm):
             "sale_type",
             "currency",
             "exchange_rate",
+            "payment_type",
+            "paid_amount",
             "invoice_date",
             "due_date",
             "destination_country",
@@ -202,7 +231,7 @@ class SalesInvoiceForm(ArabicModelFormMixin, forms.ModelForm):
 
     def __init__(self, *args, locked_customer=None, **kwargs):
         super().__init__(*args, **kwargs)
-        cust_qs = Customer.objects.filter(is_active=True)
+        cust_qs = Customer.objects.filter(is_active=True, customer_segment="GENERAL")
         effective_locked_customer = locked_customer or (
             self.instance.customer
             if self.instance.pk
@@ -252,11 +281,11 @@ class SalesInvoiceItemForm(ArabicModelFormMixin, forms.ModelForm):
         error_messages={"required": "المنتج مطلوب."},
     )
     stock_lot = StockLotChoiceField(
-        label="لوط المخزون (اختياري)",
+        label="بالتة المخزون (اختياري)",
         queryset=StockLot.objects.none(),
         required=False,
         widget=forms.Select(attrs={"class": "form-select"}),
-        help_text="حدد لوطاً معيناً من جدول التوفر بالأسفل أو اتركه عاماً للصرف لاحقاً.",
+        help_text="حدد بالتةً معيناً من جدول التوفر بالأسفل أو اتركه عاماً للصرف لاحقاً.",
     )
     storage_location = StorageLocationChoiceField(
         label="الثلاجة / موقع التخزين (اختياري)",
@@ -310,7 +339,11 @@ class SalesInvoiceItemForm(ArabicModelFormMixin, forms.ModelForm):
                 Q(status=StockLotStatus.AVAILABLE)
                 | (Q(pk=self.instance.stock_lot_id) if self.instance.pk and self.instance.stock_lot_id else Q(pk__isnull=True))
             )
-            .select_related("product")
+            .select_related(
+                "product__fish_size__fish_species",
+                "product__fish_size__size",
+                "product__fish_grade",
+            )
             .order_by("expiry_date", "lot_code")
         )
         self.fields["storage_location"].queryset = StorageLocation.objects.filter(
@@ -327,9 +360,9 @@ class SalesInvoiceItemForm(ArabicModelFormMixin, forms.ModelForm):
             step = "1" if places == 0 else str(Decimal(f"1e-{places}"))
             self.fields["discount_amount"].widget.attrs["step"] = step
             if not self.instance.pk and "discount_amount" not in self.data:
-                self.fields["discount_amount"].initial = Decimal("0") if places == 0 else Decimal(f"1e-{places}") * Decimal("0")
+                self.fields["discount_amount"].initial = Decimal("0")
         elif not self.instance.pk and "discount_amount" not in self.data:
-            self.fields["discount_amount"].initial = Decimal("0.000")
+            self.fields["discount_amount"].initial = Decimal("0")
 
     def clean_quantity(self):
         val = self.cleaned_data.get("quantity")
@@ -370,7 +403,7 @@ class SalesAdditionalExpenseForm(ArabicModelFormMixin, forms.ModelForm):
             exp_qs = ExpenseType.objects.filter(Q(is_active=True) | Q(pk=self.instance.expense_type_id))
         self.fields["expense_type"].queryset = exp_qs.order_by("name_ar")
         if not self.instance.pk and "quantity" not in self.data:
-            self.fields["quantity"].initial = Decimal("1.000")
+            self.fields["quantity"].initial = Decimal("1")
 
 
 class SalesInvoiceCancelForm(forms.Form):
@@ -383,10 +416,10 @@ class SalesInvoiceCancelForm(forms.Form):
 
 class SalesItemDispatchForm(forms.Form):
     stock_lot = StockLotChoiceField(
-        label="لوط المخزون المتاح",
+        label="بالتة المخزون المتاح",
         queryset=StockLot.objects.none(),
         widget=forms.Select(attrs={"class": "form-select"}),
-        error_messages={"required": "لوط المخزون مطلوب."},
+        error_messages={"required": "بالتة المخزون مطلوب."},
     )
     from_location = StorageLocationChoiceField(
         label="من موقع التخزين",
@@ -447,7 +480,11 @@ class SalesItemDispatchForm(forms.Form):
             )
             self.fields["stock_lot"].queryset = (
                 StockLot.objects.filter(pk__in=available_lot_ids)
-                .select_related("product")
+                .select_related(
+                "product__fish_size__fish_species",
+                "product__fish_size__size",
+                "product__fish_grade",
+            )
                 .order_by("expiry_date", "produced_at", "lot_code")
             )
             self.fields["from_location"].queryset = StorageLocation.objects.filter(
@@ -456,3 +493,22 @@ class SalesItemDispatchForm(forms.Form):
             self.fields["quantity"].help_text = (
                 f"يجب أن تكون الكمية من مضاعفات صافي وزن الصندوق ({invoice_item.product.net_weight_per_box} كجم)."
             )
+
+
+class SalesInvoicePaymentForm(ArabicModelFormMixin, forms.Form):
+    payment_type = forms.ChoiceField(
+        label="نوع السداد",
+        choices=PaymentType.choices,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    paid_amount = forms.DecimalField(
+        label="المبلغ المسدد",
+        required=False,
+        min_value=Decimal("0"),
+        max_digits=18,
+        decimal_places=4,
+        widget=forms.NumberInput(
+            attrs={"class": "form-control", "step": "0.001", "min": "0", "dir": "ltr"}
+        ),
+        error_messages={"invalid": "صيغة المبلغ المسدد غير صالحة.", "min_value": "المبلغ المسدد لا يمكن أن يكون سالباً."},
+    )

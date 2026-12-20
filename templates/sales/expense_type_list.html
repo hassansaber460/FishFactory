@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}أنواع المصروفات الإضافية - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}أنواع المصروفات الإضافية - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -49,6 +49,7 @@
             <tr>
                 <th>الرمز</th>
                 <th>الاسم بالعربية</th>
+                <th>السعر الافتراضي</th>
                 <th>عدد الاستخدامات</th>
                 <th>الحالة</th>
                 <th>الإجراءات</th>
@@ -59,6 +60,7 @@
             <tr>
                 <td class="mono"><a href="{% url 'sales:expense_type_detail' exp.pk %}">{{ exp.code }}</a></td>
                 <td><a href="{% url 'sales:expense_type_detail' exp.pk %}">{{ exp.name_ar }}</a></td>
+                <td class="mono">{{ exp.default_unit_price }}</td>
                 <td class="mono">{{ exp.usage_count }}</td>
                 <td>
                     {% if exp.is_active %}

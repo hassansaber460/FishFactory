@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}سجل حركات المخزون - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}سجل حركات المخزون - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -36,7 +36,7 @@
             </select>
         </div>
         <div class="filter-field">
-            <label for="id_stock_lot">اللوط</label>
+            <label for="id_stock_lot">البالتة</label>
             <select id="id_stock_lot" name="stock_lot" class="form-select">
                 <option value="">الكل</option>
                 {% for lt in lot_options %}
@@ -82,7 +82,7 @@
             <tr>
                 <th>#</th>
                 <th>النوع</th>
-                <th>اللوط</th>
+                <th>البالتة</th>
                 <th>من موقع</th>
                 <th>إلى موقع</th>
                 <th>الكمية (كجم)</th>
@@ -97,8 +97,8 @@
                 <td class="mono"><a href="{% url 'inventory:movement_detail' mv.pk %}">#{{ mv.pk }}</a></td>
                 <td><span class="badge badge-primary">{{ mv.get_movement_type_display }}</span></td>
                 <td class="mono"><a href="{% url 'inventory:lot_detail' mv.stock_lot_id %}">{{ mv.stock_lot.lot_code }}</a></td>
-                <td>{% if mv.from_location %}{{ mv.from_location.code }}{% else %}—{% endif %}</td>
-                <td>{% if mv.to_location %}{{ mv.to_location.code }}{% else %}—{% endif %}</td>
+                <td>{% if mv.from_location %}{{ mv.from_location.code }} ({{ mv.from_location.name }}){% elif mv.source_supplier_label %}🚛 {{ mv.source_supplier_label }}{% else %}—{% endif %}</td>
+                <td>{% if mv.movement_type == 'SALE_ISSUE' and mv.sales_invoice_item %}🏢 {{ mv.sales_invoice_item.sales_invoice.customer.name }}{% elif mv.to_location %}{{ mv.to_location.code }} ({{ mv.to_location.name }}){% else %}—{% endif %}</td>
                 <td class="mono">{{ mv.quantity }}</td>
                 <td class="mono">{% if mv.sales_invoice_item %}{{ mv.sales_invoice_item.sales_invoice.invoice_number }}{% else %}—{% endif %}</td>
                 <td dir="ltr">{{ mv.occurred_at|date:"Y-m-d H:i" }}</td>

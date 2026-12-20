@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% load qr_tags %}
+{% block title %}عرض الفاتورة: {{ invoice.invoice_number }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'parties:customer_account' invoice.customer_id %}">{{ invoice.customer.name }}</a>
+    <span class="sep">/</span>
+    <span class="current">{{ invoice.invoice_number }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">🧾 عرض الفاتورة: <span class="mono">{{ invoice.invoice_number }}</span></h1>
+        <p class="page-subtitle">
+            الشركة: <strong>{{ invoice.customer.name }}</strong> ({{ invoice.customer.get_customer_segment_display }})
+            &bull; التاريخ: <span dir="ltr" class="mono">{{ invoice.invoice_date|date:"Y-m-d H:i" }}</span>
+        </p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'parties:manual_invoice_print' invoice.pk %}" target="_blank" class="btn btn-teal">🖨️ طباعة الفاتورة (QR)</a>
+        <a href="{% url 'parties:customer_account' invoice.customer_id %}" class="btn btn-primary">📒 كشف حساب الشركة</a>
+        {% if invoice.customer.customer_segment == 'WASTE_BUYER' %}
+        <a href="{% url 'parties:waste_company_list' %}" class="btn btn-secondary">سجل شركات الهارس</a>
+        {% else %}
+        <a href="{% url 'parties:freezing_company_list' %}" class="btn btn-secondary">سجل شركات التجميد</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="summary-strip" style="margin-bottom:1.1rem;">
+    <div class="summary-chip">
+        <span class="chip-label">إجمالي الكمية (كجم)</span>
+        <span class="chip-val mono">{{ invoice.quantity_kg }}</span>
+    </div>
+    <div class="summary-chip">
+        <span class="chip-label">إجمالي الفاتورة</span>
+        <span class="chip-val mono">{{ invoice.total_amount|floatformat:3 }} {{ invoice.currency.code }}</span>
+    </div>
+    <div class="summary-chip">
+        <span class="chip-label">المسدد</span>
+        <span class="chip-val mono" style="color:#047857;">{{ invoice.paid_amount|floatformat:3 }} {{ invoice.currency.code }}</span>
+    </div>
+    <div class="summary-chip">
+        <span class="chip-label">المتبقي (آجل)</span>
+        <span class="chip-val mono" style="color:{% if invoice.remaining_amount > 0 %}#dc2626{% else %}#047857{% endif %};">{{ invoice.remaining_amount|floatformat:3 }} {{ invoice.currency.code }}</span>
+    </div>
+</div>
+
+<div class="card table-wrap" style="margin-bottom:1.25rem;border-right:4px solid #0f766e;">
+    <div class="card-header">
+        <h2 class="card-title">📋 بنود وأصناف الفاتورة (كل بيان لوحده)</h2>
+        <span class="badge badge-primary">{{ items|length }} بند</span>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>البيان / نوع السمك</th>
+                <th>الكمية (كجم)</th>
+                <th>سعر البيع ({{ invoice.currency.code }})</th>
+                <th>إجمالي البند ({{ invoice.currency.code }})</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for it in items %}
+            <tr>
+                <td class="mono" style="font-weight:800;color:#64748b;">{{ forloop.counter }}</td>
+                <td><strong>{{ it.description }}</strong></td>
+                <td class="mono">{{ it.quantity_kg }}</td>
+                <td class="mono">{{ it.unit_price|floatformat:3 }}</td>
+                <td class="mono"><strong>{{ it.line_total|floatformat:3 }}</strong></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr style="background:#f8fafc;font-weight:800;">
+                <td colspan="2">الإجمالي</td>
+                <td class="mono">{{ invoice.quantity_kg }} كجم</td>
+                <td>—</td>
+                <td class="mono">{{ invoice.total_amount|floatformat:3 }} {{ invoice.currency.code }}</td>
+            </tr>
+        </tfoot>
+    </table>
+    {% if invoice.notes %}
+    <div style="padding:0.65rem 1rem;border-top:1px solid #e2e8f0;font-size:0.84rem;"><strong>ملاحظات:</strong> {{ invoice.notes }}</div>
+    {% endif %}
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin-bottom:1.25rem;">
+    <div class="card" style="display:flex;align-items:center;gap:1rem;">
+        {% if qr_url %}
+        <div style="border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#fff;">
+            {% qr_svg qr_url 100 %}
+        </div>
+        {% endif %}
+        <div>
+            <h3 style="margin:0 0 0.3rem 0;font-size:0.95rem;">📱 رمز الاستجابة السريعة (QR Code)</h3>
+            <p class="muted" style="margin:0;font-size:0.8rem;">امسح الكود بكاميرا الهاتف لفتح هذه الفاتورة مباشرة داخل النظام.</p>
+        </div>
+    </div>
+    <div class="card">
+        <h3 style="margin:0 0 0.5rem 0;font-size:0.95rem;">📷 صورة / مرفق الفاتورة</h3>
+        {% if invoice.attachment %}
+        <div style="margin-bottom:0.6rem;">
+            <a href="{{ invoice.attachment.url }}" target="_blank" class="btn btn-sm btn-secondary">📎 فتح / تحميل المرفق الحالي</a>
+        </div>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            {% csrf_token %}
+            <input type="file" name="attachment" accept="image/*,.pdf" capture="environment" class="form-control" style="flex:1;min-width:170px;" required>
+            <button type="submit" class="btn btn-sm btn-teal">📷 رفع / تحديث الصورة</button>
+        </form>
+    </div>
+</div>
+
+{% if invoice.remaining_amount > 0 %}
+<details class="card" style="margin-bottom:1.25rem;border-right:4px solid #0284c7;padding:0;">
+    <summary style="cursor:pointer;padding:0.85rem 1.1rem;font-weight:800;color:#0369a1;">💳 تسجيل دفعة سداد جديدة (المتبقي: {{ invoice.remaining_amount|floatformat:3 }} {{ invoice.currency.code }})</summary>
+    <div style="border-top:1px solid #e2e8f0;padding:0.85rem 1rem;background:#f8fafc;">
+        <form method="post" action="{% url 'parties:manual_invoice_payment' invoice.pk %}" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:end;">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <div>
+                <label class="form-label" style="font-size:0.76rem;">نوع السداد</label>
+                <select name="payment_type" id="md-pay-type" class="form-select" style="height:34px;">
+                    <option value="CREDIT" selected>آجل</option>
+                    <option value="PAID">مدفوعة بالكامل</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:0.76rem;">دفعة جديدة (+)</label>
+                <input type="number" step="0.001" min="0.001" max="{{ invoice.remaining_amount|floatformat:3 }}" name="add_installment" id="md-pay-inst" class="form-control" style="height:34px;" placeholder="المبلغ...">
+            </div>
+            <div>
+                <label class="form-label" style="font-size:0.76rem;">تاريخ التسجيل</label>
+                <input type="date" name="paid_at" value="{% now 'Y-m-d' %}" class="form-control" style="height:34px;">
+            </div>
+            <div style="flex:1;min-width:150px;">
+                <label class="form-label" style="font-size:0.76rem;">ملاحظة</label>
+                <input type="text" name="payment_notes" class="form-control" style="height:34px;" placeholder="اختياري">
+            </div>
+            <div><button type="submit" class="btn btn-teal" style="height:34px;">💾 حفظ الدفعة</button></div>
+        </form>
+    </div>
+</details>
+<script>
+(function () {
+    const sel = document.getElementById("md-pay-type");
+    const inp = document.getElementById("md-pay-inst");
+    const rem = "{{ invoice.remaining_amount|floatformat:3 }}";
+    if (sel && inp) {
+        sel.addEventListener("change", function () {
+            if (sel.value === "PAID") {
+                inp.value = rem;
+                inp.readOnly = true;
+                inp.style.background = "#f1f5f9";
+            } else {
+                inp.readOnly = false;
+                inp.style.background = "";
+                inp.value = "";
+            }
+        });
+    }
+})();
+</script>
+{% endif %}
+
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">📜 سجل دفعات الفاتورة</h2>
+        <span class="badge badge-info">{{ payment_logs|length }} دفعة</span>
+    </div>
+    {% if payment_logs %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>تاريخ ووقت التسجيل</th>
+                <th>المبلغ المسدد (+)</th>
+                <th>إجمالي المسدد بعدها</th>
+                <th>المتبقي بعدها</th>
+                <th>ملاحظة</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pl in payment_logs %}
+            <tr>
+                <td dir="ltr" class="mono">{{ pl.paid_at|date:"Y-m-d H:i" }}</td>
+                <td class="mono" style="color:#047857;font-weight:800;">+{{ pl.amount|floatformat:3 }}</td>
+                <td class="mono">{{ pl.total_paid_after|floatformat:3 }}</td>
+                <td class="mono" style="color:{% if pl.remaining_after > 0 %}#dc2626{% else %}#047857{% endif %};font-weight:700;">{{ pl.remaining_after|floatformat:3 }}</td>
+                <td>{{ pl.notes|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد دفعات سداد مسجلة على هذه الفاتورة بعد.</div>
+    {% endif %}
+</div>
+{% endblock %}

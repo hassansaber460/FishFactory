@@ -1,0 +1,857 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}حساب العميل: {{ customer.name }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'inventory:cold_storage_3d' %}">المصنع التفاعلي 3D</a>
+    <span class="sep">/</span>
+    <a href="{% url 'parties:customer_list' %}">العملاء</a>
+    <span class="sep">/</span>
+    <a href="{% url 'parties:customer_detail' customer.pk %}">{{ customer.name }}</a>
+    <span class="sep">/</span>
+    <span class="current">صفحة الحساب المستقلة</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">📒 حساب العميل: {{ customer.name }} (<span class="mono">{{ customer.code }}</span>)</h1>
+        <p class="page-subtitle">
+            <span class="badge {% if customer.customer_segment == 'WASTE_BUYER' %}badge-warning{% elif customer.customer_segment == 'FREEZING_CO' %}badge-info{% else %}badge-primary{% endif %}">{{ customer.get_customer_segment_display }}</span>
+            {% if customer.customer_segment == 'GENERAL' %}
+                &bull; كشف حساب مستقل للعميل يفصل فواتير العملة الأساسية ({{ base_currency_code }}) عن فواتير العملات الأجنبية
+            {% else %}
+                &bull; كشف حساب مستقل للفواتير اليدوية (مستقل تماماً عن الثلاجات)
+            {% endif %}
+            {% if customer.phone %} &bull; هاتف: <span class="mono">{{ customer.phone }}</span>{% endif %}
+            {% if customer.country %} &bull; {{ customer.country }}{% endif %}
+        </p>
+    </div>
+    <div class="actions-bar">
+        <button type="button" onclick="window.print()" class="btn btn-teal">🖨️ طباعة كشف الحساب</button>
+        {% if customer.customer_segment == 'WASTE_BUYER' %}
+            <a href="{% url 'parties:waste_company_list' %}" class="btn btn-primary">سجل شركات الهارس</a>
+        {% elif customer.customer_segment == 'FREEZING_CO' %}
+            <a href="{% url 'parties:freezing_company_list' %}" class="btn btn-primary">سجل شركات التجميد</a>
+        {% else %}
+            <a href="{% url 'sales:invoice_create' %}?customer={{ customer.pk }}" class="btn btn-primary">+ فاتورة للعميل</a>
+        {% endif %}
+        <a href="{% url 'parties:customer_detail' customer.pk %}" class="btn btn-secondary">بطاقة العميل</a>
+    </div>
+</div>
+
+{% if customer.customer_segment != 'GENERAL' %}
+<!-- Graphs for Waste / Freezing Company Account -->
+<div id="ca-manual-charts-wrap" style="margin-bottom:1.25rem;"></div>
+<script src="{% static 'js/duqm_charts.js' %}?v=20261218h"></script>
+<script>
+(function () {
+    const wrap = document.getElementById("ca-manual-charts-wrap");
+    if (!wrap || !window.DuqmCharts) return;
+    const invCount = Number("{{ manual_totals.count|default:0 }}") || 0;
+    const totalKg = Number("{{ manual_totals.kg|default:0 }}") || 0;
+    const totalAmt = Number("{{ manual_totals.total|default:0 }}") || 0;
+    const paidAmt = Number("{{ manual_totals.paid|default:0 }}") || 0;
+    const remAmt = Number("{{ manual_totals.remaining|default:0 }}") || 0;
+    const paidPct = Number("{{ manual_totals.paid_pct|default:0 }}") || 0;
+    const remPct = Math.max(0, 100 - paidPct);
+
+    const gaugesHtml = window.DuqmCharts.renderRadialGaugeGrid({
+        cards: [
+            { title: "نسبة السداد", percent: paidPct, centerText: paidPct + "%", subtitle: paidAmt.toFixed(3) + " مسدد", color: "#10b981" },
+            { title: "المتبقي (آجل)", percent: remPct, centerText: remPct + "%", subtitle: remAmt.toFixed(3) + " متبقي", color: "#f43f5e" },
+            { title: "عدد الفواتير", percent: invCount > 0 ? 100 : 0, centerText: String(invCount), subtitle: "إجمالي: " + totalAmt.toFixed(3), color: "#2563eb" },
+            { title: "{% if is_waste_company %}إجمالي الهالك (كجم){% else %}إجمالي الكمية (كجم){% endif %}", percent: totalKg > 0 ? 100 : 0, centerText: totalKg.toFixed(0), subtitle: "كيلوجرام", color: "#8b5cf6" }
+        ]
+    });
+
+    const invCats = [{% for inv in manual_invoices|slice:":8" %}"{{ inv.invoice_number|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+    const invTotals = [{% for inv in manual_invoices|slice:":8" %}{{ inv.total_amount|floatformat:3 }}{% if not forloop.last %},{% endif %}{% endfor %}];
+    const invPaids = [{% for inv in manual_invoices|slice:":8" %}{{ inv.paid_amount|floatformat:3 }}{% if not forloop.last %},{% endif %}{% endfor %}];
+    const invRems = [{% for inv in manual_invoices|slice:":8" %}{{ inv.remaining_amount|floatformat:3 }}{% if not forloop.last %},{% endif %}{% endfor %}];
+
+    const donutHtml = window.DuqmCharts.renderPieOrDonut({
+        title: "توزيع السداد والآجل",
+        subtitle: "المسدد مقابل المتبقي الآجل",
+        isDonut: true,
+        slices: [
+            { label: "المسدد", value: paidAmt, color: "#10b981" },
+            { label: "المتبقي (آجل)", value: remAmt, color: "#f43f5e" }
+        ]
+    });
+
+    const barHtml = invCats.length ? window.DuqmCharts.renderGroupedColumns({
+        title: "تحليل الفواتير (الإجمالي / المسدد / الآجل)",
+        subtitle: "أحدث الفواتير المسجلة للشركة",
+        yTitle: "القيمة",
+        categories: invCats,
+        series: [
+            { name: "الإجمالي", color: "#2563eb", data: invTotals },
+            { name: "المسدد", color: "#10b981", data: invPaids },
+            { name: "المتبقي (آجل)", color: "#f43f5e", data: invRems }
+        ]
+    }) : "";
+
+    wrap.innerHTML = gaugesHtml + '<div class="duqm-charts-2col" style="margin-top:0.75rem;">' + donutHtml + barHtml + '</div>';
+})();
+</script>
+
+<details class="card" style="margin-bottom:1.25rem;border-right:4px solid #0284c7;padding:0;">
+    <summary style="cursor:pointer;padding:0.85rem 1.1rem;font-weight:800;font-size:0.95rem;color:#0369a1;">📝 تسجيل فاتورة يدوية جديدة لـ {{ customer.name }}</summary>
+    <div style="border-top:1px solid #e2e8f0;padding:0.85rem 1rem;background:#f8fafc;">
+        <form method="post" action="{% url 'parties:manual_invoice_create' %}" enctype="multipart/form-data" class="form-grid">
+            {% csrf_token %}
+            <input type="hidden" name="customer" value="{{ customer.pk }}">
+            <input type="hidden" name="currency" value="{{ customer.default_currency_id }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <div class="form-group">
+                <label class="form-label">رقم الفاتورة</label>
+                <input type="text" name="invoice_number" class="form-control" required value="{{ customer.code }}-{% now 'ymd-His' %}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">تاريخ الفاتورة</label>
+                <input type="date" name="invoice_date" class="form-control" value="{% now 'Y-m-d' %}">
+            </div>
+            {% if is_freezing_company %}
+            <div class="form-group" style="grid-column:1/-1;">
+                <label class="form-label">المنتج (مستقل — بدون ارتباط ببالتة أو ثلاجات)</label>
+                <select name="product" id="ca-mi-product" class="form-select">
+                    <option value="">— اختر منتجاً أو أدخل البيان يدوياً —</option>
+                    {% for prod in active_products %}
+                    <option value="{{ prod.pk }}" data-desc="{{ prod.fish_size.fish_species.name_ar }} ({{ prod.fish_size.size.name_ar }} / {{ prod.fish_grade.name_ar }})" data-price="{{ prod.selling_price }}">{{ prod.code }} - {{ prod.fish_size.fish_species.name_ar }} ({{ prod.fish_size.size.name_ar }} / {{ prod.fish_grade.name_ar }}) [سعر البيع: {{ prod.selling_price }}]</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="form-group" style="grid-column:1/-1;">
+                <label class="form-label">{% if is_waste_company %}بيان السمك الهالك{% else %}البيان / نوع السمك{% endif %}</label>
+                <input type="text" name="description" id="ca-mi-desc" class="form-control" required placeholder="أدخل البيان...">
+            </div>
+            <div class="form-group">
+                <label class="form-label">عدد الصناديق</label>
+                <input type="number" step="1" min="0" name="box_count" id="ca-mi-box-count" class="form-control" value="0">
+            </div>
+            <div class="form-group">
+                <label class="form-label">وزن الصندوق (كجم)</label>
+                <input type="number" step="0.001" min="0" name="box_weight_kg" id="ca-mi-box-weight" class="form-control" value="55.000">
+            </div>
+            <div class="form-group">
+                <label class="form-label">{% if is_waste_company %}كمية السمك الهالك (كجم){% else %}الكمية (كجم){% endif %}</label>
+                <input type="number" step="0.001" min="0.001" name="quantity_kg" id="ca-mi-qty" class="form-control" required readonly value="0" style="background:#f1f5f9;font-weight:700;" title="تحسب تلقائياً: عدد الصناديق × وزن الصندوق">
+            </div>
+            <div class="form-group">
+                <label class="form-label">سعر البيع (للكيلو)</label>
+                <input type="number" step="0.0001" min="0" name="unit_price" id="ca-mi-price" class="form-control" value="0">
+            </div>
+            <div class="form-group">
+                <label class="form-label">إجمالي الفاتورة ({{ customer.default_currency.code }})</label>
+                <input type="number" step="0.001" min="0.001" name="total_amount" id="ca-mi-total" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">نوع السداد</label>
+                <select name="payment_type" id="ca-mi-pay-type" class="form-select">
+                    <option value="CREDIT">آجل</option>
+                    <option value="PAID">مدفوعة بالكامل</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">المبلغ المسدد</label>
+                <input type="number" step="0.001" min="0" name="paid_amount" id="ca-mi-paid" class="form-control" value="0">
+            </div>
+            <div class="form-group" style="grid-column:1/-1;">
+                <label class="form-label">ملاحظات</label>
+                <input type="text" name="notes" class="form-control">
+            </div>
+            <div class="form-group" style="grid-column:1/-1;">
+                <label class="form-label">📷 تصوير أو رفع صورة الفاتورة (اختياري)</label>
+                <input type="file" name="attachment" accept="image/*,.pdf" capture="environment" class="form-control">
+            </div>
+            <div style="grid-column:1/-1;"><button type="submit" class="btn btn-primary">💾 حفظ الفاتورة</button></div>
+        </form>
+    </div>
+</details>
+
+<div class="card table-wrap" style="margin-bottom:1.25rem;border-right:4px solid #0f766e;">
+    <div class="card-header">
+        <h2 class="card-title">🧾 فواتير {{ customer.name }} اليدوية</h2>
+        <span class="badge badge-primary">{{ manual_invoices|length }} فاتورة</span>
+    </div>
+    {% if manual_invoices %}
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;padding:0.55rem 0.75rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+        <input type="search" class="form-control cust-tbl-search" data-tbl="manual-inv-tbl" placeholder="🔍 ابحث برقم الفاتورة أو البيان أو التاريخ..." style="flex:1;min-width:190px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+        <select class="form-select cust-tbl-filter" data-tbl="manual-inv-tbl" style="width:auto;min-width:155px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+            <option value="all">كل الفواتير</option>
+            <option value="credit">آجل (عليها متبقي)</option>
+            <option value="paid">مدفوعة بالكامل</option>
+        </select>
+        <span class="badge badge-info cust-tbl-count" data-tbl="manual-inv-tbl">{{ manual_invoices|length }} / {{ manual_invoices|length }}</span>
+    </div>
+    <table class="data-table" id="manual-inv-tbl">
+        <thead>
+            <tr>
+                <th>رقم الفاتورة</th>
+                <th>التاريخ</th>
+                <th>الأصناف</th>
+                <th>الكمية (كجم)</th>
+                <th>الإجمالي</th>
+                <th>المسدد</th>
+                <th>المتبقي</th>
+                <th>الحالة</th>
+                <th>عرض</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inv in manual_invoices %}
+            <tr data-search="{{ inv.invoice_number|lower }} {{ inv.description|lower }} {{ inv.invoice_date|date:'Y-m-d' }}"
+                data-credit="{% if inv.remaining_amount > 0 %}1{% else %}0{% endif %}"
+                data-paid="{% if inv.remaining_amount <= 0 %}1{% else %}0{% endif %}">
+                <td class="mono"><strong>{{ inv.invoice_number }}</strong></td>
+                <td dir="ltr" class="mono">{{ inv.invoice_date|date:"Y-m-d H:i" }}</td>
+                <td><span class="badge badge-info">{% if inv.items.all %}{{ inv.items.all|length }}{% else %}1{% endif %} صنف</span></td>
+                <td class="mono">{{ inv.quantity_kg }}</td>
+                <td class="mono"><strong>{{ inv.total_amount|floatformat:3 }} {{ inv.currency.code }}</strong></td>
+                <td class="mono" style="color:#047857;"><strong>{{ inv.paid_amount|floatformat:3 }}</strong></td>
+                <td class="mono" style="color:{% if inv.remaining_amount > 0 %}#dc2626{% else %}#047857{% endif %};font-weight:700;">{{ inv.remaining_amount|floatformat:3 }}</td>
+                <td><span class="badge {% if inv.remaining_amount <= 0 %}badge-success{% else %}badge-danger{% endif %}">{% if inv.remaining_amount <= 0 %}✓ مسددة{% else %}آجل{% endif %}</span></td>
+                <td><a href="{% url 'parties:manual_invoice_detail' inv.pk %}" class="btn btn-sm btn-secondary">👁️ عرض الفاتورة</a></td>
+            </tr>
+            {% if inv.remaining_amount > 0 %}
+            <tr class="cust-pay-row">
+                <td colspan="9" style="padding:0.3rem 0.75rem;background:#f8fafc;">
+                    <details>
+                        <summary style="cursor:pointer;font-weight:700;font-size:0.82rem;color:#0284c7;">💳 سداد دفعة على الفاتورة {{ inv.invoice_number }} (المتبقي: {{ inv.remaining_amount|floatformat:3 }} {{ inv.currency.code }})</summary>
+                        <form method="post" action="{% url 'parties:manual_invoice_payment' inv.pk %}" class="cust-pay-form" data-rem="{{ inv.remaining_amount|floatformat:3 }}" style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:end;margin-top:0.5rem;padding:0.55rem;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.path }}">
+                            <div>
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">نوع السداد</label>
+                                <select name="payment_type" class="form-select cust-pay-type" style="width:110px;height:32px;font-size:0.8rem;">
+                                    <option value="CREDIT" selected>آجل</option>
+                                    <option value="PAID">مدفوعة</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">دفعة جديدة (+)</label>
+                                <input type="number" step="0.001" min="0.001" max="{{ inv.remaining_amount|floatformat:3 }}" name="add_installment" placeholder="المبلغ..." class="form-control cust-pay-inst" style="width:125px;height:32px;font-size:0.8rem;">
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">تاريخ التسجيل</label>
+                                <input type="date" name="paid_at" value="{% now 'Y-m-d' %}" class="form-control" style="width:135px;height:32px;font-size:0.78rem;">
+                            </div>
+                            <div style="flex:1;min-width:140px;">
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">ملاحظة</label>
+                                <input type="text" name="payment_notes" placeholder="ملاحظة..." class="form-control" style="height:32px;font-size:0.8rem;">
+                            </div>
+                            <div><button type="submit" class="btn btn-teal btn-sm" style="height:32px;">💾 حفظ الدفعة</button></div>
+                        </form>
+                    </details>
+                </td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد فواتير يدوية مسجلة لهذه الشركة بعد.</div>
+    {% endif %}
+</div>
+
+<div class="card table-wrap" style="margin-bottom:1.25rem;border-right:4px solid #0284c7;">
+    <div class="card-header">
+        <h2 class="card-title">📜 سجل دفعات السداد المسجلة</h2>
+        <span class="badge badge-info">{{ manual_payment_logs|length }} دفعة</span>
+    </div>
+    {% if manual_payment_logs %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>تاريخ ووقت التسجيل</th>
+                <th>رقم الفاتورة</th>
+                <th>المبلغ المسدد (+)</th>
+                <th>إجمالي المسدد بعدها</th>
+                <th>المتبقي بعدها</th>
+                <th>ملاحظة</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pl in manual_payment_logs %}
+            <tr>
+                <td dir="ltr" class="mono">{{ pl.paid_at|date:"Y-m-d H:i" }}</td>
+                <td class="mono"><strong>{{ pl.manual_invoice.invoice_number }}</strong></td>
+                <td class="mono" style="color:#047857;font-weight:800;">+{{ pl.amount|floatformat:3 }}</td>
+                <td class="mono">{{ pl.total_paid_after|floatformat:3 }}</td>
+                <td class="mono" style="color:{% if pl.remaining_after > 0 %}#dc2626{% else %}#047857{% endif %};font-weight:700;">{{ pl.remaining_after|floatformat:3 }}</td>
+                <td>{{ pl.notes|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد دفعات سداد مسجلة بعد.</div>
+    {% endif %}
+</div>
+
+{% else %}
+
+<!-- Customer Summary & Currency Separation -->
+<div class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+    <div class="card" style="border-top: 4px solid #0f766e;">
+        <div class="card-header" style="margin-bottom: 0.6rem;">
+            <h2 class="card-title" style="font-size: 1rem;">💵 حساب العملة الأساسية ({{ base_currency_code }})</h2>
+            <span class="badge badge-primary">{{ base_totals.count }} فاتورة معتمدة</span>
+        </div>
+        <div class="detail-list" style="grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
+            <div class="detail-item">
+                <div class="detail-label">إجمالي الفواتير</div>
+                <div class="detail-value mono">{{ base_totals.total_purchased }} {{ base_currency_code }}</div>
+            </div>
+            <div class="detail-item">
+                <div class="detail-label">المسدد</div>
+                <div class="detail-value mono" style="color: #047857;">{{ base_totals.total_paid }} {{ base_currency_code }}</div>
+            </div>
+            <div class="detail-item">
+                <div class="detail-label">المتبقي عليه</div>
+                <div class="detail-value mono" style="color: {% if base_totals.total_remaining_num > 0 %}#dc2626{% else %}#047857{% endif %};">
+                    {{ base_totals.total_remaining }} {{ base_currency_code }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% for fc in foreign_totals_by_currency %}
+    <div class="card" style="border-top: 4px solid #7c3aed; background: #faf5ff;">
+        <div class="card-header" style="margin-bottom: 0.6rem;">
+            <h2 class="card-title" style="font-size: 1rem;">💱 عملة أجنبية: {{ fc.currency_code }} ({{ fc.currency_name }})</h2>
+            <span class="badge badge-warning">{{ fc.count }} فاتورة معتمدة</span>
+        </div>
+        <div class="detail-list" style="grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
+            <div class="detail-item">
+                <div class="detail-label">إجمالي ({{ fc.currency_code }})</div>
+                <div class="detail-value mono">{{ fc.total_purchased }}</div>
+            </div>
+            <div class="detail-item">
+                <div class="detail-label">المسدد ({{ fc.currency_code }})</div>
+                <div class="detail-value mono" style="color: #047857;">{{ fc.total_paid }}</div>
+            </div>
+            <div class="detail-item">
+                <div class="detail-label">المتبقي ({{ fc.currency_code }})</div>
+                <div class="detail-value mono" style="color: {% if fc.total_remaining_num > 0 %}#dc2626{% else %}#047857{% endif %};">
+                    {{ fc.total_remaining }}
+                </div>
+            </div>
+        </div>
+        <div class="muted" style="font-size: 0.78rem; margin-top: 0.5rem; border-top: 1px dashed #d8b4fe; padding-top: 0.35rem;">
+            المعادل بالعملة الأساسية ({{ base_currency_code }}):
+            إجمالي <strong class="mono">{{ fc.base_equiv_total }}</strong> &bull;
+            مسدد <strong class="mono">{{ fc.base_equiv_paid }}</strong> &bull;
+            متبقي <strong class="mono">{{ fc.base_equiv_remaining }}</strong>
+        </div>
+    </div>
+    {% empty %}
+    <div class="card" style="border-top: 4px solid #cbd5e1;">
+        <div class="card-header" style="margin-bottom: 0.5rem;">
+            <h2 class="card-title" style="font-size: 1rem;">💱 حساب العملات الأجنبية</h2>
+            <span class="badge badge-neutral">لا يوجد</span>
+        </div>
+        <p class="muted" style="font-size: 0.86rem; margin: 0;">لم يصدر لهذا العميل فواتير بعملات أجنبية بعد.</p>
+    </div>
+    {% endfor %}
+
+    <div class="card" style="border-top: 4px solid #ca8a04; background: #fffbeb;">
+        <div class="card-header" style="margin-bottom: 0.6rem;">
+            <h2 class="card-title" style="font-size: 1rem;">📊 إجمالي المعادل العام ({{ base_currency_code }})</h2>
+            <span class="badge {% if account.base_remaining_num > 0 %}badge-danger{% else %}badge-success{% endif %}">تحصيل {{ account.collection_pct }}%</span>
+        </div>
+        <div class="detail-list" style="grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
+            <div class="detail-item">
+                <div class="detail-label">إجمالي المشتريات</div>
+                <div class="detail-value mono">{{ account.base_purchased }}</div>
+            </div>
+            <div class="detail-item">
+                <div class="detail-label">إجمالي المسدد</div>
+                <div class="detail-value mono" style="color: #047857;">{{ account.base_paid }}</div>
+            </div>
+            <div class="detail-item">
+                <div class="detail-label">صافي المتبقي</div>
+                <div class="detail-value mono" style="color: {% if account.base_remaining_num > 0 %}#dc2626{% else %}#047857{% endif %};">
+                    {{ account.base_remaining }}
+                </div>
+            </div>
+        </div>
+        <div class="muted" style="font-size: 0.78rem; margin-top: 0.45rem;">
+            فواتير معتمدة: <strong>{{ account.approved_count }}</strong> (مدفوعة {{ account.paid_invoices_count }} / آجل {{ account.credit_invoices_count }})
+            {% if account.draft_count %} &bull; مسودات: <strong>{{ account.draft_count }}</strong>{% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Payment Auto-Distribution -->
+{% if base_totals.total_remaining_num > 0 or foreign_totals_by_currency %}
+<details class="card" style="margin-bottom: 1.25rem; border-right: 4px solid #0284c7; padding: 0;">
+    <summary style="cursor:pointer;padding:0.85rem 1.1rem;font-weight:800;font-size:0.95rem;color:#0369a1;">💳 سداد مجمع وتوزيع تلقائي على الفواتير الآجلة</summary>
+    <div style="border-top:1px solid #e2e8f0;padding:0.85rem 1rem;background:#f8fafc;">
+        <p class="muted" style="font-size: 0.82rem; margin: 0 0 0.65rem;">أدخل المبلغ المدفوع ليتم توزيعه تلقائياً على الفواتير الآجلة المفتوحة (من الأقدم للأحدث) وتسجيل تاريخ الدفعة في كل فاتورة.</p>
+        <form method="post" action="{% url 'parties:customer_bulk_payment' customer.pk %}" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:end;">
+            {% csrf_token %}
+            <div style="min-width:160px;">
+                <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">العملة</label>
+                <select name="currency_code" class="form-select" required style="height:34px;font-size:0.82rem;">
+                    {% if base_totals.total_remaining_num > 0 %}
+                    <option value="{{ base_currency_code }}">{{ base_currency_code }} (متبقي: {{ base_totals.total_remaining }})</option>
+                    {% endif %}
+                    {% for ft in foreign_totals_by_currency %}
+                        {% if ft.total_remaining_num > 0 %}
+                        <option value="{{ ft.currency_code }}">{{ ft.currency_code }} (متبقي: {{ ft.total_remaining }})</option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div style="min-width:140px;flex:1;">
+                <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">المبلغ المدفوع</label>
+                <input type="number" step="0.001" min="0.001" name="amount" required placeholder="أدخل المبلغ..." class="form-control" style="height:34px;font-size:0.84rem;">
+            </div>
+            <div style="min-width:135px;">
+                <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">تاريخ التسجيل</label>
+                <input type="date" name="paid_at" value="{% now 'Y-m-d' %}" class="form-control" style="height:34px;font-size:0.8rem;">
+            </div>
+            <div style="min-width:150px;flex:1;">
+                <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">ملاحظة (اختياري)</label>
+                <input type="text" name="payment_notes" placeholder="مثال: تحويل بنكي / نقدي" class="form-control" style="height:34px;font-size:0.82rem;">
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary" style="height:34px;white-space:nowrap;">⚡ توزيع وسداد تلقائي</button>
+            </div>
+        </form>
+    </div>
+</details>
+{% endif %}
+
+<!-- Section 1: Base Currency Invoices -->
+<div class="card table-wrap" style="margin-bottom: 1.25rem; border-right: 4px solid #0f766e;">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">💵 فواتير العملة الأساسية ({{ base_currency_code }})</h2>
+            <p class="muted" style="font-size: 0.82rem; margin: 0.15rem 0 0;">تشمل فقط الفواتير المصدرة بعملة {{ base_currency_name }} ({{ base_currency_code }})</p>
+        </div>
+        <span class="badge badge-primary">{{ base_invoices|length }} فاتورة</span>
+    </div>
+    {% if base_invoices %}
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;padding:0.55rem 0.75rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+        <input type="search" class="form-control cust-tbl-search" data-tbl="base-inv-tbl" placeholder="🔍 ابحث برقم الفاتورة أو التاريخ أو النوع..." style="flex:1;min-width:190px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+        <select class="form-select cust-tbl-filter" data-tbl="base-inv-tbl" style="width:auto;min-width:165px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+            <option value="all">كل التصنيفات</option>
+            <option value="credit">آجل (عليها متبقي)</option>
+            <option value="paid">مدفوعة بالكامل</option>
+            <option value="reserved">فواتير حجز</option>
+            <option value="sale">فواتير بيع</option>
+            <option value="local">بيع محلي</option>
+            <option value="export">تصدير</option>
+        </select>
+        <span class="badge badge-info cust-tbl-count" data-tbl="base-inv-tbl">{{ base_invoices|length }} / {{ base_invoices|length }}</span>
+    </div>
+    <table class="data-table" id="base-inv-tbl">
+        <thead>
+            <tr>
+                <th>رقم الفاتورة</th>
+                <th>التاريخ</th>
+                <th>نوع البيع / السداد</th>
+                <th>الكمية (كجم)</th>
+                <th>الإجمالي ({{ base_currency_code }})</th>
+                <th>المسدد وسجل الدفعات</th>
+                <th>المتبقي</th>
+                <th>الحالة</th>
+                <th>تحديث السداد / روابط</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inv in base_invoices %}
+            <tr data-search="{{ inv.invoice_number|lower }} {{ inv.invoice_date|lower }} {{ inv.sale_type_label|lower }} {{ inv.payment_type_label|lower }}"
+                data-credit="{% if inv.remaining_num > 0 %}1{% else %}0{% endif %}"
+                data-paid="{% if inv.payment_type == 'PAID' or inv.remaining_num <= 0 %}1{% else %}0{% endif %}"
+                data-reserved="{% if inv.invoice_number|slice:':4' == 'حجز-' %}1{% else %}0{% endif %}"
+                data-saletype="{{ inv.sale_type_label }}">
+                <td class="mono"><a href="{{ inv.detail_url }}"><strong>{{ inv.invoice_number }}</strong></a></td>
+                <td dir="ltr" class="mono">{{ inv.invoice_date }}</td>
+                <td>
+                    {{ inv.sale_type_label }}<br>
+                    <span class="badge {% if inv.payment_type == 'PAID' or inv.remaining_num <= 0 %}badge-success{% else %}badge-danger{% endif %}">{{ inv.payment_type_label }}</span>
+                    {% if inv.due_date %}<div class="muted" style="font-size:0.74rem;">استحقاق: {{ inv.due_date }}</div>{% endif %}
+                </td>
+                <td class="mono">{{ inv.ordered_kg }}</td>
+                <td class="mono"><strong>{{ inv.total_amount }}</strong></td>
+                <td class="mono" style="color: #047857;"><strong>{{ inv.paid_amount }}</strong></td>
+                <td class="mono" style="color: {% if inv.remaining_num > 0 %}#dc2626{% else %}#047857{% endif %}; font-weight: 700;">{{ inv.remaining_amount }}</td>
+                <td>
+                    <span class="badge {% if inv.status == 'APPROVED' %}badge-success{% else %}badge-warning{% endif %}">{{ inv.status_label }}</span>
+                </td>
+                <td>
+                    <div class="actions-bar">
+                        {% if inv.status == 'APPROVED' and inv.remaining_num <= 0 %}<span class="badge badge-success" style="font-size:0.72rem;">✓ مسددة</span>{% endif %}
+                        <a href="{{ inv.detail_url }}" class="btn btn-secondary btn-sm">تفاصيل</a>
+                        <a href="{{ inv.print_url }}" target="_blank" class="btn btn-outline btn-sm">طباعة</a>
+                    </div>
+                </td>
+            </tr>
+            {% if inv.status == 'APPROVED' and inv.remaining_num > 0 %}
+            <tr class="cust-pay-row" data-parent-search="{{ inv.invoice_number|lower }} {{ inv.invoice_date|lower }} {{ inv.sale_type_label|lower }} {{ inv.payment_type_label|lower }}">
+                <td colspan="9" style="padding:0.3rem 0.75rem;background:#f8fafc;">
+                    <details>
+                        <summary style="cursor:pointer;font-weight:700;font-size:0.82rem;color:#0284c7;">💳 سداد دفعة على الفاتورة {{ inv.invoice_number }} (المتبقي: {{ inv.remaining_amount }} {{ base_currency_code }})</summary>
+                        <form method="post" action="{{ inv.payment_url }}" class="cust-pay-form" data-rem="{{ inv.remaining_amount }}" style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:end;margin-top:0.5rem;padding:0.55rem;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.path }}">
+                            <input type="hidden" name="paid_amount" value="{{ inv.paid_amount }}">
+                            <div>
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">نوع السداد</label>
+                                <select name="payment_type" class="form-select cust-pay-type" style="width:110px;height:32px;font-size:0.8rem;">
+                                    <option value="CREDIT" {% if inv.payment_type != 'PAID' %}selected{% endif %}>آجل</option>
+                                    <option value="PAID" {% if inv.payment_type == 'PAID' %}selected{% endif %}>مدفوعة</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">دفعة جديدة (+)</label>
+                                <input type="number" step="0.001" min="0.001" max="{{ inv.remaining_amount }}" name="add_installment" placeholder="المبلغ..." class="form-control cust-pay-inst" style="width:125px;height:32px;font-size:0.8rem;">
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">تاريخ التسجيل</label>
+                                <input type="date" name="paid_at" value="{% now 'Y-m-d' %}" class="form-control" style="width:135px;height:32px;font-size:0.78rem;">
+                            </div>
+                            <div style="flex:1;min-width:140px;">
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">ملاحظة (اختياري)</label>
+                                <input type="text" name="payment_notes" placeholder="ملاحظة..." class="form-control" style="height:32px;font-size:0.8rem;">
+                            </div>
+                            <div>
+                                <button type="submit" class="btn btn-teal btn-sm" style="height:32px;">💾 حفظ الدفعة</button>
+                            </div>
+                        </form>
+                    </details>
+                </td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد فواتير بالعملة الأساسية ({{ base_currency_code }}) لهذا العميل.</div>
+    {% endif %}
+</div>
+
+<!-- Section 2: Foreign Currency Invoices (Strictly Separated) -->
+<div class="card table-wrap" style="margin-bottom: 1.25rem; border-right: 4px solid #7c3aed; background: linear-gradient(180deg,#faf5ff 0%,#ffffff 120px);">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title" style="color: #5b21b6;">💱 فواتير العملات الأجنبية (مستقلة)</h2>
+            <p class="muted" style="font-size: 0.82rem; margin: 0.15rem 0 0;">فواتير العملات الأجنبية مفصولة تماماً عن العملة المحلية، مع توضيح سعر الصرف والمعادل</p>
+        </div>
+        <span class="badge badge-warning">{{ foreign_invoices|length }} فاتورة أجنبية</span>
+    </div>
+    {% if foreign_invoices %}
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;padding:0.55rem 0.75rem;background:#faf5ff;border-bottom:1px solid #e9d5ff;">
+        <input type="search" class="form-control cust-tbl-search" data-tbl="foreign-inv-tbl" placeholder="🔍 ابحث برقم الفاتورة أو العملة أو التاريخ..." style="flex:1;min-width:190px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+        <select class="form-select cust-tbl-filter" data-tbl="foreign-inv-tbl" style="width:auto;min-width:165px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+            <option value="all">كل التصنيفات</option>
+            <option value="credit">آجل (عليها متبقي)</option>
+            <option value="paid">مدفوعة بالكامل</option>
+            <option value="reserved">فواتير حجز</option>
+            <option value="sale">فواتير بيع</option>
+        </select>
+        <span class="badge badge-warning cust-tbl-count" data-tbl="foreign-inv-tbl">{{ foreign_invoices|length }} / {{ foreign_invoices|length }}</span>
+    </div>
+    <table class="data-table" id="foreign-inv-tbl">
+        <thead>
+            <tr>
+                <th>رقم الفاتورة</th>
+                <th>التاريخ</th>
+                <th>العملة الأجنبية</th>
+                <th>سعر الصرف</th>
+                <th>الإجمالي (بالعملة)</th>
+                <th>المسدد وسجل الدفعات</th>
+                <th>المتبقي (بالعملة)</th>
+                <th>المعادل ({{ base_currency_code }})</th>
+                <th>الحالة والسداد</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inv in foreign_invoices %}
+            <tr data-search="{{ inv.invoice_number|lower }} {{ inv.invoice_date|lower }} {{ inv.currency_code|lower }} {{ inv.currency_name|lower }}"
+                data-credit="{% if inv.remaining_num > 0 %}1{% else %}0{% endif %}"
+                data-paid="{% if inv.payment_type == 'PAID' or inv.remaining_num <= 0 %}1{% else %}0{% endif %}"
+                data-reserved="{% if inv.invoice_number|slice:':4' == 'حجز-' %}1{% else %}0{% endif %}"
+                data-saletype="{{ inv.sale_type_label }}">
+                <td class="mono"><a href="{{ inv.detail_url }}"><strong>{{ inv.invoice_number }}</strong></a></td>
+                <td dir="ltr" class="mono">{{ inv.invoice_date }}</td>
+                <td>
+                    <span class="badge badge-primary mono">{{ inv.currency_code }}</span>
+                    <div class="muted" style="font-size:0.74rem;">{{ inv.currency_name }}</div>
+                </td>
+                <td class="mono">{{ inv.exchange_rate }}</td>
+                <td class="mono"><strong>{{ inv.total_amount }} {{ inv.currency_code }}</strong></td>
+                <td class="mono" style="color: #047857;"><strong>{{ inv.paid_amount }} {{ inv.currency_code }}</strong></td>
+                <td class="mono" style="color: {% if inv.remaining_num > 0 %}#dc2626{% else %}#047857{% endif %}; font-weight: 700;">{{ inv.remaining_amount }} {{ inv.currency_code }}</td>
+                <td class="mono" style="font-size: 0.8rem;">
+                    إجمالي: {{ inv.base_total_amount }}<br>
+                    <span style="color: #047857;">مسدد: {{ inv.base_paid_amount }}</span><br>
+                    <span style="color: {% if inv.remaining_num > 0 %}#dc2626{% else %}#047857{% endif %};">باقي: {{ inv.base_remaining_amount }}</span>
+                </td>
+                <td>
+                    <div style="margin-bottom:0.25rem;display:flex;gap:0.25rem;flex-wrap:wrap;align-items:center;">
+                        <span class="badge {% if inv.status == 'APPROVED' %}badge-success{% else %}badge-warning{% endif %}">{{ inv.status_label }}</span>
+                        <span class="badge {% if inv.payment_type == 'PAID' or inv.remaining_num <= 0 %}badge-success{% else %}badge-danger{% endif %}">{{ inv.payment_type_label }}</span>
+                    </div>
+                    <div class="actions-bar">
+                        <a href="{{ inv.detail_url }}" class="btn btn-secondary btn-sm">تفاصيل</a>
+                        <a href="{{ inv.print_url }}" target="_blank" class="btn btn-outline btn-sm">طباعة</a>
+                    </div>
+                </td>
+            </tr>
+            {% if inv.status == 'APPROVED' and inv.remaining_num > 0 %}
+            <tr class="cust-pay-row">
+                <td colspan="9" style="padding:0.3rem 0.75rem;background:#faf5ff;">
+                    <details>
+                        <summary style="cursor:pointer;font-weight:700;font-size:0.82rem;color:#6d28d9;">💳 سداد دفعة على الفاتورة {{ inv.invoice_number }} (المتبقي: {{ inv.remaining_amount }} {{ inv.currency_code }})</summary>
+                        <form method="post" action="{{ inv.payment_url }}" class="cust-pay-form" data-rem="{{ inv.remaining_amount }}" style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:end;margin-top:0.5rem;padding:0.55rem;background:#ffffff;border:1px solid #d8b4fe;border-radius:8px;">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.path }}">
+                            <input type="hidden" name="paid_amount" value="{{ inv.paid_amount }}">
+                            <div>
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">نوع السداد</label>
+                                <select name="payment_type" class="form-select cust-pay-type" style="width:110px;height:32px;font-size:0.8rem;">
+                                    <option value="CREDIT" {% if inv.payment_type != 'PAID' %}selected{% endif %}>آجل</option>
+                                    <option value="PAID" {% if inv.payment_type == 'PAID' %}selected{% endif %}>مدفوعة</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">دفعة جديدة (+)</label>
+                                <input type="number" step="0.001" min="0.001" max="{{ inv.remaining_amount }}" name="add_installment" placeholder="المبلغ..." class="form-control cust-pay-inst" style="width:125px;height:32px;font-size:0.8rem;">
+                            </div>
+                            <div>
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">تاريخ التسجيل</label>
+                                <input type="date" name="paid_at" value="{% now 'Y-m-d' %}" class="form-control" style="width:135px;height:32px;font-size:0.78rem;">
+                            </div>
+                            <div style="flex:1;min-width:140px;">
+                                <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">ملاحظة (اختياري)</label>
+                                <input type="text" name="payment_notes" placeholder="ملاحظة..." class="form-control" style="height:32px;font-size:0.8rem;">
+                            </div>
+                            <div>
+                                <button type="submit" class="btn btn-teal btn-sm" style="height:32px;">💾 حفظ ({{ inv.currency_code }})</button>
+                            </div>
+                        </form>
+                    </details>
+                </td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد فواتير بعملات أجنبية لهذا العميل.</div>
+    {% endif %}
+</div>
+
+<!-- Section 3: Separate Payment Logs Table -->
+<div class="card table-wrap" style="margin-bottom: 1.25rem; border-right: 4px solid #0284c7;">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">📜 سجل دفعات السداد المسجلة</h2>
+            <p class="muted" style="font-size: 0.82rem; margin: 0.15rem 0 0;">جدول مستقل يوثق كل دفعة سداد بتواريخها والمبلغ المضاف والمتبقي بعدها</p>
+        </div>
+        <span class="badge badge-info">{{ all_payment_logs|length }} دفعة</span>
+    </div>
+    {% if all_payment_logs %}
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;padding:0.55rem 0.75rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+        <input type="search" class="form-control cust-tbl-search" data-tbl="pay-logs-tbl" placeholder="🔍 ابحث برقم الفاتورة أو التاريخ أو الملاحظة..." style="flex:1;min-width:190px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+        <select class="form-select cust-tbl-filter" data-tbl="pay-logs-tbl" style="width:auto;min-width:155px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+            <option value="all">كل الدفعات</option>
+            <option value="credit">دفعة آجل</option>
+            <option value="paid">سداد كامل (مدفوعة)</option>
+        </select>
+        <span class="badge badge-info cust-tbl-count" data-tbl="pay-logs-tbl">{{ all_payment_logs|length }} / {{ all_payment_logs|length }}</span>
+    </div>
+    <table class="data-table" id="pay-logs-tbl">
+        <thead>
+            <tr>
+                <th>تاريخ ووقت التسجيل</th>
+                <th>رقم الفاتورة</th>
+                <th>العملة</th>
+                <th>المبلغ المسدد (+)</th>
+                <th>إجمالي المسدد بعدها</th>
+                <th>المتبقي بعدها</th>
+                <th>الحالة</th>
+                <th>ملاحظة / المسجّل</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pl in all_payment_logs %}
+            <tr data-search="{{ pl.sales_invoice.invoice_number|lower }} {{ pl.paid_at|date:'Y-m-d H:i' }} {{ pl.notes|lower }} {{ pl.sales_invoice.currency.code|lower }}"
+                data-credit="{% if pl.payment_type != 'PAID' %}1{% else %}0{% endif %}"
+                data-paid="{% if pl.payment_type == 'PAID' %}1{% else %}0{% endif %}">
+                <td dir="ltr" class="mono">{{ pl.paid_at|date:"Y-m-d H:i" }}</td>
+                <td class="mono"><a href="{% url 'sales:invoice_detail' pl.sales_invoice.pk %}"><strong>{{ pl.sales_invoice.invoice_number }}</strong></a></td>
+                <td class="mono">{{ pl.sales_invoice.currency.code }}</td>
+                <td class="mono" style="color:#047857;font-weight:800;">+{{ pl.amount|floatformat:3 }}</td>
+                <td class="mono">{{ pl.total_paid_after|floatformat:3 }}</td>
+                <td class="mono" style="color:{% if pl.remaining_after > 0 %}#dc2626{% else %}#047857{% endif %};font-weight:700;">{{ pl.remaining_after|floatformat:3 }}</td>
+                <td><span class="badge {% if pl.payment_type == 'PAID' %}badge-success{% else %}badge-danger{% endif %}">{{ pl.get_payment_type_display }}</span></td>
+                <td style="font-size:0.78rem;">{{ pl.notes|default:"—" }}{% if pl.created_by %} <span class="muted">({{ pl.created_by.full_name|default:pl.created_by.username }})</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد دفعات سداد مسجلة لهذا العميل بعد.</div>
+    {% endif %}
+</div>
+
+{% if cancelled_invoices %}
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">فواتير ملغاة (سجل تاريخي لا يدخل في الرصيد)</h2>
+        <span class="badge badge-danger">{{ cancelled_invoices|length }}</span>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>رقم الفاتورة</th>
+                <th>التاريخ</th>
+                <th>العملة</th>
+                <th>الإجمالي</th>
+                <th>سبب الإلغاء</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cinv in cancelled_invoices %}
+            <tr>
+                <td class="mono"><a href="{% url 'sales:invoice_detail' cinv.pk %}">{{ cinv.invoice_number }}</a></td>
+                <td dir="ltr" class="mono">{{ cinv.invoice_date|date:"Y-m-d H:i" }}</td>
+                <td class="mono">{{ cinv.currency.code }}</td>
+                <td class="mono">{{ cinv.total_amount }}</td>
+                <td>{{ cinv.cancellation_reason|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endif %}
+
+<script>
+(function () {
+    function applyFilter(tblId) {
+        const tbl = document.getElementById(tblId);
+        if (!tbl) return;
+        const searchInp = document.querySelector('.cust-tbl-search[data-tbl="' + tblId + '"]');
+        const filterSel = document.querySelector('.cust-tbl-filter[data-tbl="' + tblId + '"]');
+        const countEl = document.querySelector('.cust-tbl-count[data-tbl="' + tblId + '"]');
+        const q = searchInp ? searchInp.value.trim().toLowerCase() : "";
+        const cat = filterSel ? filterSel.value : "all";
+        const rows = tbl.querySelectorAll("tbody tr:not(.cust-pay-row)");
+        let vis = 0;
+        rows.forEach(function (tr) {
+            const txt = (tr.getAttribute("data-search") || "").toLowerCase();
+            const isCredit = tr.getAttribute("data-credit") === "1";
+            const isPaid = tr.getAttribute("data-paid") === "1";
+            const isRes = tr.getAttribute("data-reserved") === "1";
+            const st = tr.getAttribute("data-saletype") || "";
+            const okQ = !q || txt.indexOf(q) !== -1;
+            let okC = true;
+            if (cat === "credit") okC = isCredit;
+            else if (cat === "paid") okC = isPaid;
+            else if (cat === "reserved") okC = isRes;
+            else if (cat === "sale") okC = !isRes;
+            else if (cat === "local") okC = st.indexOf("محلي") !== -1;
+            else if (cat === "export") okC = st.indexOf("تصدير") !== -1;
+            const show = okQ && okC;
+            tr.style.display = show ? "" : "none";
+            if (tr.nextElementSibling && tr.nextElementSibling.classList.contains("cust-pay-row")) {
+                tr.nextElementSibling.style.display = show ? "" : "none";
+            }
+            if (show) vis += 1;
+        });
+        if (countEl) countEl.textContent = vis + " / " + rows.length;
+    }
+
+    document.querySelectorAll(".cust-tbl-search").forEach(function (inp) {
+        inp.addEventListener("input", function () { applyFilter(inp.getAttribute("data-tbl")); });
+    });
+    document.querySelectorAll(".cust-tbl-filter").forEach(function (sel) {
+        sel.addEventListener("change", function () { applyFilter(sel.getAttribute("data-tbl")); });
+    });
+
+    document.querySelectorAll(".cust-pay-form").forEach(function (form) {
+        const typeSel = form.querySelector(".cust-pay-type");
+        const instInp = form.querySelector(".cust-pay-inst");
+        const remVal = form.getAttribute("data-rem") || "";
+        if (!typeSel || !instInp) return;
+        const syncLock = function () {
+            if (typeSel.value === "PAID") {
+                instInp.value = remVal;
+                instInp.readOnly = true;
+                instInp.style.background = "#f1f5f9";
+            } else {
+                instInp.readOnly = false;
+                instInp.style.background = "";
+                instInp.value = "";
+            }
+        };
+        typeSel.addEventListener("change", syncLock);
+        syncLock();
+    });
+
+    const caProd = document.getElementById("ca-mi-product");
+    const caDesc = document.getElementById("ca-mi-desc");
+    const caBoxCount = document.getElementById("ca-mi-box-count");
+    const caBoxWeight = document.getElementById("ca-mi-box-weight");
+    const caQty = document.getElementById("ca-mi-qty");
+    const caPrice = document.getElementById("ca-mi-price");
+    const caTot = document.getElementById("ca-mi-total");
+    const caType = document.getElementById("ca-mi-pay-type");
+    const caPaid = document.getElementById("ca-mi-paid");
+    if (caType && caPaid && caTot) {
+        const syncCaLock = function () {
+            if (caType.value === "PAID") {
+                caPaid.value = caTot.value || "0";
+                caPaid.readOnly = true;
+                caPaid.style.background = "#f1f5f9";
+            } else {
+                caPaid.readOnly = false;
+                caPaid.style.background = "";
+            }
+        };
+        const recalcCa = function () {
+            const q = parseFloat(caQty ? caQty.value : "0") || 0;
+            const p = parseFloat(caPrice ? caPrice.value : "0") || 0;
+            if (q > 0 && p > 0) caTot.value = (q * p).toFixed(3);
+            if (caType.value === "PAID") caPaid.value = caTot.value || "0";
+        };
+        if (caProd && caDesc && caPrice) {
+            caProd.addEventListener("change", function () {
+                const opt = caProd.options[caProd.selectedIndex];
+                if (!opt || !opt.value) return;
+                const d = opt.getAttribute("data-desc") || "";
+                const pr = opt.getAttribute("data-price") || "";
+                if (d) caDesc.value = d;
+                if (pr) caPrice.value = pr;
+                recalcCa();
+            });
+        }
+        const syncCaBoxQty = function () {
+            const bx = parseFloat((caBoxCount || {}).value || "0") || 0;
+            const bw = parseFloat((caBoxWeight || {}).value || "55") || 0;
+            if (caQty) {
+                caQty.value = (bx > 0 && bw > 0) ? (bx * bw).toFixed(3) : "0.000";
+                recalcCa();
+            }
+        };
+        if (caBoxCount) caBoxCount.addEventListener("input", syncCaBoxQty);
+        if (caBoxWeight) caBoxWeight.addEventListener("input", syncCaBoxQty);
+        if (caQty) caQty.addEventListener("input", recalcCa);
+        if (caPrice) caPrice.addEventListener("input", recalcCa);
+        caTot.addEventListener("input", function () { if (caType.value === "PAID") caPaid.value = caTot.value || "0"; });
+        caType.addEventListener("change", syncCaLock);
+        syncCaLock();
+    }
+})();
+</script>
+{% endblock %}

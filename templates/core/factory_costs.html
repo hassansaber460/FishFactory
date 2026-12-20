@@ -1,0 +1,389 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}حصر تكاليف وأصول المصنع - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <span class="current">حصر تكاليف وأصول المصنع</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">💰 حصر تكاليف وأصول المصنع (التشغيل والأثاث والخامات)</h1>
+        <p class="page-subtitle">متابعة شاملة لتكاليف الأثاث والمعدات، الفواتير اليومية والشهرية (كهرباء، مياه، وقود، صيانة)، وشراء الصناديق والخامات — مستقلة عن الموارد البشرية</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'core:export_xlsx' 'factory_costs' %}{% if date_from or date_to %}?date_from={{ date_from }}&date_to={{ date_to }}{% endif %}" class="btn btn-teal">📥 تصدير XLSX</a>
+        <button type="button" onclick="window.print()" class="btn btn-secondary">🖨️ طباعة</button>
+    </div>
+</div>
+
+<!-- Graphs (Radial Gauges + Donut + Grouped Columns) -->
+<div id="costs-charts-wrap" style="margin-bottom:1.25rem;"></div>
+
+<!-- Time & Group Filters -->
+<div class="card" style="margin-bottom:1.2rem;padding:0.8rem 1rem;">
+    <form method="get" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:end;">
+        <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">
+            <a href="?period=day" class="btn btn-sm {% if period == 'day' and not date_from %}btn-primary{% else %}btn-secondary{% endif %}">اليوم</a>
+            <a href="?period=month" class="btn btn-sm {% if period == 'month' and not date_from %}btn-primary{% else %}btn-secondary{% endif %}">هذا الشهر</a>
+            <a href="?period=year" class="btn btn-sm {% if period == 'year' and not date_from %}btn-primary{% else %}btn-secondary{% endif %}">هذه السنة</a>
+            <a href="?period=all" class="btn btn-sm {% if period == 'all' and not date_from %}btn-primary{% else %}btn-secondary{% endif %}">الكل</a>
+        </div>
+        <div>
+            <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">المجموعة</label>
+            <select name="group" class="form-select" style="height:32px;font-size:0.8rem;">
+                <option value="all">كل المجموعات</option>
+                {% for gval, glbl in cost_groups %}
+                <option value="{{ gval }}" {% if group_filter == gval %}selected{% endif %}>{{ glbl }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">من تاريخ</label>
+            <input type="date" name="date_from" value="{{ date_from }}" class="form-control" style="height:32px;font-size:0.8rem;">
+        </div>
+        <div>
+            <label class="form-label" style="font-size:0.74rem;margin-bottom:0.15rem;">إلى تاريخ</label>
+            <input type="date" name="date_to" value="{{ date_to }}" class="form-control" style="height:32px;font-size:0.8rem;">
+        </div>
+        <div>
+            <button type="submit" class="btn btn-sm btn-teal" style="height:32px;">تطبيق الفلترة</button>
+            <a href="{% url 'core:factory_costs' %}" class="btn btn-sm btn-secondary" style="height:32px;">إعادة ضبط</a>
+        </div>
+    </form>
+</div>
+
+<!-- Add Category & Add Cost Entry Collapsibles (Vertical) -->
+<div style="display:flex;flex-direction:column;gap:1rem;margin-bottom:1.25rem;">
+    <details class="card" style="border-right:4px solid #0284c7;padding:0;margin:0;">
+        <summary style="cursor:pointer;padding:0.85rem 1.1rem;font-weight:800;font-size:0.95rem;color:#0369a1;">🏷️ إضافة تصنيف تكلفة جديد</summary>
+        <div style="border-top:1px solid #e2e8f0;padding:0.9rem 1rem;background:#f8fafc;">
+            <form method="post" action="{% url 'core:factory_cost_category_create' %}" class="form-grid">
+                {% csrf_token %}
+                <div class="form-group" style="grid-column:1/-1;">
+                    <label class="form-label">اسم التصنيف</label>
+                    <input type="text" name="name" class="form-control" required placeholder="مثال: قطع غيار / زيوت / قرطاسية">
+                </div>
+                <div class="form-group" style="grid-column:1/-1;">
+                    <label class="form-label">المجموعة</label>
+                    <select name="cost_group" class="form-select">
+                        {% for gval, glbl in cost_groups %}
+                        <option value="{{ gval }}">{{ glbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div style="grid-column:1/-1;">
+                    <button type="submit" class="btn btn-teal" style="width:100%;">+ إضافة التصنيف</button>
+                </div>
+            </form>
+        </div>
+    </details>
+
+    <details class="card" open style="border-right:4px solid #0f766e;padding:0;margin:0;">
+        <summary style="cursor:pointer;padding:0.85rem 1.1rem;font-weight:800;font-size:0.95rem;color:#0f766e;">➕ تسجيل تكلفة / فاتورة / شراء أصل أو خامات</summary>
+        <div style="border-top:1px solid #e2e8f0;padding:0.9rem 1rem;background:#f8fafc;">
+            <form method="post" action="{% url 'core:factory_cost_create' %}" class="form-grid" id="fc-create-form">
+                {% csrf_token %}
+                <div class="form-group" style="grid-column:1/-1;">
+                    <label class="form-label">التصنيف (المجموعة)</label>
+                    <select name="category" class="form-select" required>
+                        {% for cat in categories %}
+                        <option value="{{ cat.pk }}">{{ cat.name }} — [{{ cat.get_cost_group_display }}]</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group" style="grid-column:1/-1;">
+                    <label class="form-label">بيان التكلفة / البند</label>
+                    <input type="text" name="title" class="form-control" required placeholder="مثال: فاتورة كهرباء شهر 12 / شراء 500 صندوق / أثاث مكتب">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">الجهة / المورّد</label>
+                    <input type="text" name="vendor_name" class="form-control" placeholder="مثال: شركة الكهرباء / مصنع الصناديق">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">رقم الفاتورة / الإيصال</label>
+                    <input type="text" name="reference_number" class="form-control" dir="ltr" placeholder="اختياري">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">الكمية</label>
+                    <input type="number" step="0.001" min="0.001" name="quantity" id="fc-qty" class="form-control" value="1">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">تكلفة الوحدة</label>
+                    <input type="number" step="0.0001" min="0" name="unit_cost" id="fc-ucost" class="form-control" value="0">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">إجمالي التكلفة ({{ base_code }})</label>
+                    <input type="number" step="0.001" min="0.001" name="amount" id="fc-amount" class="form-control" required placeholder="يحسب تلقائياً أو يدخل يدوياً">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">تاريخ التكلفة</label>
+                    <input type="date" name="incurred_at" class="form-control" value="{% now 'Y-m-d' %}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">حالة السداد</label>
+                    <select name="payment_status" id="fc-pay-status" class="form-select">
+                        <option value="PAID">مدفوعة بالكامل</option>
+                        <option value="CREDIT">آجل / متبقي</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">المبلغ المسدد</label>
+                    <input type="number" step="0.001" min="0" name="paid_amount" id="fc-paid" class="form-control" value="0">
+                </div>
+                <div class="form-group" style="grid-column:1/-1;">
+                    <label class="form-label">ملاحظات</label>
+                    <input type="text" name="notes" class="form-control" placeholder="اختياري">
+                </div>
+                <div style="grid-column:1/-1;">
+                    <button type="submit" class="btn btn-primary" style="width:100%;">💾 حفظ بند التكلفة</button>
+                </div>
+            </form>
+        </div>
+    </details>
+</div>
+
+<!-- Ranked Category Summary Table -->
+<div class="card table-wrap" style="margin-bottom:1.25rem;border-right:4px solid #7c3aed;">
+    <div class="card-header">
+        <h2 class="card-title">📊 تصنيف وحصر التكاليف حسب البند</h2>
+        <span class="badge badge-primary">{{ by_category|length }} تصنيف</span>
+    </div>
+    {% if by_category %}
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;padding:0.55rem 0.75rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+        <input type="search" class="form-control fc-tbl-search" data-tbl="fc-cat-tbl" placeholder="🔍 ابحث باسم التصنيف أو المجموعة..." style="flex:1;min-width:190px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+        <select class="form-select fc-tbl-filter" data-tbl="fc-cat-tbl" style="width:auto;min-width:170px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+            <option value="all">كل المجموعات</option>
+            {% for gval, glbl in cost_groups %}
+            <option value="{{ gval }}">{{ glbl }}</option>
+            {% endfor %}
+        </select>
+        <span class="badge badge-info fc-tbl-count" data-tbl="fc-cat-tbl">{{ by_category|length }} / {{ by_category|length }}</span>
+    </div>
+    <table class="data-table" id="fc-cat-tbl">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>التصنيف</th>
+                <th>المجموعة</th>
+                <th>عدد البنود</th>
+                <th>الإجمالي ({{ base_code }})</th>
+                <th>النسبة %</th>
+                <th>المسدد</th>
+                <th>المتبقي (آجل)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in by_category %}
+            <tr data-search="{{ c.name|lower }} {{ c.group_label|lower }}" data-cat="{{ c.group_key }}">
+                <td class="mono" style="font-weight:800;color:#64748b;">{{ c.rank }}</td>
+                <td><strong>{{ c.name }}</strong></td>
+                <td><span class="badge badge-info">{{ c.group_label }}</span></td>
+                <td class="mono">{{ c.count }}</td>
+                <td class="mono"><strong>{{ c.total }}</strong></td>
+                <td class="mono">{{ c.share_pct }}%</td>
+                <td class="mono" style="color:#047857;">{{ c.paid }}</td>
+                <td class="mono" style="color:{% if c.remaining > 0 %}#dc2626{% else %}#047857{% endif %};font-weight:700;">{{ c.remaining }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد تكاليف مسجلة في الفترة المحددة.</div>
+    {% endif %}
+</div>
+
+<!-- Detailed Costs Ledger Table -->
+<div class="card table-wrap" style="border-right:4px solid #0f766e;">
+    <div class="card-header">
+        <h2 class="card-title">📒 سجل تفاصيل تكاليف وأصول المصنع</h2>
+        <span class="badge badge-info">{{ entries|length }} بند</span>
+    </div>
+    {% if entries %}
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;padding:0.55rem 0.75rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+        <input type="search" class="form-control fc-tbl-search" data-tbl="fc-entries-tbl" placeholder="🔍 ابحث بالبيان أو الجهة أو المرجع أو التصنيف..." style="flex:1;min-width:190px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+        <select class="form-select fc-tbl-filter" data-tbl="fc-entries-tbl" style="width:auto;min-width:170px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+            <option value="all">كل البنود</option>
+            {% for gval, glbl in cost_groups %}
+            <option value="{{ gval }}">{{ glbl }}</option>
+            {% endfor %}
+            <option value="credit">آجل (عليها متبقي)</option>
+            <option value="paid">مدفوعة بالكامل</option>
+        </select>
+        <span class="badge badge-info fc-tbl-count" data-tbl="fc-entries-tbl">{{ entries|length }} / {{ entries|length }}</span>
+    </div>
+    <table class="data-table" id="fc-entries-tbl">
+        <thead>
+            <tr>
+                <th>التاريخ</th>
+                <th>البيان</th>
+                <th>التصنيف / المجموعة</th>
+                <th>الجهة / المرجع</th>
+                <th>الكمية</th>
+                <th>الإجمالي</th>
+                <th>المسدد</th>
+                <th>المتبقي</th>
+                <th>إجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in entries %}
+            <tr data-search="{{ e.title|lower }} {{ e.vendor_name|lower }} {{ e.reference_number|lower }} {{ e.category.name|lower }}"
+                data-cat="{{ e.cost_group }}"
+                data-pay="{% if e.remaining_amount > 0 %}credit{% else %}paid{% endif %}">
+                <td dir="ltr" class="mono">{{ e.incurred_at|date:"Y-m-d" }}</td>
+                <td><strong>{{ e.title }}</strong>{% if e.notes %}<div class="muted" style="font-size:0.74rem;">{{ e.notes }}</div>{% endif %}</td>
+                <td>
+                    <strong>{{ e.category.name }}</strong>
+                    <div class="muted" style="font-size:0.73rem;">{{ e.get_cost_group_display }}</div>
+                </td>
+                <td>{{ e.vendor_name|default:"—" }}{% if e.reference_number %}<div class="muted mono" style="font-size:0.73rem;">{{ e.reference_number }}</div>{% endif %}</td>
+                <td class="mono">{{ e.quantity }}</td>
+                <td class="mono"><strong>{{ e.amount|floatformat:3 }}</strong></td>
+                <td class="mono" style="color:#047857;">{{ e.paid_amount|floatformat:3 }}</td>
+                <td class="mono" style="color:{% if e.remaining_amount > 0 %}#dc2626{% else %}#047857{% endif %};font-weight:700;">{{ e.remaining_amount|floatformat:3 }}</td>
+                <td>
+                    <div style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap;">
+                        {% if e.remaining_amount > 0 %}
+                        <form method="post" action="{% url 'core:factory_cost_settle' e.pk %}" style="display:inline-flex;gap:0.25rem;align-items:center;">
+                            {% csrf_token %}
+                            <input type="number" step="0.001" min="0.001" max="{{ e.remaining_amount|floatformat:3 }}" name="add_amount" value="{{ e.remaining_amount|floatformat:3 }}" class="form-control" style="width:85px;height:28px;font-size:0.75rem;">
+                            <button type="submit" class="btn btn-teal btn-sm">سداد</button>
+                        </form>
+                        {% else %}
+                        <span class="badge badge-success" style="font-size:0.7rem;">✓ مسددة</span>
+                        {% endif %}
+                        <form method="post" action="{% url 'core:factory_cost_delete' e.pk %}" onsubmit="return confirm('تأكيد حذف بند التكلفة؟');" style="display:inline;">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-secondary btn-sm" style="color:#dc2626;">حذف</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد بنود تكاليف مسجلة بعد.</div>
+    {% endif %}
+</div>
+
+<script src="{% static 'js/duqm_charts.js' %}?v=20261218m"></script>
+<script>
+(function () {
+    // 1. Render Graphs
+    const wrap = document.getElementById("costs-charts-wrap");
+    if (wrap && window.DuqmCharts) {
+        const dayTot = Number("{{ day_total|default:0 }}") || 0;
+        const monthTot = Number("{{ month_total|default:0 }}") || 0;
+        const assetsTot = Number("{{ assets_total|default:0 }}") || 0;
+        const grandTot = Number("{{ grand_total|default:0 }}") || 0;
+        const paidPct = Number("{{ paid_pct|default:100 }}") || 0;
+
+        const gaugesHtml = window.DuqmCharts.renderRadialGaugeGrid({
+            cards: [
+                { title: "إجمالي التكاليف (الفترة)", percent: paidPct, centerText: grandTot.toFixed(0), subtitle: "نسبة السداد: " + paidPct + "%", color: "#2563eb" },
+                { title: "تكاليف اليوم", percent: monthTot > 0 ? Math.min(100, Math.round((dayTot / monthTot) * 100)) : (dayTot > 0 ? 100 : 0), centerText: dayTot.toFixed(0), subtitle: "{{ base_code }}", color: "#10b981" },
+                { title: "تكاليف الشهر", percent: grandTot > 0 ? Math.min(100, Math.round((monthTot / grandTot) * 100)) : (monthTot > 0 ? 100 : 0), centerText: monthTot.toFixed(0), subtitle: "{{ base_code }}", color: "#f59e0b" },
+                { title: "الأثاث والأصول", percent: grandTot > 0 ? Math.round((assetsTot / grandTot) * 100) : 0, centerText: assetsTot.toFixed(0), subtitle: "أثاث ومعدات", color: "#8b5cf6" }
+            ]
+        });
+
+        const grpSlices = [
+            {% for g in by_group %}
+            { label: "{{ g.label|escapejs }}", value: Number("{{ g.total }}") || 0, color: "{% if g.key == 'ASSETS' %}#8b5cf6{% elif g.key == 'DAILY' %}#10b981{% elif g.key == 'MONTHLY' %}#f59e0b{% else %}#2563eb{% endif %}" }{% if not forloop.last %},{% endif %}
+            {% endfor %}
+        ];
+        const donutHtml = window.DuqmCharts.renderPieOrDonut({
+            title: "توزيع التكاليف حسب المجموعة",
+            subtitle: "أصول وأثاث / يومي / شهري / خامات وصناديق",
+            isDonut: true,
+            slices: grpSlices
+        });
+
+        const catLabels = [{% for c in by_category|slice:":6" %}"{{ c.name|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+        const catTotals = [{% for c in by_category|slice:":6" %}{{ c.total }}{% if not forloop.last %},{% endif %}{% endfor %}];
+        const catPaids = [{% for c in by_category|slice:":6" %}{{ c.paid }}{% if not forloop.last %},{% endif %}{% endfor %}];
+        const catRems = [{% for c in by_category|slice:":6" %}{{ c.remaining }}{% if not forloop.last %},{% endif %}{% endfor %}];
+
+        const barHtml = catLabels.length ? window.DuqmCharts.renderGroupedColumns({
+            title: "أعلى التصنيفات تكلفة",
+            subtitle: "الإجمالي مقابل المسدد والآجل",
+            yTitle: "التكلفة ({{ base_code }})",
+            categories: catLabels,
+            series: [
+                { name: "الإجمالي", color: "#2563eb", data: catTotals },
+                { name: "المسدد", color: "#10b981", data: catPaids },
+                { name: "المتبقي", color: "#f43f5e", data: catRems }
+            ]
+        }) : "";
+
+        wrap.innerHTML = gaugesHtml + '<div class="duqm-charts-2col" style="margin-top:0.75rem;">' + donutHtml + barHtml + '</div>';
+    }
+
+    // 2. Auto-calc amount & lock paid_amount when PAID
+    const qtyEl = document.getElementById("fc-qty");
+    const ucostEl = document.getElementById("fc-ucost");
+    const amtEl = document.getElementById("fc-amount");
+    const pStatEl = document.getElementById("fc-pay-status");
+    const paidEl = document.getElementById("fc-paid");
+
+    function syncPaidLock() {
+        if (!pStatEl || !paidEl || !amtEl) return;
+        if (pStatEl.value === "PAID") {
+            paidEl.value = amtEl.value || "0";
+            paidEl.readOnly = true;
+            paidEl.style.background = "#f1f5f9";
+        } else {
+            paidEl.readOnly = false;
+            paidEl.style.background = "";
+        }
+    }
+    function recalcAmt() {
+        const q = parseFloat(qtyEl ? qtyEl.value : "0") || 0;
+        const u = parseFloat(ucostEl ? ucostEl.value : "0") || 0;
+        if (q > 0 && u > 0 && amtEl) amtEl.value = (q * u).toFixed(3);
+        syncPaidLock();
+    }
+    if (qtyEl) qtyEl.addEventListener("input", recalcAmt);
+    if (ucostEl) ucostEl.addEventListener("input", recalcAmt);
+    if (amtEl) amtEl.addEventListener("input", syncPaidLock);
+    if (pStatEl) pStatEl.addEventListener("change", syncPaidLock);
+    syncPaidLock();
+
+    // 3. Table Search & Filter
+    function applyFilter(tblId) {
+        const tbl = document.getElementById(tblId);
+        if (!tbl) return;
+        const s = document.querySelector('.fc-tbl-search[data-tbl="' + tblId + '"]');
+        const f = document.querySelector('.fc-tbl-filter[data-tbl="' + tblId + '"]');
+        const c = document.querySelector('.fc-tbl-count[data-tbl="' + tblId + '"]');
+        const q = s ? s.value.trim().toLowerCase() : "";
+        const cat = f ? f.value : "all";
+        const rows = tbl.querySelectorAll("tbody tr");
+        let vis = 0;
+        rows.forEach(function (tr) {
+            const txt = (tr.getAttribute("data-search") || "").toLowerCase();
+            const rCat = tr.getAttribute("data-cat") || "";
+            const rPay = tr.getAttribute("data-pay") || "";
+            const okC = cat === "all" || rCat === cat || rPay === cat;
+            const show = (!q || txt.indexOf(q) !== -1) && okC;
+            tr.style.display = show ? "" : "none";
+            if (show) vis += 1;
+        });
+        if (c) c.textContent = vis + " / " + rows.length;
+    }
+    document.querySelectorAll(".fc-tbl-search").forEach(function (el) {
+        el.addEventListener("input", function () { applyFilter(el.getAttribute("data-tbl")); });
+    });
+    document.querySelectorAll(".fc-tbl-filter").forEach(function (el) {
+        el.addEventListener("change", function () { applyFilter(el.getAttribute("data-tbl")); });
+    });
+})();
+</script>
+{% endblock %}

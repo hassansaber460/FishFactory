@@ -11,6 +11,7 @@ from sales.models import (
     DeliveryTerm,
     ExpenseType,
     InvoiceStatus,
+    PaymentType,
     SaleType,
     SalesAdditionalExpense,
     SalesInvoice,
@@ -113,6 +114,116 @@ def resolve_exchange_rate(currency: Currency, *, at_dt=None) -> Decimal | None:
     return None
 
 
+def resolve_exchange_rate_info(currency: Currency, *, at_dt=None) -> dict:
+    """
+    Resolve conversion rate against the base currency along with its last-updated
+    timestamp and whether that update matches today's local date.
+    """
+    base = Currency.objects.filter(is_base_currency=True).first()
+    base_code = base.code if base is not None else ""
+    base_name = base.name if base is not None else ""
+    today_local = timezone.localdate()
+
+    if currency is None:
+        return {
+            "rate": None,
+            "updated_date": "",
+            "updated_datetime": "",
+            "is_today": False,
+            "is_base": False,
+            "base_currency_code": base_code,
+            "base_currency_name": base_name,
+        }
+    if currency.is_base_currency:
+        return {
+            "rate": Decimal("1.0000000000"),
+            "updated_date": today_local.strftime("%Y-%m-%d"),
+            "updated_datetime": timezone.localtime().strftime("%Y-%m-%d %H:%M"),
+            "is_today": True,
+            "is_base": True,
+            "base_currency_code": base_code,
+            "base_currency_name": base_name,
+        }
+
+    if base is None:
+        return {
+            "rate": None,
+            "updated_date": "",
+            "updated_datetime": "",
+            "is_today": False,
+            "is_base": False,
+            "base_currency_code": "",
+            "base_currency_name": "",
+        }
+
+    ref_dt = at_dt or timezone.now()
+    direct = (
+        ExchangeRate.objects.filter(
+            from_currency=currency,
+            to_currency=base,
+            effective_at__lte=ref_dt,
+        )
+        .order_by("-effective_at", "-id")
+        .first()
+    )
+    if direct is None:
+        direct = (
+            ExchangeRate.objects.filter(from_currency=currency, to_currency=base)
+            .order_by("-effective_at", "-id")
+            .first()
+        )
+    if direct is not None:
+        eff_local = timezone.localtime(direct.effective_at)
+        return {
+            "rate": direct.rate.quantize(Decimal("0.0000000001")),
+            "updated_date": eff_local.strftime("%Y-%m-%d"),
+            "updated_datetime": eff_local.strftime("%Y-%m-%d %H:%M"),
+            "is_today": eff_local.date() == today_local,
+            "is_base": False,
+            "base_currency_code": base_code,
+            "base_currency_name": base_name,
+        }
+
+    inverse = (
+        ExchangeRate.objects.filter(
+            from_currency=base,
+            to_currency=currency,
+            effective_at__lte=ref_dt,
+        )
+        .order_by("-effective_at", "-id")
+        .first()
+    )
+    if inverse is None:
+        inverse = (
+            ExchangeRate.objects.filter(from_currency=base, to_currency=currency)
+            .order_by("-effective_at", "-id")
+            .first()
+        )
+    if inverse is not None and inverse.rate > Decimal("0"):
+        eff_local = timezone.localtime(inverse.effective_at)
+        return {
+            "rate": (Decimal("1") / inverse.rate).quantize(
+                Decimal("0.0000000001"), rounding=ROUND_HALF_UP
+            ),
+            "updated_date": eff_local.strftime("%Y-%m-%d"),
+            "updated_datetime": eff_local.strftime("%Y-%m-%d %H:%M"),
+            "is_today": eff_local.date() == today_local,
+            "is_base": False,
+            "base_currency_code": base_code,
+            "base_currency_name": base_name,
+        }
+
+    return {
+        "rate": None,
+        "updated_date": "",
+        "updated_datetime": "",
+        "is_today": False,
+        "is_base": False,
+        "base_currency_code": base_code,
+        "base_currency_name": base_name,
+    }
+
+
 def _validate_and_normalize_exchange_rate(currency: Currency, exchange_rate, *, invoice_date) -> Decimal:
     if currency.is_base_currency:
         if exchange_rate in (None, ""):
@@ -213,15 +324,57 @@ def _recalculate_invoice_totals_in_tx(invoice: SalesInvoice) -> SalesInvoice:
     invoice.subtotal_amount = subtotal
     invoice.additional_expense_total = expense_total
     invoice.total_amount = total
+    if invoice.payment_type == PaymentType.PAID:
+        invoice.paid_amount = total
+    elif invoice.paid_amount is None or invoice.paid_amount < Decimal("0"):
+        invoice.paid_amount = _round_currency_amount(Decimal("0"), invoice.currency)
+    elif invoice.paid_amount > total:
+        invoice.paid_amount = total
+    else:
+        invoice.paid_amount = _round_currency_amount(invoice.paid_amount, invoice.currency)
     invoice.full_clean()
     invoice.save()
     return invoice
 
 
+def _normalize_payment_values(
+    payment_type: str,
+    paid_amount,
+    *,
+    total_amount: Decimal,
+    currency: Currency,
+) -> tuple[str, Decimal]:
+    ptype = (payment_type or PaymentType.CREDIT).strip()
+    if ptype not in PaymentType.values:
+        raise SalesValidationError("نوع السداد غير صالح.", field="payment_type")
+    if ptype == PaymentType.PAID:
+        return ptype, _round_currency_amount(total_amount, currency)
+
+    if paid_amount in (None, ""):
+        paid_dec = _round_currency_amount(Decimal("0"), currency)
+    else:
+        paid_raw = _parse_decimal(
+            paid_amount,
+            "paid_amount",
+            "المبلغ المسدد",
+            max_decimals=Currency.MAX_DECIMAL_PLACES,
+            allow_zero=True,
+        )
+        paid_dec = _round_currency_amount(paid_raw, currency)
+    if paid_dec > total_amount:
+        raise SalesValidationError(
+            f"المبلغ المسدد ({paid_dec}) لا يمكن أن يتجاوز إجمالي الفاتورة ({total_amount}).",
+            field="paid_amount",
+        )
+    return ptype, paid_dec
+
+
 # ---------------------------------------------------------------------------
 # ExpenseType
 # ---------------------------------------------------------------------------
-def create_expense_type(*, code: str, name_ar: str, is_active: bool = True) -> ExpenseType:
+def create_expense_type(
+    *, code: str, name_ar: str, default_unit_price=Decimal("0"), is_active: bool = True
+) -> ExpenseType:
     def _tx():
         normalized_code = (code or "").strip()
         normalized_name = (name_ar or "").strip()
@@ -231,10 +384,14 @@ def create_expense_type(*, code: str, name_ar: str, is_active: bool = True) -> E
             raise SalesValidationError("الاسم بالعربية مطلوب.", field="name_ar")
         if ExpenseType.objects.filter(code=normalized_code).exists():
             raise SalesValidationError("يوجد نوع مصروف مسجل بنفس الرمز بالفعل.", field="code")
+        price_val = Decimal(str(default_unit_price if default_unit_price not in (None, "") else "0"))
+        if price_val < Decimal("0"):
+            raise SalesValidationError("السعر الافتراضي لا يمكن أن يكون سالباً.", field="default_unit_price")
 
         exp = ExpenseType(
             code=normalized_code,
             name_ar=normalized_name,
+            default_unit_price=price_val,
             is_active=bool(is_active),
         )
         try:
@@ -248,7 +405,7 @@ def create_expense_type(*, code: str, name_ar: str, is_active: bool = True) -> E
 
 
 def update_expense_type(
-    expense_type: ExpenseType, *, code: str, name_ar: str, is_active: bool = True
+    expense_type: ExpenseType, *, code: str, name_ar: str, default_unit_price=None, is_active: bool = True
 ) -> ExpenseType:
     def _tx():
         current = ExpenseType.objects.get(pk=expense_type.pk)
@@ -263,6 +420,11 @@ def update_expense_type(
 
         current.code = normalized_code
         current.name_ar = normalized_name
+        if default_unit_price is not None:
+            price_val = Decimal(str(default_unit_price if default_unit_price != "" else "0"))
+            if price_val < Decimal("0"):
+                raise SalesValidationError("السعر الافتراضي لا يمكن أن يكون سالباً.", field="default_unit_price")
+            current.default_unit_price = price_val
         current.is_active = bool(is_active)
         try:
             current.full_clean()
@@ -517,6 +679,8 @@ def create_sales_invoice(
     invoice_date,
     due_date=None,
     exchange_rate=None,
+    payment_type: str = PaymentType.CREDIT,
+    paid_amount=Decimal("0"),
     destination_country: str | None = None,
     container_number: str | None = None,
     incoterm: str | None = None,
@@ -542,6 +706,12 @@ def create_sales_invoice(
         rate = _validate_and_normalize_exchange_rate(currency, exchange_rate, invoice_date=invoice_date)
 
         zero_amount = _round_currency_amount(Decimal("0"), currency)
+        ptype, norm_paid = _normalize_payment_values(
+            payment_type,
+            paid_amount,
+            total_amount=zero_amount,
+            currency=currency,
+        )
         invoice = SalesInvoice(
             invoice_number=number,
             customer=customer,
@@ -551,6 +721,8 @@ def create_sales_invoice(
             due_date=due_date,
             exchange_rate=rate,
             status=InvoiceStatus.DRAFT,
+            payment_type=ptype,
+            paid_amount=norm_paid,
             destination_country=(destination_country or "").strip() or None,
             container_number=(container_number or "").strip() or None,
             incoterm=(incoterm or "").strip().upper() or None,
@@ -584,6 +756,8 @@ def update_sales_invoice(
     invoice_date,
     due_date=None,
     exchange_rate=None,
+    payment_type: str = PaymentType.CREDIT,
+    paid_amount=Decimal("0"),
     destination_country: str | None = None,
     container_number: str | None = None,
     incoterm: str | None = None,
@@ -636,6 +810,14 @@ def update_sales_invoice(
         current.invoice_date = invoice_date
         current.due_date = due_date
         current.exchange_rate = rate
+        ptype, norm_paid = _normalize_payment_values(
+            payment_type,
+            paid_amount,
+            total_amount=current.total_amount,
+            currency=currency,
+        )
+        current.payment_type = ptype
+        current.paid_amount = norm_paid
         current.destination_country = (destination_country or "").strip() or None
         current.container_number = (container_number or "").strip() or None
         current.incoterm = (incoterm or "").strip().upper() or None
@@ -751,6 +933,153 @@ def cancel_sales_invoice(invoice: SalesInvoice, *, notes: str | None = None) -> 
     return run_in_immediate_tx(_tx)
 
 
+def update_invoice_payment(
+    invoice: SalesInvoice,
+    *,
+    payment_type: str,
+    paid_amount=None,
+    add_installment=None,
+    paid_at=None,
+    notes: str = "",
+    recorded_by=None,
+) -> SalesInvoice:
+    """Update payment type (PAID vs CREDIT) and paid_amount for a non-cancelled SalesInvoice, logging dated payment entries."""
+    def _tx():
+        from sales.models import SalesInvoicePayment
+
+        current = SalesInvoice.objects.select_related("currency").get(pk=invoice.pk)
+        if current.status == InvoiceStatus.CANCELLED:
+            raise SalesValidationError("لا يمكن تعديل سداد فاتورة بيع ملغاة.")
+        _recalculate_invoice_totals_in_tx(current)
+        old_paid = current.paid_amount or Decimal("0.0000")
+        eff_paid_input = paid_amount
+        if add_installment not in (None, ""):
+            try:
+                inst_val = Decimal(str(add_installment))
+            except Exception as exc:
+                raise SalesValidationError("صيغة مبلغ الدفعة غير صالحة.", field="paid_amount") from exc
+            if inst_val <= 0:
+                raise SalesValidationError("مبلغ الدفعة المضافة يجب أن يكون أكبر من صفر.", field="paid_amount")
+            eff_paid_input = old_paid + inst_val
+
+        ptype, norm_paid = _normalize_payment_values(
+            payment_type,
+            eff_paid_input,
+            total_amount=current.total_amount,
+            currency=current.currency,
+        )
+        current.payment_type = ptype
+        current.paid_amount = norm_paid
+        try:
+            current.full_clean()
+            current.save()
+        except IntegrityError as exc:
+            raise SalesValidationError("تعذر حفظ بيانات السداد بسبب تعارض مع قيود قاعدة البيانات.") from exc
+
+        delta = (norm_paid - old_paid).quantize(Decimal("0.0001"))
+        if delta != Decimal("0.0000"):
+            rem_after = max(current.total_amount - norm_paid, Decimal("0.0000")).quantize(Decimal("0.0001"))
+            SalesInvoicePayment.objects.create(
+                sales_invoice=current,
+                amount=delta,
+                total_paid_after=norm_paid,
+                remaining_after=rem_after,
+                payment_type=ptype,
+                paid_at=paid_at or timezone.now(),
+                notes=(notes or "").strip()[:255],
+                created_by=recorded_by,
+            )
+        return current
+
+    return run_in_immediate_tx(_tx)
+
+
+def distribute_customer_payment(
+    customer,
+    *,
+    currency_code: str,
+    amount,
+    paid_at=None,
+    notes: str = "",
+    recorded_by=None,
+) -> list[dict]:
+    """Distribute a lump-sum payment across a customer's open APPROVED invoices in FIFO order."""
+    from sales.models import SalesInvoicePayment
+
+    try:
+        total_to_apply = Decimal(str(amount)).quantize(Decimal("0.0001"))
+    except Exception as exc:
+        raise SalesValidationError("صيغة المبلغ المدفوع غير صالحة.") from exc
+    if total_to_apply <= 0:
+        raise SalesValidationError("يجب أن يكون المبلغ المدفوع أكبر من صفر.")
+
+    eff_paid_at = paid_at or timezone.now()
+    eff_notes = (notes or "").strip()
+
+    def _tx():
+        open_invoices = list(
+            SalesInvoice.objects.select_related("currency")
+            .filter(
+                customer=customer,
+                status=InvoiceStatus.APPROVED,
+                currency__code=currency_code,
+            )
+            .order_by("invoice_date", "id")
+        )
+        candidates = []
+        total_rem = Decimal("0.0000")
+        for inv in open_invoices:
+            _recalculate_invoice_totals_in_tx(inv)
+            rem = (inv.total_amount - inv.paid_amount).quantize(Decimal("0.0001"))
+            if rem > Decimal("0.0000"):
+                candidates.append((inv, rem))
+                total_rem += rem
+
+        if not candidates:
+            raise SalesValidationError(f"لا توجد فواتير آجلة مفتوحة بعملة {currency_code} لهذا العميل.")
+        if total_to_apply > total_rem:
+            raise SalesValidationError(
+                f"المبلغ المدخل ({total_to_apply.quantize(Decimal('0.001'))}) أكبر من إجمالي المتبقي على العميل بعملة {currency_code} ({total_rem.quantize(Decimal('0.001'))})."
+            )
+
+        left = total_to_apply
+        allocations = []
+        for inv, rem in candidates:
+            if left <= Decimal("0.0000"):
+                break
+            apply_amt = min(left, rem).quantize(Decimal("0.0001"))
+            new_paid = (inv.paid_amount + apply_amt).quantize(Decimal("0.0001"))
+            new_rem = max(inv.total_amount - new_paid, Decimal("0.0000")).quantize(Decimal("0.0001"))
+            new_ptype = PaymentType.PAID if new_rem <= Decimal("0.0000") else PaymentType.CREDIT
+
+            inv.paid_amount = new_paid
+            inv.payment_type = new_ptype
+            inv.full_clean()
+            inv.save()
+
+            SalesInvoicePayment.objects.create(
+                sales_invoice=inv,
+                amount=apply_amt,
+                total_paid_after=new_paid,
+                remaining_after=new_rem,
+                payment_type=new_ptype,
+                paid_at=eff_paid_at,
+                notes=(eff_notes or "توزيع تلقائي على الفواتير")[:255],
+                created_by=recorded_by,
+            )
+            allocations.append(
+                {
+                    "invoice_number": inv.invoice_number,
+                    "applied": apply_amt.quantize(Decimal("0.001")),
+                    "remaining_after": new_rem.quantize(Decimal("0.001")),
+                }
+            )
+            left = (left - apply_amt).quantize(Decimal("0.0001"))
+        return allocations
+
+    return run_in_immediate_tx(_tx)
+
+
 # ---------------------------------------------------------------------------
 # SalesInvoiceItem
 # ---------------------------------------------------------------------------
@@ -767,12 +1096,12 @@ def _validate_item_availability(
     if stock_lot is not None:
         if stock_lot.product_id != product.pk:
             raise SalesValidationError(
-                "اللوط المحدد لا ينتمي إلى نفس المنتج المختار في البند.",
+                "البالتة المحدد لا ينتمي إلى نفس المنتج المختار في البند.",
                 field="stock_lot",
             )
         if stock_lot.status != StockLotStatus.AVAILABLE:
             raise SalesValidationError(
-                "لا يمكن البيع من لوط مخزون غير متاح (محجوز أو محظور).",
+                "لا يمكن البيع من بالتة مخزون غير متاح (محجوز أو محظور).",
                 field="stock_lot",
             )
 
@@ -806,7 +1135,7 @@ def _validate_item_availability(
         )
         if qty > lot_net:
             raise SalesValidationError(
-                f"الكمية المطلوبة ({qty} كجم) تتجاوز الصافي المتاح في اللوط/الثلاجة المحددة ({lot_net} كجم).",
+                f"الكمية المطلوبة ({qty} كجم) تتجاوز الصافي المتاح في البالتة/الثلاجة المحددة ({lot_net} كجم).",
                 field="quantity",
             )
     elif storage_location is not None:

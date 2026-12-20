@@ -10,9 +10,15 @@ class CustomerType(models.TextChoices):
     EXPORT = "EXPORT", "تصدير"
 
 
+class CustomerSegment(models.TextChoices):
+    GENERAL = "GENERAL", "عملاء المبيعات (محلي / دولي)"
+    WASTE_BUYER = "WASTE_BUYER", "شركات الهارس"
+    FREEZING_CO = "FREEZING_CO", "شركات التجميد"
+
+
 class SupplierSourceType(models.TextChoices):
-    SUPPLIER = "SUPPLIER", "مورّد"
-    FISHING_TRIP = "FISHING_TRIP", "رحلة صيد"
+    FISHING_TRIP = "FISHING_TRIP", "سيارات الحج سعيد الغلاني"
+    SUPPLIER = "SUPPLIER", "مورّد من الخارج"
 
 
 class Customer(models.Model):
@@ -21,6 +27,12 @@ class Customer(models.Model):
     name = models.CharField(verbose_name="الاسم", max_length=200)
     customer_type = models.CharField(
         verbose_name="نوع العميل", max_length=10, choices=CustomerType.choices
+    )
+    customer_segment = models.CharField(
+        verbose_name="تصنيف العميل",
+        max_length=20,
+        choices=CustomerSegment.choices,
+        default=CustomerSegment.GENERAL,
     )
     country = models.CharField(verbose_name="الدولة", max_length=100, null=True, blank=True)
     default_currency = models.ForeignKey(

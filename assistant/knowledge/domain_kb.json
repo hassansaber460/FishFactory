@@ -1,0 +1,212 @@
+{
+  "schema_version": "1.0.0",
+  "system": "FishFactory ERP (أسماك الدقم الطيبة | DUQM GOOD FISH LLC)",
+  "timezone": "Asia/Muscat",
+  "domains": [
+    {
+      "id": "inventory",
+      "title_ar": "المخزون والأرصدة والبالتات",
+      "title_en": "Inventory, Balances & Pallets",
+      "apps_models": ["inventory.StockLot", "inventory.StockLotBox", "inventory.StockBalance", "inventory.StockMovement"],
+      "supported": true,
+      "keywords": ["مخزون", "رصيد", "بالته", "بالتات", "لوط", "متاح", "محجور", "محظور", "حركه مخزون", "inventory", "stock", "pallet", "lot", "available", "quarantine", "blocked"],
+      "terminology_distinctions": [
+        "البالتة (StockLot) هي وحدة التتبع المخزنية الناتجة عن دفعة إنتاج واحدة، وليست هي الكرتونة/الصندوق (StockLotBox).",
+        "إجمالي المخزون الفعلي هو مجموع StockBalance.quantity_on_hand > 0 بكل الحالات.",
+        "المتاح للبيع (AVAILABLE) يختلف عن الصافي الحر للبيع: الصافي الحر = الرصيد AVAILABLE مطروحاً منه الكميات غير المصروفة على فواتير البيع المعتمدة (APPROVED).",
+        "تحت الحجر (QUARANTINE) والمحظور (BLOCKED) كميات موجودة في المخزن لكن غير مسموح بصرفها للبيع."
+      ],
+      "business_rules": [
+        "لا يُسمح بصرف أي كمية من بالتة إلا إذا كانت حالتها AVAILABLE.",
+        "حركات المخزون (StockMovement) سجل غير قابل للحذف (append-only) ويتم التصحيح عبر حركات عكسية (REVERSAL).",
+        "يمنع النظام الرصيد السالب في مواقع التخزين."
+      ],
+      "permissions": "متاح للمديرين والمشرفين (manager_required)."
+    },
+    {
+      "id": "cold_storage",
+      "title_ar": "الفريزرات والثلاجات وغرف التبريد",
+      "title_en": "Freezers, Cold Rooms & Storage Locations",
+      "apps_models": ["catalog.StorageLocation", "inventory.LocationType", "inventory.StockBalance"],
+      "supported": true,
+      "keywords": ["تلاجه", "تلاجات", "ثلاجه", "ثلاجات", "فريزر", "فريزرات", "غرفه تبريد", "غرف تبريد", "موقع تخزين", "سعه", "اشغال", "freezer", "cold room", "cold storage", "refrigerator", "storage location"],
+      "terminology_distinctions": [
+        "الثلاجة/الفريزر/غرفة التبريد تشير إلى StorageLocation بأنواع FREEZER/COLD_ROOM/ROW/RACK/SHELF/POSITION.",
+        "تقرير التلاجات والفريزرات يرتبط فعلياً في النظام بالتصنيف ReportCategory.INVENTORY (الفريزرات والمخزون)."
+      ],
+      "business_rules": [
+        "يمكن تتبع الرصيد داخل كل موقع تخزين من خلال StockBalance.",
+        "مواقع التخزين يمكن ربطها بهيكل هرمي (parent) لعرض التبريد 3D والإشغال.",
+        "إذا لم تكن سعة قصوى (capacity) محددة لموقع، لا يصح اختراع نسبة إشغال افتراضية."
+      ],
+      "permissions": "متاح للمديرين والمشرفين."
+    },
+    {
+      "id": "receiving_quality",
+      "title_ar": "الاستلام وفحص الجودة",
+      "title_en": "Receiving & Quality Inspection",
+      "apps_models": ["receiving.ReceivingBatch", "receiving.QualityInspection", "receiving.QualityInspectionItem", "receiving.ReceivingInvoice"],
+      "supported": true,
+      "keywords": ["استلام", "مستلم", "توريد", "شحنه", "جوده", "فحص", "فرز", "مقبول", "مرفوض", "هالك", "تالف", "receiving", "quality", "inspection", "accepted", "rejected", "waste"],
+      "terminology_distinctions": [
+        "دفعة الاستلام (ReceivingBatch) تمثل شحنة سمك واصلة من مورّد أو رحلة صيد.",
+        "فحص الجودة (QualityInspectionItem) يفصل الكمية المستلمة إلى: مقبول (accepted_quantity) ومرفوض (rejected_quantity) وهالك (waste_quantity).",
+        "فاتورة الاستلام (ReceivingInvoice) تخص المورّد وليست فاتورة بيع للعميل."
+      ],
+      "business_rules": [
+        "حذف دفعة استلام يؤثر على سجلات الفحص والمخزون المرتبطة بها إن لم تُمنع بقيد حماية.",
+        "الكمية المقبولة في الجودة هي الأساس للتحويل إلى الإنتاج والتجميد.",
+        "المرفوض أو الهالك يُسجّل منفصلاً ولا يدخل كمخزون صالح للبيع."
+      ],
+      "permissions": "متاح للمديرين؛ التعديل والإنشاء يتم من خلال شاشات /receiving/ فقط (المساعد للقراءة فقط)."
+    },
+    {
+      "id": "production",
+      "title_ar": "الإنتاج والتجميد والتشغيلات",
+      "title_en": "Production, Freezing & Batches",
+      "apps_models": ["inventory.ProductionBatch", "inventory.ProductionBatchInput", "inventory.StockLot"],
+      "supported": true,
+      "keywords": ["انتاج", "تجميد", "تشغيله", "دفعه انتاج", "تعبئه", "استهلاك", "هالك انتاج", "الغاء دفعه", "production", "batch", "freezing", "packing", "consumption"],
+      "terminology_distinctions": [
+        "دفعة الإنتاج (ProductionBatch) تستهلك مدخلات من الجودة/الاستلام (ProductionBatchInput) وتنتج بالتات (StockLot).",
+        "التشغيلة المكتملة (COMPLETED) يتم قفلها لمنع تعديلها بعد الترحيل إلى المخزون."
+      ],
+      "business_rules": [
+        "استهلاك الإنتاج يخصم من الكميات المتاحة للإدخال ويولّد بالتات StockLot جديدة مع حركات مخزون.",
+        "إلغاء دفعة إنتاج يغيّر حالتها إلى CANCELLED وتُستثنى من إجماليات الإنتاج الفعلي.",
+        "المساعد لا ينفذ إنشاء أو تعديل أو إلغاء دفعات الإنتاج؛ يوجه المستخدم للشاشة المختصة."
+      ],
+      "permissions": "متاح للمديرين عبر /inventory/."
+    },
+    {
+      "id": "reservations",
+      "title_ar": "حجوزات العملاء وتخصيص المخزون",
+      "title_en": "Customer Stock Reservations & Allocations",
+      "apps_models": ["sales.SalesInvoice", "sales.SalesInvoiceItem"],
+      "supported": true,
+      "keywords": ["حجز", "حجوزات", "محجوز", "بالتات محجوزه", "تخصيص مخزون", "قبل الصرف", "فاتوره مبدئيه", "proforma", "reservation", "reserved", "allocation"],
+      "terminology_distinctions": [
+        "حجز الكميات/البالتات للعملاء يُمثَّل فعلياً في FishFactory عبر فواتير البيع المعتمدة (APPROVED) التي لم تُصرف بنودها بالكامل بعد من المخزون.",
+        "لا يوجد حالياً في النظام موديل مستقل باسم Proforma Invoice (فاتورة مبدئية) — تُستخدم مسودات فواتير البيع (DRAFT) كبديل تشغيلي.",
+        "لا تخلط أبداً بين فواتير الحجز (الكميات المحجوزة قبل الصرف) وبين فواتير المبيعات المصروفة أو المسودات."
+      ],
+      "business_rules": [
+        "الكمية المحجوزة لبند فاتورة معتمدة = it.quantity - sum(stock_movements.quantity).",
+        "الفاتورة المعتمدة (APPROVED) غير المصروفة تقلل الصافي الحر للبيع دون خصم الرصيد الفعلي حتى يتم الصرف (SALE_ISSUE)."
+      ],
+      "permissions": "متاح للمديرين عبر /sales/."
+    },
+    {
+      "id": "sales_customers",
+      "title_ar": "المبيعات والفواتير والعملاء",
+      "title_en": "Sales, Invoices & Customers",
+      "apps_models": ["sales.SalesInvoice", "sales.SalesInvoiceItem", "sales.ManualCompanyInvoice", "sales.ManualCompanyInvoiceItem", "parties.Customer"],
+      "supported": true,
+      "keywords": ["مبيعات", "بيع", "فاتوره", "فواتير", "عميل", "عملاء", "تصدير", "محلي", "دولي", "اجل", "مسدد", "متبقي", "هارس", "شركات التجميد", "sales", "invoice", "customer", "credit", "unpaid"],
+      "terminology_distinctions": [
+        "عملاء المبيعات (GENERAL — محلي/دولي) يسحبون من الثلاجات عبر SalesInvoice.",
+        "شركات الهارس (WASTE_BUYER) تشتري السمك الهالك عبر فواتير يدوية ManualCompanyInvoice لا تخصم من الثلاجات.",
+        "شركات التجميد (FREEZING_CO) تشتري السمك من البحر مباشرة عبر فواتير يدوية ManualCompanyInvoice منفصلة عن الثلاجات.",
+        "يجب احترام اختلاف العملات (OMR/USD/...) وعدم جمع مبالغ بعملات مختلفة بدون الإشارة للعملة."
+      ],
+      "business_rules": [
+        "المبلغ المتبقي = total_amount - paid_amount.",
+        "الفاتورة المدفوعة بالكامل تُقفل ضد تعديل السداد الخاطئ.",
+        "تدعم الفواتير اليدوية حساب الكمية من عدد الصناديق × وزن الصندوق (الافتراضي 55 كجم)."
+      ],
+      "permissions": "متاح للمديرين عبر /sales/ و/parties/."
+    },
+    {
+      "id": "suppliers",
+      "title_ar": "الموردون ورحلات الصيد",
+      "title_en": "Suppliers & Fishing Trips",
+      "apps_models": ["parties.Supplier", "parties.SupplierSourceType"],
+      "supported": true,
+      "keywords": ["مورد", "موردين", "سيارات الحج سعيد", "مورد خارجي", "رحله صيد", "supplier", "vendor", "fishing trip"],
+      "terminology_distinctions": [
+        "ينقسم الموردون في SupplierSourceType إلى: سيارات الحج سعيد الغلاني (FISHING_TRIP) ومورّد من الخارج (SUPPLIER)."
+      ],
+      "business_rules": ["يتم عرض الموردين ونوع مصدرهم وتصنيفهم داخل شاشات التوريدات."],
+      "permissions": "متاح للمديرين."
+    },
+    {
+      "id": "hr_payroll",
+      "title_ar": "الموارد البشرية والحضور والرواتب",
+      "title_en": "HR, Attendance & Payroll",
+      "apps_models": ["hr.Department", "hr.Employee", "hr.AttendanceRecord", "hr.EmployeeAdjustment", "hr.HRPayrollConfig", "hr.PayrollRun", "hr.PayrollLine"],
+      "supported": true,
+      "keywords": ["عامل", "عمال", "موظف", "موظفين", "اقسام", "حضور", "انصراف", "غياب", "تاخير", "اجازه", "راتب", "رواتب", "سلف", "سلفه", "كومشن", "كوميشن", "خصم", "خصومات", "تحت الحساب", "employee", "worker", "attendance", "absent", "payroll", "salary", "advance", "commission", "deduction"],
+      "terminology_distinctions": [
+        "النظام يفصل بين: الكومشن/الحوافز (COMMISSION)، السلف (ADVANCE)، دفعات تحت الحساب (SALARY_PAYMENT)، والخصومات (DEDUCTION).",
+        "أنظمة الراتب (SalaryMode): حصة الاستلام (RECEIVING_SHARE)، راتب ثابت (FIXED)، أو الاثنان معاً (BOTH)."
+      ],
+      "business_rules": [
+        "حصة الاستلام اليومية تُحسب بمعادلة متغيرة من HRPayrollConfig (الافتراضي: 1000 كجم = 0.010 OMR = 10 بيسة) وتُوزّع بالتساوي على العمال الحاضرين."
+      ],
+      "permissions": "بيانات الموارد البشرية والرواتب محصورة بصلاحية المديرين."
+    },
+    {
+      "id": "costs_assets",
+      "title_ar": "تكاليف وأصول المصنع",
+      "title_en": "Factory Costs & Assets",
+      "apps_models": ["core.FactoryCostCategory", "core.FactoryCostEntry", "core.FactoryCostGroup"],
+      "supported": true,
+      "keywords": ["تكاليف", "تكلفه", "مصروفات", "مصروف", "اصول", "اثاث", "كهرباء", "مياه", "ايجار", "خامات", "صناديق", "cost", "expense", "asset", "furniture"],
+      "terminology_distinctions": [
+        "تكاليف وأصول المصنع (FactoryCostEntry) تحصر الأصول والتشغيل والكهرباء والخامات منفصلة عن كشوف الموارد البشرية ما لم تُرحَّل لها."
+      ],
+      "business_rules": ["حالة السداد تتابع عبر FactoryCostPaymentStatus."],
+      "permissions": "متاح للمديرين."
+    },
+    {
+      "id": "reports_scheduling",
+      "title_ar": "التقارير والجدولة والإشعارات",
+      "title_en": "Reports, Scheduling & In-App Notifications",
+      "apps_models": ["core.ScheduledReport", "core.ReportNotification", "core.ReportCategory", "core.ReportScope"],
+      "supported": true,
+      "keywords": ["تقرير", "تقارير", "جدوله", "جدول", "ذكرني", "فكرني", "نبهني", "مهمه مجدوله", "بكره", "كل يوم", "pdf", "excel", "xlsx", "report", "schedule", "remind", "daily", "monthly", "yearly"],
+      "terminology_distinctions": [
+        "التصنيفات المدعومة فعلياً في ReportCategory هي فقط: INVENTORY (الفريزرات والثلاجات والمخزون)، RECEIVING (الاستلام والجودة)، PRODUCTION (الإنتاج والتعبئة)، SALES_ACCOUNTS (المبيعات وفواتير الآجل والحسابات)، ALL (تقرير شامل لكل الأقسام).",
+        "أنواع التكرار المدعومة في ReportScope هي: ONE_TIME، DAILY، MONTHLY، YEARLY."
+      ],
+      "business_rules": [
+        "يجب الفصل التام بين: التوليد والإرسال الفوري (SEND_REPORT_NOW)، الجدولة لمرة واحدة (SCHEDULE_REPORT)، والجدولة الدورية (SCHEDULE_RECURRING_REPORT).",
+        "أي تاريخ أو وقت مستقبلي يمنع التوليد أو الإرسال الفوري منعاً باتاً.",
+        "لا يجوز استبدال نوع تقرير غير مدعوم بتقرير شامل (ALL) تلقائياً.",
+        "إذا مضى الوقت المطلوب اليوم بتوقيت Asia/Muscat، يجب سؤال المستخدم: إرسال الآن أم جدولة لبكرة؟",
+        "يجب التمييز في الرسالة بين ثلاث حالات: تمت جدولة المهمة ≠ تم توليد التقرير ≠ تم تسليم التقرير.",
+        "روابط الإشعارات تعتمد PUBLIC_BASE_URL أو المسار النسبي، ويُحظر استخدام http://127.0.0.1:8000."
+      ],
+      "permissions": "متاح للمديرين؛ التسليم داخل جرس الإشعارات للمستخدمين المستهدفين فقط."
+    },
+    {
+      "id": "catalog_pricing",
+      "title_ar": "الكتالوج والأصناف والدرجات والعملات",
+      "title_en": "Catalog, Species, Grades, Sizes & Currencies",
+      "apps_models": ["catalog.FishSpecies", "catalog.Size", "catalog.FishSize", "catalog.FishGrade", "catalog.Product", "catalog.Currency", "catalog.ExchangeRate"],
+      "supported": true,
+      "keywords": ["صنف", "اصناف", "نوع", "انواع", "سمك", "درجه", "درجات", "مقاس", "مقاسات", "حجم", "احجام", "سعر", "اسعار", "عمله", "عملات", "سعر صرف", "species", "product", "grade", "size", "currency", "exchange rate"],
+      "terminology_distinctions": [
+        "نوع السمك (FishSpecies) + المقاس (Size) -> FishSize + الدرجة (FishGrade) -> منتج نهائي (Product)."
+      ],
+      "business_rules": ["أسعار الشراء والبيع يُحتفظ بسجل تاريخها عبر ProductPurchasePriceHistory وProductSellingPriceHistory."],
+      "permissions": "متاح للمديرين."
+    },
+    {
+      "id": "system_permissions_unsupported",
+      "title_ar": "الصلاحيات والمزايا غير المدعومة",
+      "title_en": "Permissions & Unsupported Features",
+      "apps_models": ["core.LiveUserSession", "core.UserActivityLog"],
+      "supported": false,
+      "keywords": ["admin", "monitoring", "superuser", "مراقبه النظام", "لوحه django", "واتساب", "whatsapp", "sms", "بريد تلقائي", "proforma", "فاتوره مبدئيه", "توقيع الكتروني", "gps", "barcode scanner"],
+      "terminology_distinctions": [
+        "مراقبة النظام (/monitoring/) ولوحة إدارة Django (/admin/) متاحتان للمشرف العام (Superuser) فقط.",
+        "مزايا مثل Proforma Invoice المستقلة، أو إرسال تقارير عبر WhatsApp/SMS تلقائياً، غير مطبّقة حالياً في النظام."
+      ],
+      "business_rules": [
+        "المساعد لا يزعم وجود ميزة غير منفذة، ولا ينفذ SQL أو أوامر shell أو تعديل مباشر على قاعدة البيانات."
+      ],
+      "permissions": "Superuser فقط للوحة المراقبة وDjango Admin."
+    }
+  ]
+}

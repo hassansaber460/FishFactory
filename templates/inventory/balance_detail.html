@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}تفاصيل الرصيد - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}تفاصيل الرصيد - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -14,7 +14,7 @@
 {% block content %}
 <div class="page-header">
     <div>
-        <h1 class="page-title">رصيد اللوط <span class="mono">{{ balance.stock_lot.lot_code }}</span> في <span class="mono">{{ balance.storage_location.code }}</span></h1>
+        <h1 class="page-title">رصيد البالتة <span class="mono">{{ balance.stock_lot.lot_code }}</span> في <span class="mono">{{ balance.storage_location.code }}</span></h1>
     </div>
     <div class="actions-bar">
         {% if balance.quantity_on_hand > 0 %}
@@ -27,7 +27,7 @@
 <div class="card">
     <div class="detail-list">
         <div class="detail-item">
-            <div class="detail-label">اللوط</div>
+            <div class="detail-label">البالتة</div>
             <div class="detail-value mono"><a href="{% url 'inventory:lot_detail' balance.stock_lot.pk %}">{{ balance.stock_lot.lot_code }}</a></div>
         </div>
         <div class="detail-item">
@@ -89,7 +89,7 @@
         </tbody>
     </table>
     {% else %}
-    <div class="empty-state">لا توجد حركات مرتبطة بهذا الموقع واللوط.</div>
+    <div class="empty-state">لا توجد حركات مرتبطة بهذا الموقع والبالتة.</div>
     {% endif %}
 </div>
 {% endblock %}

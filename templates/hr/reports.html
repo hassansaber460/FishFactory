@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}تقارير الموارد البشرية الدقيقة{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+        <div>
+            <h1 style="margin:0 0 0.25rem 0;">📊 تقارير الموارد البشرية الدقيقة</h1>
+            <p class="muted" style="margin:0;">تحليل الحضور والانصراف بالتاريخ والوقت، ساعات العمل، مقارنة الأقسام، وملخص المستحقات لكل موظف</p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <a href="{% url 'core:export_xlsx' 'hr_attendance_report' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}" class="btn btn-secondary">📥 تصدير سجل الحضور (XLSX)</a>
+            <a href="{% url 'core:export_xlsx' 'hr_payroll' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}" class="btn btn-secondary">📥 تصدير الرواتب (XLSX)</a>
+        </div>
+    </div>
+
+    <form method="get" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-top:0.85rem;padding:0.65rem 0.75rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+        <div>
+            <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">من تاريخ</label>
+            <input type="date" name="date_from" value="{{ date_from|date:'Y-m-d' }}" class="form-control" style="height:38px;">
+        </div>
+        <div>
+            <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">إلى تاريخ</label>
+            <input type="date" name="date_to" value="{{ date_to|date:'Y-m-d' }}" class="form-control" style="height:38px;">
+        </div>
+        <div style="flex:1;min-width:190px;">
+            <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">بحث بالموظف</label>
+            <input type="search" name="q" value="{{ q }}" placeholder="🔍 الاسم أو الرقم الوظيفي..." class="form-control" style="height:38px;">
+        </div>
+        <div style="min-width:180px;">
+            <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">القسم</label>
+            <select name="department" class="form-select" style="height:38px;">
+                <option value="">كل الأقسام</option>
+                {% for d in departments %}
+                <option value="{{ d.pk }}" {% if dept_filter == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="min-width:150px;">
+            <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">حالة السجل</label>
+            <select name="status" class="form-select" style="height:38px;">
+                <option value="">كل الحالات</option>
+                {% for val, lbl in statuses %}
+                <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ lbl }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="display:flex;gap:0.4rem;">
+            <button type="submit" class="btn btn-teal" style="height:38px;">تطبيق</button>
+            <a href="{% url 'hr:reports' %}" class="btn btn-secondary" style="height:38px;display:inline-flex;align-items:center;">مسح</a>
+        </div>
+    </form>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <div id="hr-reports-charts"></div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <div class="card-header" style="margin-bottom:0.75rem;">
+        <h3 class="card-title" style="margin:0;">🏢 ملخص الأقسام للفترة ({{ date_from }} → {{ date_to }})</h3>
+        <span class="badge badge-primary">{{ dept_summary|length }} قسم</span>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>القسم</th>
+                    <th>عدد الموظفين</th>
+                    <th>أيام الحضور</th>
+                    <th>أيام الغياب</th>
+                    <th>حصة الاستلام</th>
+                    <th>إجمالي الصافي</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ds in dept_summary %}
+                <tr>
+                    <td><strong>{{ ds.department.name }}</strong></td>
+                    <td>{{ ds.emp_count }}</td>
+                    <td style="color:#059669;"><strong>{{ ds.days_present }}</strong></td>
+                    <td style="color:#dc2626;">{{ ds.days_absent }}</td>
+                    <td style="color:#0284c7;">{{ ds.receiving_share|floatformat:4 }}</td>
+                    <td><strong>{{ ds.net_salary|floatformat:3 }}</strong></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="muted" style="text-align:center;">لا توجد بيانات أقسام.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <div class="card-header" style="margin-bottom:0.75rem;">
+        <h3 class="card-title" style="margin:0;">👷 التحليل التفصيلي للموظفين</h3>
+        <span class="badge badge-primary">{{ emp_summary|length }} موظف</span>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>الكود</th>
+                    <th>الموظف</th>
+                    <th>القسم</th>
+                    <th>حضور</th>
+                    <th>تأخير</th>
+                    <th>غياب</th>
+                    <th>إجازة</th>
+                    <th>نسبة الالتزام</th>
+                    <th>ساعات العمل</th>
+                    <th>حصة الاستلام</th>
+                    <th>الصافي المستحق</th>
+                    <th>تحليل</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in emp_summary %}
+                <tr>
+                    <td><code>{{ item.employee.code }}</code></td>
+                    <td><strong>{{ item.employee.full_name }}</strong></td>
+                    <td>{{ item.employee.department.name }}</td>
+                    <td style="color:#059669;"><strong>{{ item.days_present }}</strong></td>
+                    <td style="color:#d97706;">{{ item.days_late }}</td>
+                    <td style="color:#dc2626;">{{ item.days_absent }}</td>
+                    <td>{{ item.days_leave }}</td>
+                    <td><span class="badge {% if item.attendance_pct >= 80 %}badge-success{% elif item.attendance_pct >= 50 %}badge-warning{% else %}badge-danger{% endif %}">{{ item.attendance_pct }}%</span></td>
+                    <td>{{ item.hours_worked }} س</td>
+                    <td style="color:#0284c7;">{{ item.receiving_share|floatformat:4 }}</td>
+                    <td><strong>{{ item.net_salary|floatformat:3 }}</strong></td>
+                    <td><a href="{% url 'hr:employee_detail' item.employee.pk %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}" class="btn btn-secondary btn-sm">تحليل تفصيلي</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="12" class="muted" style="text-align:center;">لا توجد بيانات موظفين.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <div class="card-header" style="margin-bottom:0.75rem;">
+        <h3 class="card-title" style="margin:0;">🕒 سجل الحضور والانصراف التفصيلي بالتاريخ والوقت</h3>
+        <span class="badge badge-primary">{{ detailed_records|length }} سجل</span>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>التاريخ</th>
+                    <th>الكود</th>
+                    <th>الموظف</th>
+                    <th>القسم</th>
+                    <th>الحالة</th>
+                    <th>وقت الحضور</th>
+                    <th>وقت الانصراف</th>
+                    <th>مدة العمل</th>
+                    <th>ملاحظات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in detailed_records %}
+                <tr>
+                    <td><strong>{{ item.record.date }}</strong></td>
+                    <td><code>{{ item.record.employee.code }}</code></td>
+                    <td><a href="{% url 'hr:employee_detail' item.record.employee.pk %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}"><strong>{{ item.record.employee.full_name }}</strong></a></td>
+                    <td>{{ item.record.employee.department.name }}</td>
+                    <td>
+                        {% if item.record.status == 'PRESENT' %}
+                        <span class="badge badge-success">حاضر</span>
+                        {% elif item.record.status == 'LATE' %}
+                        <span class="badge badge-warning">متأخر</span>
+                        {% elif item.record.status == 'ABSENT' %}
+                        <span class="badge badge-danger">غائب</span>
+                        {% else %}
+                        <span class="badge badge-info">إجازة</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ item.record.check_in|time:"H:i"|default:"—" }}</td>
+                    <td>{{ item.record.check_out|time:"H:i"|default:"—" }}</td>
+                    <td><strong>{{ item.duration }}</strong></td>
+                    <td>{{ item.record.notes|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" class="muted" style="text-align:center;">لا توجد سجلات حضور مطابقة في هذه الفترة.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/duqm_charts.js' %}?v=20261218m"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const wrap = document.getElementById("hr-reports-charts");
+    if (!wrap || !window.DuqmCharts) return;
+
+    const p = {{ total_present|default:0 }};
+    const l = {{ total_late|default:0 }};
+    const a = {{ total_absent|default:0 }};
+    const lv = {{ total_leave|default:0 }};
+    const tot = p + a + lv;
+    const pct = tot > 0 ? Math.round((p / tot) * 100) : 0;
+
+    const gaugesHtml = window.DuqmCharts.renderRadialGaugeGrid({
+        cards: [
+            { title: "نسبة الحضور بالفترة", percent: pct, centerText: pct + "%", subtitle: p + " حضور من " + tot + " يوم", color: "#10b981" },
+            { title: "إجمالي أيام الغياب", percent: tot > 0 ? Math.round((a / tot) * 100) : 0, centerText: String(a), subtitle: "تأخير: " + l + " • إجازة: " + lv, color: "#ef4444" },
+            { title: "إجمالي حصة الاستلام", percent: 100, centerText: "{{ totals.receiving_pool|floatformat:3 }}", subtitle: "استلام {{ totals.received_kg|floatformat:0 }} كجم", color: "#0ea5e9" },
+            { title: "صافي الرواتب المستحقة", percent: 100, centerText: "{{ totals.net_salary|floatformat:3 }}", subtitle: "للفترة المحددة", color: "#8b5cf6" }
+        ]
+    });
+
+    const deptLabels = [{% for ds in dept_summary %}"{{ ds.department.name|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+    const deptPresent = [{% for ds in dept_summary %}{{ ds.days_present }}{% if not forloop.last %},{% endif %}{% endfor %}];
+    const deptAbsent = [{% for ds in dept_summary %}{{ ds.days_absent }}{% if not forloop.last %},{% endif %}{% endfor %}];
+
+    const donutHtml = window.DuqmCharts.renderPieOrDonut({
+        title: "توزيع حالات الدوام",
+        subtitle: "{{ date_from }} → {{ date_to }}",
+        isDonut: true,
+        slices: [
+            { label: "حاضر", value: p, color: "#10b981" },
+            { label: "تأخير", value: l, color: "#f59e0b" },
+            { label: "غائب", value: a, color: "#ef4444" },
+            { label: "إجازة", value: lv, color: "#0ea5e9" }
+        ]
+    });
+
+    const barHtml = deptLabels.length ? window.DuqmCharts.renderGroupedColumns({
+        title: "مقارنة الحضور والغياب بالأقسام",
+        subtitle: "إجمالي أيام الحضور مقابل الغياب",
+        yTitle: "الأيام",
+        categories: deptLabels,
+        series: [
+            { name: "أيام الحضور", color: "#10b981", data: deptPresent },
+            { name: "أيام الغياب", color: "#ef4444", data: deptAbsent }
+        ]
+    }) : "";
+
+    wrap.innerHTML = gaugesHtml + '<div class="duqm-charts-2col" style="margin-top:0.75rem;">' + donutHtml + barHtml + '</div>';
+});
+</script>
+{% endblock %}

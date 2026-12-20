@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}المنتجات - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}المنتجات - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -18,6 +18,7 @@
         <p class="page-subtitle">تصنيف المنتجات حسب نوع السمك والمقاس ودرجة الجودة وصافي وزن الصندوق</p>
     </div>
     <div class="actions-bar">
+        <a href="{% url 'catalog:product_price_list' %}" class="btn btn-teal">💰 سجل وبحث الأسعار</a>
         <a href="{% url 'catalog:product_create' %}" class="btn btn-primary">+ إضافة منتج</a>
         <a href="{% url 'core:settings' %}" class="btn btn-outline">الإعدادات</a>
     </div>
@@ -70,6 +71,8 @@
                 <th>المقاس</th>
                 <th>درجة الجودة</th>
                 <th>صافي وزن الصندوق (كجم)</th>
+                <th>سعر البيع</th>
+                <th>سعر الشراء</th>
                 <th>الحالة</th>
                 <th>الإجراءات</th>
             </tr>
@@ -82,6 +85,8 @@
                 <td>{{ product.fish_size.size.name_ar }}</td>
                 <td>{{ product.fish_grade.name_ar }}</td>
                 <td class="mono">{{ product.net_weight_per_box }}</td>
+                <td class="mono"><strong>{{ product.selling_price }}</strong></td>
+                <td class="mono">{{ product.purchase_price }}</td>
                 <td>
                     {% if product.is_active %}
                         <span class="badge badge-success">نشط</span>

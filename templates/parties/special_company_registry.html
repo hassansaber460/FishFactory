@@ -1,0 +1,590 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ page_title }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <span class="current">{{ page_title }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ page_title }}</h1>
+        <p class="page-subtitle">{{ page_subtitle }}</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'parties:customer_create' %}?segment={{ segment }}" class="btn btn-primary">+ إضافة شركة جديدة</a>
+        <a href="{% url 'core:settings' %}" class="btn btn-secondary">⚙️ الإعدادات</a>
+    </div>
+</div>
+
+<!-- Registry Graphs -->
+<div id="reg-charts-wrap" style="margin-bottom:1.25rem;"></div>
+<script src="{% static 'js/duqm_charts.js' %}?v=20261218h"></script>
+<script>
+(function () {
+    const wrap = document.getElementById("reg-charts-wrap");
+    if (!wrap || !window.DuqmCharts) return;
+    const compCount = Number("{{ company_rows|length|default:0 }}") || 0;
+    const totalKg = Number("{{ grand_kg|default:0 }}") || 0;
+    const totalAmt = Number("{{ grand_total|default:0 }}") || 0;
+    const paidAmt = Number("{{ grand_paid|default:0 }}") || 0;
+    const remAmt = Number("{{ grand_remaining|default:0 }}") || 0;
+    const paidPct = totalAmt > 0 ? Math.round((paidAmt / totalAmt) * 100) : 100;
+    const remPct = Math.max(0, 100 - paidPct);
+
+    const gaugesHtml = window.DuqmCharts.renderRadialGaugeGrid({
+        cards: [
+            { title: "نسبة التحصيل", percent: paidPct, centerText: paidPct + "%", subtitle: paidAmt.toFixed(3) + " مسدد", color: "#10b981" },
+            { title: "نسبة الآجل المتبقي", percent: remPct, centerText: remPct + "%", subtitle: remAmt.toFixed(3) + " متبقي", color: "#f43f5e" },
+            { title: "إجمالي الفواتير", percent: totalAmt > 0 ? 100 : 0, centerText: totalAmt.toFixed(0), subtitle: compCount + " شركة", color: "#2563eb" },
+            { title: "{% if is_waste %}إجمالي الهالك (كجم){% else %}إجمالي الكمية (كجم){% endif %}", percent: totalKg > 0 ? 100 : 0, centerText: totalKg.toFixed(0), subtitle: "كيلوجرام", color: "#8b5cf6" }
+        ]
+    });
+
+    const cats = [{% for row in company_rows|slice:":6" %}"{{ row.customer.name|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+    const tots = [{% for row in company_rows|slice:":6" %}{{ row.total }}{% if not forloop.last %},{% endif %}{% endfor %}];
+    const paids = [{% for row in company_rows|slice:":6" %}{{ row.paid }}{% if not forloop.last %},{% endif %}{% endfor %}];
+    const rems = [{% for row in company_rows|slice:":6" %}{{ row.remaining }}{% if not forloop.last %},{% endif %}{% endfor %}];
+
+    const donutHtml = window.DuqmCharts.renderPieOrDonut({
+        title: "توزيع السداد والآجل",
+        subtitle: "المسدد مقابل المتبقي الآجل",
+        isDonut: true,
+        slices: [
+            { label: "المسدد", value: paidAmt, color: "#10b981" },
+            { label: "المتبقي (آجل)", value: remAmt, color: "#f43f5e" }
+        ]
+    });
+
+    const barHtml = cats.length ? window.DuqmCharts.renderGroupedColumns({
+        title: "مقارنة الشركات (الإجمالي / المسدد / الآجل)",
+        subtitle: "أعلى الشركات حسب قيمة الفواتير",
+        yTitle: "القيمة",
+        categories: cats,
+        series: [
+            { name: "الإجمالي", color: "#2563eb", data: tots },
+            { name: "المسدد", color: "#10b981", data: paids },
+            { name: "المتبقي (آجل)", color: "#f43f5e", data: rems }
+        ]
+    }) : "";
+
+    wrap.innerHTML = gaugesHtml + '<div class="duqm-charts-2col" style="margin-top:0.75rem;">' + donutHtml + barHtml + '</div>';
+})();
+</script>
+
+<!-- Collapsible Manual Invoice Form -->
+<details class="card" id="mi-form-details" style="margin-bottom: 1.2rem; border-right: 4px solid #0284c7; padding: 0;">
+    <summary style="cursor:pointer;padding:0.85rem 1.1rem;font-weight:800;font-size:0.95rem;color:#0369a1;">📝 إنشاء وتسجيل فاتورة يدوية جديدة (مستقلة عن الثلاجات)</summary>
+    <div style="border-top:1px solid #e2e8f0;padding:0.9rem 1rem;background:#f8fafc;">
+        {% if companies %}
+        <form method="post" action="{% url 'parties:manual_invoice_create' %}" enctype="multipart/form-data" class="form-grid" id="manual-inv-form">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <div class="form-group">
+                <label class="form-label">الشركة</label>
+                <select name="customer" id="mi-customer" class="form-select" required>
+                    {% for c in companies %}
+                    <option value="{{ c.pk }}" data-cur="{{ c.default_currency_id }}">{{ c.name }} ({{ c.code }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">رقم الفاتورة</label>
+                <input type="text" name="invoice_number" class="form-control" required value="{{ suggested_invoice_number }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">تاريخ الفاتورة</label>
+                <input type="date" name="invoice_date" class="form-control" value="{% now 'Y-m-d' %}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">العملة</label>
+                <select name="currency" class="form-select">
+                    {% for cur in currencies %}
+                    <option value="{{ cur.pk }}" {% if cur.is_base_currency %}selected{% endif %}>{{ cur.code }} - {{ cur.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if not is_waste %}
+            <div class="form-group" style="grid-column:1/-1;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;flex-wrap:wrap;gap:0.4rem;">
+                    <label class="form-label" style="margin:0;font-weight:800;">🐟 أصناف / أنواع السمك في الفاتورة (مستقلة — بدون بالتات أو ثلاجات)</label>
+                    <button type="button" id="mi-add-item-btn" class="btn btn-sm btn-teal">+ إضافة نوع سمك آخر</button>
+                </div>
+                <div id="mi-items-wrap" style="display:flex;flex-direction:column;gap:0.45rem;">
+                    <div class="mi-item-row" style="display:grid;grid-template-columns:1.35fr 1.15fr 0.65fr 0.7fr 0.75fr 0.75fr 0.75fr auto;gap:0.35rem;align-items:center;">
+                        <select name="item_product" class="form-select mi-item-prod" style="font-size:0.78rem;">
+                            <option value="">— اختر منتجاً (أو اكتب يدوياً) —</option>
+                            {% for prod in active_products %}
+                            <option value="{{ prod.pk }}" data-desc="{{ prod.fish_size.fish_species.name_ar }} ({{ prod.fish_size.size.name_ar }} / {{ prod.fish_grade.name_ar }})" data-price="{{ prod.selling_price }}">{{ prod.code }} - {{ prod.fish_size.fish_species.name_ar }} ({{ prod.fish_size.size.name_ar }} / {{ prod.fish_grade.name_ar }}) [{{ prod.selling_price }}]</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" name="item_description" class="form-control mi-item-desc" required placeholder="نوع السمك / البيان..." style="font-size:0.78rem;">
+                        <input type="number" step="1" min="0" name="item_box_count" class="form-control mi-item-boxes" placeholder="عدد الصناديق" title="عدد الصناديق" value="0" style="font-size:0.78rem;">
+                        <input type="number" step="0.001" min="0" name="item_box_weight" class="form-control mi-item-bweight" placeholder="وزن الصندوق" title="وزن الصندوق (كجم)" value="55.000" style="font-size:0.78rem;">
+                        <input type="number" step="0.001" min="0.001" name="item_qty" class="form-control mi-item-qty" required readonly placeholder="الكمية كجم" style="font-size:0.78rem;background:#f1f5f9;font-weight:700;" title="تحسب تلقائياً: عدد الصناديق × وزن الصندوق">
+                        <input type="number" step="0.0001" min="0" name="item_price" class="form-control mi-item-price" required placeholder="سعر البيع" value="0" style="font-size:0.78rem;">
+                        <input type="text" class="form-control mi-item-line" readonly value="0.000" style="background:#f1f5f9;font-size:0.78rem;font-weight:700;" title="إجمالي البند">
+                        <button type="button" class="btn btn-sm btn-secondary mi-item-del" title="حذف الصنف" style="color:#dc2626;padding:0.25rem 0.45rem;">×</button>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">إجمالي الفاتورة</label>
+                <input type="number" step="0.001" min="0.001" name="total_amount" id="mi-total" class="form-control" readonly style="background:#f1f5f9;font-weight:800;" value="0">
+            </div>
+            {% else %}
+            <div class="form-group" style="grid-column:1/-1;">
+                <label class="form-label">بيان السمك الهالك</label>
+                <input type="text" name="description" id="mi-desc" class="form-control" required placeholder="مثال: سمك هالك فرز / تالف">
+            </div>
+            <div class="form-group">
+                <label class="form-label">عدد الصناديق</label>
+                <input type="number" step="1" min="0" name="box_count" id="mi-box-count" class="form-control" value="0">
+            </div>
+            <div class="form-group">
+                <label class="form-label">وزن الصندوق (كجم)</label>
+                <input type="number" step="0.001" min="0" name="box_weight_kg" id="mi-box-weight" class="form-control" value="55.000">
+            </div>
+            <div class="form-group">
+                <label class="form-label">كمية السمك الهالك (كجم)</label>
+                <input type="number" step="0.001" min="0.001" name="quantity_kg" id="mi-qty" class="form-control" required readonly value="0" style="background:#f1f5f9;font-weight:700;" title="تحسب تلقائياً: عدد الصناديق × وزن الصندوق">
+            </div>
+            <div class="form-group">
+                <label class="form-label">سعر البيع (للكيلو)</label>
+                <input type="number" step="0.0001" min="0" name="unit_price" id="mi-price" class="form-control" value="0">
+            </div>
+            <div class="form-group">
+                <label class="form-label">إجمالي الفاتورة</label>
+                <input type="number" step="0.001" min="0.001" name="total_amount" id="mi-total" class="form-control" required placeholder="يحسب تلقائياً أو يدخل يدوياً">
+            </div>
+            {% endif %}
+            <div class="form-group">
+                <label class="form-label">نوع السداد</label>
+                <select name="payment_type" id="mi-pay-type" class="form-select">
+                    <option value="CREDIT">آجل</option>
+                    <option value="PAID">مدفوعة بالكامل</option>
+                </select>
+            </div>
+            <div class="form-group" style="grid-column:1/-1;">
+                <label class="form-label">📷 تصوير أو رفع صورة الفاتورة (اختياري)</label>
+                <input type="file" name="attachment" accept="image/*,.pdf" capture="environment" class="form-control">
+            </div>
+            <div class="form-group">
+                <label class="form-label">المبلغ المسدد</label>
+                <input type="number" step="0.001" min="0" name="paid_amount" id="mi-paid" class="form-control" value="0">
+                <div id="mi-rem-hint" style="font-size:0.74rem;color:#dc2626;font-weight:700;margin-top:0.2rem;">الآجل المتبقي المحسوب: 0.000</div>
+            </div>
+            <div class="form-group" style="grid-column:1/-1;">
+                <label class="form-label">ملاحظات</label>
+                <input type="text" name="notes" class="form-control">
+            </div>
+            <div style="grid-column:1/-1;">
+                <button type="submit" class="btn btn-primary">💾 حفظ الفاتورة اليدوية</button>
+            </div>
+        </form>
+        {% else %}
+        <div class="empty-state">أضف شركة واحدة على الأقل أولاً من زر «+ إضافة شركة جديدة» أعلاه.</div>
+        {% endif %}
+    </div>
+</details>
+
+<!-- Accounts Office Style Cards (Same as مكتب الفواتير والحسابات) -->
+<div class="card" style="margin-bottom: 1.25rem; border-right: 4px solid #0f766e;">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">📒 مكتب حسابات {{ page_title }}</h2>
+            <p class="muted" style="font-size:0.82rem;margin:0.15rem 0 0;">بطاقات حسابات الشركات مع البحث والتصنيف وإنشاء فاتورة مباشرة لكل شركة</p>
+        </div>
+        <span class="badge badge-primary">{{ company_rows|length }} شركة</span>
+    </div>
+    {% if company_rows %}
+    <div style="padding:0.75rem 1rem;">
+        <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.55rem;" id="reg-card-filters">
+            <button type="button" class="btn btn-sm btn-primary reg-cf-btn" data-f="all">الكل ({{ company_rows|length }})</button>
+            <button type="button" class="btn btn-sm btn-secondary reg-cf-btn" data-f="has_rem">عليهم متبقي آجل</button>
+            <button type="button" class="btn btn-sm btn-secondary reg-cf-btn" data-f="settled">خالصين (0.000)</button>
+            <button type="button" class="btn btn-sm btn-secondary reg-cf-btn" data-f="gold">🥇 ذهبي</button>
+            <button type="button" class="btn btn-sm btn-secondary reg-cf-btn" data-f="silver">🥈 ممتاز</button>
+            <button type="button" class="btn btn-sm btn-secondary reg-cf-btn" data-f="active">🥉 نشط</button>
+        </div>
+        <input type="search" id="reg-card-search" class="form-control" placeholder="🔍 ابحث باسم الشركة أو الرمز أو الهاتف..." style="margin-bottom:0.75rem;">
+        <div id="reg-cards-grid" style="display:flex;flex-direction:column;gap:0.65rem;">
+            {% for row in company_rows %}
+            <div class="reg-company-card"
+                 data-search="{{ row.customer.name|lower }} {{ row.customer.code|lower }} {{ row.customer.phone|default:''|lower }}"
+                 data-cat="{{ row.tier_key }}"
+                 data-rem="{% if row.remaining > 0 %}has_rem{% else %}settled{% endif %}"
+                 style="border:1px solid {% if row.remaining > 0 %}#fca5a5{% else %}#cbd5e1{% endif %};background:{% if row.remaining > 0 %}#fff7ed{% else %}#ffffff{% endif %};border-radius:10px;padding:0.7rem 0.85rem;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.4rem;">
+                    <div style="font-size:0.86rem;">
+                        <strong>{{ row.customer.name }}</strong>
+                        <span class="muted mono" style="font-size:0.74rem;">({{ row.customer.code }})</span>
+                        <div style="margin-top:0.2rem;display:flex;gap:0.3rem;flex-wrap:wrap;align-items:center;">
+                            <span class="badge {% if row.tier_key == 'gold' %}badge-warning{% elif row.tier_key == 'silver' %}badge-success{% elif row.tier_key == 'active' %}badge-info{% else %}badge-secondary{% endif %}" style="font-size:0.68rem;">{{ row.tier_label }}</span>
+                            <span class="muted" style="font-size:0.74rem;">{{ row.count }} فاتورة &bull; {{ row.kg }} كجم</span>
+                        </div>
+                    </div>
+                    <span class="badge {% if row.remaining > 0 %}badge-danger{% else %}badge-success{% endif %}">{% if row.remaining > 0 %}عليه {{ row.remaining }}{% else %}خالص 0.000{% endif %}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.35rem;font-size:0.77rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:0.4rem 0.5rem;margin-top:0.5rem;">
+                    <div><span class="muted">الإجمالي:</span><br><strong class="mono">{{ row.total }}</strong></div>
+                    <div><span class="muted">المسدد:</span><br><strong class="mono" style="color:#047857;">{{ row.paid }}</strong></div>
+                    <div><span class="muted">المتبقي:</span><br><strong class="mono" style="color:{% if row.remaining > 0 %}#dc2626{% else %}#047857{% endif %};">{{ row.remaining }}</strong></div>
+                </div>
+                <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.55rem;">
+                    <button type="button" class="btn btn-sm btn-primary reg-create-inv-btn" data-cid="{{ row.customer.pk }}" style="flex:1;">+ إنشاء فاتورة</button>
+                    <a href="{% url 'parties:customer_account' row.customer.pk %}" class="btn btn-sm btn-teal" style="flex:1;text-align:center;">📒 صفحة الحساب المستقلة</a>
+                    <a href="{% url 'parties:customer_update' row.customer.pk %}" class="btn btn-sm btn-secondary">تعديل</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <div class="empty-state">لا توجد شركات مسجلة في هذا السجل بعد.</div>
+    {% endif %}
+</div>
+
+<!-- Companies Ledger Table -->
+<div class="card table-wrap" style="margin-bottom: 1.25rem;">
+    <div class="card-header">
+        <h2 class="card-title">🏆 سجل وتصنيف الشركات بالإحصائيات</h2>
+        <span class="badge badge-primary">{{ company_rows|length }} شركة</span>
+    </div>
+    {% if company_rows %}
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;padding:0.55rem 0.75rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+        <input type="search" class="form-control reg-tbl-search" data-tbl="reg-comp-tbl" placeholder="🔍 ابحث باسم الشركة أو الكود أو الهاتف..." style="flex:1;min-width:190px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+        <select class="form-select reg-tbl-filter" data-tbl="reg-comp-tbl" style="width:auto;min-width:165px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+            <option value="all">كل التصنيفات</option>
+            <option value="gold">🥇 ذهبي</option>
+            <option value="silver">🥈 ممتاز</option>
+            <option value="active">🥉 نشط</option>
+            <option value="none">بدون فواتير</option>
+            <option value="has_rem">عليها متبقي آجل</option>
+            <option value="settled">مسددة / بدون متبقي</option>
+        </select>
+        <span class="badge badge-info reg-tbl-count" data-tbl="reg-comp-tbl">{{ company_rows|length }} / {{ company_rows|length }}</span>
+    </div>
+    <table class="data-table" id="reg-comp-tbl">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>الشركة</th>
+                <th>التصنيف</th>
+                <th>الفواتير</th>
+                <th>الكمية (كجم)</th>
+                <th>الإجمالي</th>
+                <th>النسبة %</th>
+                <th>المسدد</th>
+                <th>المتبقي (آجل)</th>
+                <th>كشف الحساب</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in company_rows %}
+            <tr data-search="{{ row.customer.name|lower }} {{ row.customer.code|lower }} {{ row.customer.phone|default:''|lower }}"
+                data-cat="{{ row.tier_key }}"
+                data-rem="{% if row.remaining > 0 %}has_rem{% else %}settled{% endif %}">
+                <td class="mono" style="font-weight:800;color:#64748b;">{{ row.rank }}</td>
+                <td><strong>{{ row.customer.name }}</strong><div class="muted mono" style="font-size:0.72rem;">{{ row.customer.code }}</div></td>
+                <td><span class="badge {% if row.tier_key == 'gold' %}badge-warning{% elif row.tier_key == 'silver' %}badge-success{% elif row.tier_key == 'active' %}badge-info{% else %}badge-secondary{% endif %}">{{ row.tier_label }}</span></td>
+                <td class="mono">{{ row.count }}</td>
+                <td class="mono">{{ row.kg }}</td>
+                <td class="mono"><strong>{{ row.total }}</strong></td>
+                <td class="mono">{{ row.share_pct }}%</td>
+                <td class="mono" style="color:#047857;">{{ row.paid }}</td>
+                <td class="mono" style="color:{% if row.remaining > 0 %}#dc2626{% else %}#047857{% endif %};font-weight:700;">{{ row.remaining }}</td>
+                <td>
+                    <div class="actions-bar">
+                        <button type="button" class="btn btn-primary btn-sm reg-create-inv-btn" data-cid="{{ row.customer.pk }}">+ إنشاء فاتورة</button>
+                        <a href="{% url 'parties:customer_account' row.customer.pk %}" class="btn btn-teal btn-sm">📒 كشف الحساب المستقل</a>
+                        <a href="{% url 'parties:customer_update' row.customer.pk %}" class="btn btn-secondary btn-sm">تعديل</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد شركات مسجلة في هذا السجل بعد.</div>
+    {% endif %}
+</div>
+
+<!-- Recent Manual Invoices Table -->
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">🧾 سجل الفواتير اليدوية المسجلة</h2>
+        <span class="badge badge-info">{{ manual_invoices|length }} فاتورة</span>
+    </div>
+    {% if manual_invoices %}
+    <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;padding:0.55rem 0.75rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+        <input type="search" class="form-control reg-tbl-search" data-tbl="reg-inv-tbl" placeholder="🔍 ابحث برقم الفاتورة أو الشركة أو البيان..." style="flex:1;min-width:190px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+        <select class="form-select reg-tbl-filter" data-tbl="reg-inv-tbl" style="width:auto;min-width:155px;padding:0.32rem 0.55rem;font-size:0.82rem;">
+            <option value="all">كل الفواتير</option>
+            <option value="credit">آجل (عليها متبقي)</option>
+            <option value="paid">مدفوعة بالكامل</option>
+        </select>
+        <span class="badge badge-info reg-tbl-count" data-tbl="reg-inv-tbl">{{ manual_invoices|length }} / {{ manual_invoices|length }}</span>
+    </div>
+    <table class="data-table" id="reg-inv-tbl">
+        <thead>
+            <tr>
+                <th>رقم الفاتورة</th>
+                <th>الشركة</th>
+                <th>التاريخ</th>
+                <th>الأصناف</th>
+                <th>الكمية (كجم)</th>
+                <th>الإجمالي</th>
+                <th>المسدد</th>
+                <th>المتبقي</th>
+                <th>الحالة</th>
+                <th>عرض</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inv in manual_invoices %}
+            <tr data-search="{{ inv.invoice_number|lower }} {{ inv.customer.name|lower }} {{ inv.description|lower }}"
+                data-cat="{% if inv.remaining_amount > 0 %}credit{% else %}paid{% endif %}">
+                <td class="mono"><strong>{{ inv.invoice_number }}</strong></td>
+                <td><a href="{% url 'parties:customer_account' inv.customer_id %}"><strong>{{ inv.customer.name }}</strong></a></td>
+                <td dir="ltr" class="mono">{{ inv.invoice_date|date:"Y-m-d H:i" }}</td>
+                <td><span class="badge badge-info">{% if inv.items.all %}{{ inv.items.all|length }}{% else %}1{% endif %} صنف</span></td>
+                <td class="mono">{{ inv.quantity_kg }}</td>
+                <td class="mono"><strong>{{ inv.total_amount|floatformat:3 }} {{ inv.currency.code }}</strong></td>
+                <td class="mono" style="color:#047857;">{{ inv.paid_amount|floatformat:3 }}</td>
+                <td class="mono" style="color:{% if inv.remaining_amount > 0 %}#dc2626{% else %}#047857{% endif %};font-weight:700;">{{ inv.remaining_amount|floatformat:3 }}</td>
+                <td><span class="badge {% if inv.remaining_amount <= 0 %}badge-success{% else %}badge-danger{% endif %}">{% if inv.remaining_amount <= 0 %}مدفوعة{% else %}آجل{% endif %}</span></td>
+                <td><a href="{% url 'parties:manual_invoice_detail' inv.pk %}" class="btn btn-sm btn-secondary">👁️ عرض الفاتورة</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد فواتير يدوية مسجلة بعد.</div>
+    {% endif %}
+</div>
+
+<script>
+(function () {
+    const prodSel = document.getElementById("mi-product");
+    const descEl = document.getElementById("mi-desc");
+    const qtyEl = document.getElementById("mi-qty");
+    const priceEl = document.getElementById("mi-price");
+    const totalEl = document.getElementById("mi-total");
+    const pTypeEl = document.getElementById("mi-pay-type");
+    const paidEl = document.getElementById("mi-paid");
+    const remHintEl = document.getElementById("mi-rem-hint");
+
+    function updateRemHint() {
+        if (!remHintEl || !totalEl || !paidEl) return;
+        const tot = parseFloat(totalEl.value || "0") || 0;
+        const pd = parseFloat(paidEl.value || "0") || 0;
+        const rem = Math.max(tot - pd, 0);
+        remHintEl.textContent = "الآجل المتبقي المحسوب: " + rem.toFixed(3);
+    }
+
+    function recalc() {
+        const q = parseFloat(qtyEl ? qtyEl.value : "0") || 0;
+        const p = parseFloat(priceEl ? priceEl.value : "0") || 0;
+        if (q > 0 && p > 0 && totalEl) {
+            totalEl.value = (q * p).toFixed(3);
+            if (pTypeEl && pTypeEl.value === "PAID" && paidEl) {
+                paidEl.value = totalEl.value;
+            }
+        }
+        updateRemHint();
+    }
+    if (prodSel && descEl && priceEl) {
+        prodSel.addEventListener("change", function () {
+            const opt = prodSel.options[prodSel.selectedIndex];
+            if (!opt || !opt.value) return;
+            const d = opt.getAttribute("data-desc") || "";
+            const pr = opt.getAttribute("data-price") || "";
+            if (d) descEl.value = d;
+            if (pr) priceEl.value = pr;
+            recalc();
+        });
+    }
+    // Multi-item builder for Freezing companies
+    const itemsWrap = document.getElementById("mi-items-wrap");
+    const addItemBtn = document.getElementById("mi-add-item-btn");
+    function recalcMultiItems() {
+        if (!itemsWrap || !totalEl) return;
+        let grand = 0;
+        itemsWrap.querySelectorAll(".mi-item-row").forEach(function (row) {
+            const q = parseFloat((row.querySelector(".mi-item-qty") || {}).value || "0") || 0;
+            const p = parseFloat((row.querySelector(".mi-item-price") || {}).value || "0") || 0;
+            const line = q * p;
+            const lineEl = row.querySelector(".mi-item-line");
+            if (lineEl) lineEl.value = line.toFixed(3);
+            grand += line;
+        });
+        totalEl.value = grand.toFixed(3);
+        if (pTypeEl && pTypeEl.value === "PAID" && paidEl) paidEl.value = totalEl.value;
+        updateRemHint();
+    }
+    function wireItemRow(row) {
+        const pSel = row.querySelector(".mi-item-prod");
+        const dInp = row.querySelector(".mi-item-desc");
+        const bxInp = row.querySelector(".mi-item-boxes");
+        const bwInp = row.querySelector(".mi-item-bweight");
+        const qInp = row.querySelector(".mi-item-qty");
+        const prInp = row.querySelector(".mi-item-price");
+        const delBtn = row.querySelector(".mi-item-del");
+        function syncBoxQty() {
+            const bx = parseFloat((bxInp || {}).value || "0") || 0;
+            const bw = parseFloat((bwInp || {}).value || "55") || 0;
+            if (qInp) {
+                qInp.value = (bx > 0 && bw > 0) ? (bx * bw).toFixed(3) : "0.000";
+                recalcMultiItems();
+            }
+        }
+        if (bxInp) bxInp.addEventListener("input", syncBoxQty);
+        if (bwInp) bwInp.addEventListener("input", syncBoxQty);
+        if (pSel && dInp && prInp) {
+            pSel.addEventListener("change", function () {
+                const opt = pSel.options[pSel.selectedIndex];
+                if (!opt || !opt.value) return;
+                if (opt.getAttribute("data-desc")) dInp.value = opt.getAttribute("data-desc");
+                if (opt.getAttribute("data-price")) prInp.value = opt.getAttribute("data-price");
+                recalcMultiItems();
+            });
+        }
+        if (qInp) qInp.addEventListener("input", recalcMultiItems);
+        if (prInp) prInp.addEventListener("input", recalcMultiItems);
+        if (delBtn && itemsWrap) {
+            delBtn.addEventListener("click", function () {
+                if (itemsWrap.querySelectorAll(".mi-item-row").length > 1) {
+                    row.remove();
+                    recalcMultiItems();
+                }
+            });
+        }
+    }
+    if (itemsWrap) {
+        itemsWrap.querySelectorAll(".mi-item-row").forEach(wireItemRow);
+        if (addItemBtn) {
+            addItemBtn.addEventListener("click", function () {
+                const first = itemsWrap.querySelector(".mi-item-row");
+                if (!first) return;
+                const clone = first.cloneNode(true);
+                clone.querySelectorAll("input").forEach(function (inp) {
+                    if (inp.classList.contains("mi-item-price") || inp.classList.contains("mi-item-boxes")) inp.value = "0";
+                    else if (inp.classList.contains("mi-item-bweight")) inp.value = "55.000";
+                    else if (inp.classList.contains("mi-item-line")) inp.value = "0.000";
+                    else inp.value = "";
+                });
+                const sel = clone.querySelector("select");
+                if (sel) sel.selectedIndex = 0;
+                itemsWrap.appendChild(clone);
+                wireItemRow(clone);
+            });
+        }
+    }
+
+    const miBoxCount = document.getElementById("mi-box-count");
+    const miBoxWeight = document.getElementById("mi-box-weight");
+    function syncSingleBoxQty() {
+        const bx = parseFloat((miBoxCount || {}).value || "0") || 0;
+        const bw = parseFloat((miBoxWeight || {}).value || "55") || 0;
+        if (qtyEl) {
+            qtyEl.value = (bx > 0 && bw > 0) ? (bx * bw).toFixed(3) : "0.000";
+            recalc();
+        }
+    }
+    if (miBoxCount) miBoxCount.addEventListener("input", syncSingleBoxQty);
+    if (miBoxWeight) miBoxWeight.addEventListener("input", syncSingleBoxQty);
+    if (qtyEl) qtyEl.addEventListener("input", recalc);
+    if (priceEl) priceEl.addEventListener("input", recalc);
+    if (paidEl) paidEl.addEventListener("input", updateRemHint);
+    if (pTypeEl && paidEl && totalEl) {
+        const syncRegLock = function () {
+            if (pTypeEl.value === "PAID") {
+                paidEl.value = totalEl.value || "0";
+                paidEl.readOnly = true;
+                paidEl.style.background = "#f1f5f9";
+            } else {
+                paidEl.readOnly = false;
+                paidEl.style.background = "";
+            }
+            updateRemHint();
+        };
+        totalEl.addEventListener("input", function () { if (pTypeEl.value === "PAID") paidEl.value = totalEl.value || "0"; updateRemHint(); });
+        pTypeEl.addEventListener("change", syncRegLock);
+        syncRegLock();
+    }
+
+    function applyFilter(tblId) {
+        const tbl = document.getElementById(tblId);
+        if (!tbl) return;
+        const s = document.querySelector('.reg-tbl-search[data-tbl="' + tblId + '"]');
+        const f = document.querySelector('.reg-tbl-filter[data-tbl="' + tblId + '"]');
+        const c = document.querySelector('.reg-tbl-count[data-tbl="' + tblId + '"]');
+        const q = s ? s.value.trim().toLowerCase() : "";
+        const cat = f ? f.value : "all";
+        const rows = tbl.querySelectorAll("tbody tr");
+        let vis = 0;
+        rows.forEach(function (tr) {
+            const txt = (tr.getAttribute("data-search") || "").toLowerCase();
+            const rCat = tr.getAttribute("data-cat") || "";
+            const rRem = tr.getAttribute("data-rem") || "";
+            const okC = cat === "all" || rCat === cat || rRem === cat;
+            const show = (!q || txt.indexOf(q) !== -1) && okC;
+            tr.style.display = show ? "" : "none";
+            if (show) vis += 1;
+        });
+        if (c) c.textContent = vis + " / " + rows.length;
+    }
+    document.querySelectorAll(".reg-tbl-search").forEach(function (el) {
+        el.addEventListener("input", function () { applyFilter(el.getAttribute("data-tbl")); });
+    });
+    document.querySelectorAll(".reg-tbl-filter").forEach(function (el) {
+        el.addEventListener("change", function () { applyFilter(el.getAttribute("data-tbl")); });
+    });
+
+    // Accounts-office style cards filter + search
+    let cardCat = "all";
+    const cardSearch = document.getElementById("reg-card-search");
+    function filterCards() {
+        const q = cardSearch ? cardSearch.value.trim().toLowerCase() : "";
+        document.querySelectorAll(".reg-company-card").forEach(function (card) {
+            const txt = (card.getAttribute("data-search") || "").toLowerCase();
+            const rCat = card.getAttribute("data-cat") || "";
+            const rRem = card.getAttribute("data-rem") || "";
+            const okQ = !q || txt.indexOf(q) !== -1;
+            const okC = cardCat === "all" || rCat === cardCat || rRem === cardCat;
+            card.style.display = (okQ && okC) ? "" : "none";
+        });
+    }
+    if (cardSearch) cardSearch.addEventListener("input", filterCards);
+    document.querySelectorAll(".reg-cf-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            cardCat = btn.getAttribute("data-f") || "all";
+            document.querySelectorAll(".reg-cf-btn").forEach(function (b) {
+                b.className = "btn btn-sm " + (b === btn ? "btn-primary" : "btn-secondary") + " reg-cf-btn";
+            });
+            filterCards();
+        });
+    });
+
+    // "+ إنشاء فاتورة" next to each company opens the form pre-selected to that company
+    const formDetails = document.getElementById("mi-form-details");
+    const custSelect = document.getElementById("mi-customer");
+    document.querySelectorAll(".reg-create-inv-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            const cid = btn.getAttribute("data-cid");
+            if (custSelect && cid) custSelect.value = cid;
+            if (formDetails) {
+                formDetails.open = true;
+                formDetails.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+        });
+    });
+})();
+</script>
+{% endblock %}

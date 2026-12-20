@@ -92,7 +92,7 @@ def update_storage_location(
     if location_type != previous_type:
         if location.production_batches.exists() and location_type != StorageLocation.LocationType.FREEZER:
             raise CatalogValidationError(
-                "لا يمكن تغيير نوع موقع التخزين لارتباطه بدفعات إنتاج تتطلب موقع فريزر (FREEZER).",
+                "لا يمكن تغيير نوع موقع التخزين لارتباطه بدفعات إنتاج تتطلب موقع «فريزر».",
                 field="location_type",
             )
         balance_types = {

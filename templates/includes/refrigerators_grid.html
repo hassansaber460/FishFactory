@@ -97,7 +97,7 @@
 
                 <div class="chamber-interior-head">
                     <span style="font-size: 0.76rem; font-weight: 800; color: #bae6fd;">
-                        التقسيم الداخلي ({{ u.divisions_count }} قسم) &bull; {{ u.lots_count }} لوط نشط
+                        التقسيم الداخلي ({{ u.divisions_count }} قسم) &bull; {{ u.lots_count }} بالتة نشط
                     </span>
                     <span class="chamber-pct-pill mono">{% if u.percent is not None %}{{ u.percent }}%{% else %}مفتوحة{% endif %}</span>
                 </div>
@@ -166,8 +166,8 @@
             </div>
 
             <div class="chamber-actions">
-                <a href="{% url 'inventory:balance_list' %}?storage_location={{ u.location.pk }}" class="btn btn-sm btn-teal" style="flex: 1;">دخول تفاصيل الأرصدة واللوطات</a>
-                <a href="{% url 'inventory:lot_list' %}?location={{ u.location.pk }}" class="btn btn-sm btn-outline" style="background: rgba(255,255,255,0.92);">اللوطات</a>
+                <a href="{% url 'inventory:balance_list' %}?storage_location={{ u.location.pk }}" class="btn btn-sm btn-teal" style="flex: 1;">دخول تفاصيل الأرصدة والبالتات</a>
+                <a href="{% url 'inventory:lot_list' %}?location={{ u.location.pk }}" class="btn btn-sm btn-outline" style="background: rgba(255,255,255,0.92);">البالتات</a>
             </div>
         </article>
         {% endfor %}

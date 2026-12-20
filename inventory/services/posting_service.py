@@ -22,6 +22,10 @@ from sales.models import InvoiceStatus, SalesInvoiceItem
 BALANCE_LOCATION_TYPES = {
     StorageLocation.LocationType.FREEZER,
     StorageLocation.LocationType.COLD_ROOM,
+    StorageLocation.LocationType.ROW,
+    StorageLocation.LocationType.RACK,
+    StorageLocation.LocationType.SHELF,
+    StorageLocation.LocationType.PALLET,
     StorageLocation.LocationType.POSITION,
 }
 
@@ -317,12 +321,16 @@ def get_freezer_3d_tree() -> dict:
             children_map.setdefault(loc.parent_id, []).append(loc)
 
     from sales.models import InvoiceStatus, SalesInvoiceItem
-    from sales.services.sales_service import get_invoice_item_dispatch_stats
+    from sales.services.sales_service import (
+        get_invoice_item_dispatch_stats,
+        get_invoice_net_dispatched,
+    )
 
     lot_loc_reserved: dict[tuple[int, int | None], Decimal] = {}
     lot_loc_invoices: dict[tuple[int, int | None], list[dict]] = {}
     product_unalloc_reserved: dict[int, Decimal] = {}
     product_unalloc_invoices: dict[int, list[dict]] = {}
+    invoice_can_cancel_cache: dict[int, bool] = {}
 
     for res_item in (
         SalesInvoiceItem.objects.filter(sales_invoice__status=InvoiceStatus.APPROVED)
@@ -332,11 +340,19 @@ def get_freezer_3d_tree() -> dict:
         rem = get_invoice_item_dispatch_stats(res_item)["remaining"]
         if rem <= Decimal("0.000"):
             continue
+        inv_id = res_item.sales_invoice_id
+        if inv_id not in invoice_can_cancel_cache:
+            invoice_can_cancel_cache[inv_id] = (
+                get_invoice_net_dispatched(res_item.sales_invoice) == Decimal("0.000")
+            )
         inv_info = {
-            "invoice_id": res_item.sales_invoice_id,
+            "invoice_id": inv_id,
             "invoice_number": res_item.sales_invoice.invoice_number,
+            "customer_id": res_item.sales_invoice.customer_id,
             "customer_name": res_item.sales_invoice.customer.name,
+            "notes": res_item.sales_invoice.notes or "",
             "remaining_kg": str(rem),
+            "can_cancel": invoice_can_cancel_cache[inv_id],
         }
         if res_item.stock_lot_id:
             rkey = (res_item.stock_lot_id, res_item.storage_location_id)
@@ -616,7 +632,7 @@ def get_freezer_3d_tree() -> dict:
         (
             loc
             for loc in all_locations.values()
-            if loc.location_type == StorageLocation.LocationType.FREEZER and loc.parent_id is None
+            if loc.location_type in REFRIGERATOR_LOCATION_TYPES and loc.parent_id is None
         ),
         key=lambda x: x.code,
     ):
@@ -626,8 +642,35 @@ def get_freezer_3d_tree() -> dict:
         if node["capacity_kg"] is not None:
             total_cap_all = (total_cap_all + Decimal(node["capacity_kg"])).quantize(Decimal("0.001"))
             has_any_cap = True
-        if node["state"] in ("near", "full"):
-            near_or_full.append({"code": node["code"], "name": node["name"], "percent": node["percent"]})
+
+    seen_warn_ids: set[int] = set()
+
+    def _collect_warnings(node_dict: dict):
+        if (
+            node_dict["id"] not in seen_warn_ids
+            and node_dict["capacity_kg"] is not None
+            and node_dict["state"] in ("near", "full")
+        ):
+            seen_warn_ids.add(node_dict["id"])
+            near_or_full.append(
+                {
+                    "id": node_dict["id"],
+                    "code": node_dict["code"],
+                    "name": node_dict["name"],
+                    "type_label": node_dict["type_label"],
+                    "used_kg": node_dict["total_used_kg"],
+                    "capacity_kg": node_dict["capacity_kg"],
+                    "remaining_kg": node_dict["remaining_kg"],
+                    "percent": node_dict["percent"],
+                    "state": node_dict["state"],
+                    "state_label": node_dict["state_label"],
+                }
+            )
+        for ch in node_dict.get("children") or []:
+            _collect_warnings(ch)
+
+    for root_node in freezers:
+        _collect_warnings(root_node)
 
     return {
         "freezers": freezers,
@@ -660,11 +703,70 @@ def _validate_balance_location(location: StorageLocation, field_name: str, *, re
         raise InventoryValidationError("موقع التخزين مطلوب.", field=field_name)
     if location.location_type not in BALANCE_LOCATION_TYPES:
         raise InventoryValidationError(
-            "أرصدة المخزون مسموحة فقط في مواقع الفريزر أو غرف التبريد أو المواضع (FREEZER / COLD_ROOM / POSITION).",
+            "أرصدة المخزون مسموحة فقط في مواقع التبريد والتجميد (الفريزر، غرفة التبريد، الصف، حامل الرفوف، الرف، الطبلية، أو الموضع).",
             field=field_name,
         )
     if require_active and not location.is_active:
         raise InventoryValidationError("موقع التخزين المحدد غير نشط.", field=field_name)
+
+
+def _get_location_subtree_ids_in_tx(root_id: int) -> list[int]:
+    children_by_parent: dict[int, list[int]] = {}
+    for pk, parent_id in StorageLocation.objects.values_list("pk", "parent_id"):
+        if parent_id is not None:
+            children_by_parent.setdefault(parent_id, []).append(pk)
+    visited: set[int] = set()
+    queue = [root_id]
+    while queue:
+        curr = queue.pop(0)
+        if curr in visited:
+            continue
+        visited.add(curr)
+        queue.extend(children_by_parent.get(curr, []))
+    return list(visited)
+
+
+def _get_location_used_kg_in_tx(loc_id: int) -> Decimal:
+    loc_ids = _get_location_subtree_ids_in_tx(loc_id)
+    used = (
+        StockBalance.objects.filter(storage_location_id__in=loc_ids)
+        .aggregate(total=Sum("quantity_on_hand"))["total"]
+        or Decimal("0.000")
+    )
+    return used.quantize(Decimal("0.001"))
+
+
+def _validate_location_capacity_in_tx(
+    *,
+    to_location: StorageLocation,
+    quantity: Decimal,
+    from_location: StorageLocation | None = None,
+    field_name: str = "to_location",
+):
+    from_ancestor_ids: set[int] = set()
+    if from_location is not None:
+        curr_from = from_location
+        seen_from: set[int] = set()
+        while curr_from is not None and curr_from.pk not in seen_from:
+            seen_from.add(curr_from.pk)
+            from_ancestor_ids.add(curr_from.pk)
+            curr_from = curr_from.parent
+
+    curr_to = to_location
+    seen_to: set[int] = set()
+    while curr_to is not None and curr_to.pk not in seen_to:
+        seen_to.add(curr_to.pk)
+        if curr_to.pk not in from_ancestor_ids and curr_to.capacity_kg is not None:
+            cap_kg = curr_to.capacity_kg.quantize(Decimal("0.001"))
+            used_kg = _get_location_used_kg_in_tx(curr_to.pk)
+            rem_kg = max(cap_kg - used_kg, Decimal("0.000")).quantize(Decimal("0.001"))
+            if used_kg + quantity > cap_kg:
+                raise InventoryValidationError(
+                    f"لا يمكن إدخال {quantity} كجم لأنها تتجاوز السعة المتاحة في '{curr_to.code} - {curr_to.name}' "
+                    f"(المشغول: {used_kg} من {cap_kg} كجم، والمتبقي: {rem_kg} كجم).",
+                    field=field_name,
+                )
+        curr_to = curr_to.parent
 
 
 def _increment_balance(stock_lot: StockLot, location: StorageLocation, quantity: Decimal, now) -> StockBalance:
@@ -711,7 +813,7 @@ def _decrement_balance(stock_lot: StockLot, location: StorageLocation, quantity:
         )
         available = current if current is not None else Decimal("0.000")
         raise InventoryValidationError(
-            f"الرصيد المتاح للوط ({stock_lot.lot_code}) في الموقع ({location.code}) هو {available} كجم ولا يكفي لخصم {quantity} كجم.",
+            f"الرصيد المتاح للبالتة ({stock_lot.lot_code}) في الموقع ({location.code}) هو {available} كجم ولا يكفي لخصم {quantity} كجم.",
             field="quantity",
         )
     return StockBalance.objects.get(stock_lot=stock_lot, storage_location=location)
@@ -728,9 +830,15 @@ def post_receipt_in_tx(
 ) -> StockMovement:
     """Internal helper executed inside an active immediate transaction."""
     if stock_lot is None:
-        raise InventoryValidationError("لوط المخزون مطلوب.", field="stock_lot")
+        raise InventoryValidationError("بالتة المخزون مطلوب.", field="stock_lot")
     _validate_balance_location(to_location, "to_location", require_active=True)
     qty = _parse_positive_qty(quantity)
+    _validate_location_capacity_in_tx(
+        to_location=to_location,
+        quantity=qty,
+        from_location=None,
+        field_name="quantity",
+    )
     now = occurred_at or timezone.now()
 
     movement = StockMovement(
@@ -785,7 +893,7 @@ def post_transfer(
 ) -> StockMovement:
     def _tx():
         if stock_lot is None:
-            raise InventoryValidationError("لوط المخزون مطلوب.", field="stock_lot")
+            raise InventoryValidationError("بالتة المخزون مطلوب.", field="stock_lot")
         _validate_balance_location(from_location, "from_location", require_active=False)
         _validate_balance_location(to_location, "to_location", require_active=True)
         if from_location.pk == to_location.pk:
@@ -794,6 +902,12 @@ def post_transfer(
                 field="to_location",
             )
         qty = _parse_positive_qty(quantity)
+        _validate_location_capacity_in_tx(
+            to_location=to_location,
+            quantity=qty,
+            from_location=from_location,
+            field_name="to_location",
+        )
         now = occurred_at or timezone.now()
 
         _decrement_balance(stock_lot, from_location, qty, now)
@@ -831,7 +945,7 @@ def post_adjustment(
 ) -> StockMovement:
     def _tx():
         if stock_lot is None:
-            raise InventoryValidationError("لوط المخزون مطلوب.", field="stock_lot")
+            raise InventoryValidationError("بالتة المخزون مطلوب.", field="stock_lot")
         if (from_location is None and to_location is None) or (
             from_location is not None and to_location is not None
         ):
@@ -839,6 +953,12 @@ def post_adjustment(
                 "التسوية المخزونية تتطلب تحديد موقع واحد فقط: إما (من موقع) للخصم أو (إلى موقع) للإضافة."
             )
         qty = _parse_positive_qty(quantity)
+        _validate_location_capacity_in_tx(
+            to_location=to_location,
+            quantity=qty,
+            from_location=from_location,
+            field_name="to_location",
+        )
         now = occurred_at or timezone.now()
 
         if from_location is not None:
@@ -846,6 +966,12 @@ def post_adjustment(
             _decrement_balance(stock_lot, from_location, qty, now)
         else:
             _validate_balance_location(to_location, "to_location", require_active=True)
+            _validate_location_capacity_in_tx(
+                to_location=to_location,
+                quantity=qty,
+                from_location=None,
+                field_name="quantity",
+            )
             _increment_balance(stock_lot, to_location, qty, now)
 
         movement = StockMovement(
@@ -880,7 +1006,7 @@ def post_sale_issue(
 ) -> StockMovement:
     def _tx():
         if stock_lot is None:
-            raise InventoryValidationError("لوط المخزون مطلوب.", field="stock_lot")
+            raise InventoryValidationError("بالتة المخزون مطلوب.", field="stock_lot")
         if sales_invoice_item is None:
             raise InventoryValidationError("بند فاتورة البيع مطلوب.", field="sales_invoice_item")
         _validate_balance_location(from_location, "from_location", require_active=False)
@@ -889,11 +1015,11 @@ def post_sale_issue(
         try:
             lot = StockLot.objects.select_related("product").get(pk=stock_lot.pk)
         except StockLot.DoesNotExist as exc:
-            raise InventoryValidationError("لوط المخزون المحدد غير موجود.", field="stock_lot") from exc
+            raise InventoryValidationError("بالتة المخزون المحدد غير موجود.", field="stock_lot") from exc
 
         if lot.status != StockLotStatus.AVAILABLE:
             raise InventoryValidationError(
-                "لا يمكن الصرف للبيع إلا من لوط حالته متاح (AVAILABLE).",
+                "لا يمكن الصرف للبيع إلا من بالتة حالته «متاح».",
                 field="stock_lot",
             )
 
@@ -912,12 +1038,12 @@ def post_sale_issue(
             )
         if lot.product_id != inv_item.product_id:
             raise InventoryValidationError(
-                "منتج اللوط لا يطابق منتج بند فاتورة البيع.",
+                "منتج البالتة لا يطابق منتج بند فاتورة البيع.",
                 field="stock_lot",
             )
         if inv_item.stock_lot_id and lot.pk != inv_item.stock_lot_id:
             raise InventoryValidationError(
-                f"هذا البند مخصّص للصرف من اللوط ({inv_item.stock_lot.lot_code}) المحدد في الفاتورة.",
+                f"هذا البند مخصّص للصرف من البالتة ({inv_item.stock_lot.lot_code}) المحدد في الفاتورة.",
                 field="stock_lot",
             )
         if inv_item.storage_location_id:
@@ -1011,7 +1137,7 @@ def post_reversal(
             raise InventoryValidationError("لا يمكن عكس حركة عكس (REVERSAL) أخرى.")
         if orig.movement_type == MovementType.RECEIPT and orig.stock_lot.production_batch_id is not None:
             raise InventoryValidationError(
-                "لا يمكن عكس حركة الاستلام الأولية الناتجة عن دفعة إنتاج؛ استخدم التسوية المخزونية أو تغيير حالة اللوط."
+                "لا يمكن عكس حركة الاستلام الأولية الناتجة عن دفعة إنتاج؛ استخدم التسوية المخزونية أو تغيير حالة البالتة."
             )
 
         if StockMovement.objects.filter(reversal_of=orig).exists():

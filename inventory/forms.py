@@ -167,7 +167,7 @@ class ProductionBatchForm(forms.ModelForm):
     def clean_freezing_location(self):
         loc = self.cleaned_data.get("freezing_location")
         if loc and loc.location_type != StorageLocation.LocationType.FREEZER:
-            raise ValidationError("موقع التجميد يجب أن يكون من نوع فريزر (FREEZER).")
+            raise ValidationError("موقع التجميد يجب أن يكون من نوع «فريزر».")
         return loc
 
 
@@ -341,16 +341,23 @@ class ProductionBatchCompleteHeaderForm(forms.Form):
 
 class ProductionLotSpecForm(forms.Form):
     lot_code = forms.CharField(
-        label="كود اللوط",
+        label="كود البالتة",
         max_length=60,
         widget=forms.TextInput(attrs={"class": "form-control", "dir": "ltr"}),
-        error_messages={"required": "كود اللوط مطلوب."},
+        error_messages={"required": "كود البالتة مطلوب."},
     )
     product = ProductChoiceField(
         label="المنتج",
         queryset=Product.objects.none(),
         widget=forms.Select(attrs={"class": "form-select"}),
         error_messages={"required": "المنتج مطلوب."},
+    )
+    storage_location = StorageLocationChoiceField(
+        label="مكان التخزين (فريزر / غرفة تبريد / صف / رف)",
+        queryset=StorageLocation.objects.none(),
+        required=False,
+        widget=forms.Select(attrs={"class": "form-select"}),
+        help_text="اختياري — اتركه على الفريزر الافتراضي للدفعة أو اختر غرفة تبريد / صف / رف للتخزين فيه مباشرة.",
     )
     box_count = forms.IntegerField(
         label="عدد الصناديق القياسية",
@@ -452,8 +459,14 @@ class ProductionLotSpecForm(forms.Form):
         if species_ids is not None:
             qs = qs.filter(fish_size__fish_species_id__in=species_ids)
         self.fields["product"].queryset = qs
+        self.fields["storage_location"].queryset = StorageLocation.objects.filter(
+            location_type__in=BALANCE_LOCATION_TYPES,
+            is_active=True,
+        ).order_by("code")
 
         if production_batch is not None and not self.is_bound:
+            if production_batch.freezing_location_id:
+                self.fields["storage_location"].initial = production_batch.freezing_location_id
             start_local = timezone.localtime(production_batch.started_at)
             exp_dt = production_batch.expected_freezing_ended_at or (
                 production_batch.started_at + timedelta(hours=DEFAULT_FREEZING_HOURS)
@@ -469,7 +482,7 @@ class ProductionLotSpecForm(forms.Form):
     def clean_lot_code(self):
         code = (self.cleaned_data.get("lot_code") or "").strip()
         if code and StockLot.objects.filter(lot_code=code).exists():
-            raise ValidationError(f"كود اللوط '{code}' مستخدم بالفعل في لوط آخر.")
+            raise ValidationError(f"كود البالتة '{code}' مستخدم بالفعل في بالتة آخر.")
         return code
 
     def clean_produced_at(self):
@@ -544,7 +557,7 @@ class BaseProductionLotSpecFormSet(BaseFormSet):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.error_messages["too_few_forms"] = (
-            "يجب إضافة لوط مخزون واحد على الأقل عند إتمام دفعة الإنتاج."
+            "يجب إضافة بالتة مخزون واحد على الأقل عند إتمام دفعة الإنتاج."
         )
 
     def _construct_form(self, i, **kwargs):
@@ -575,11 +588,11 @@ class BaseProductionLotSpecFormSet(BaseFormSet):
             code = form.cleaned_data.get("lot_code")
             if code:
                 if code in seen_codes:
-                    form.add_error("lot_code", f"كود اللوط '{code}' مكرر داخل نفس العملية.")
+                    form.add_error("lot_code", f"كود البالتة '{code}' مكرر داخل نفس العملية.")
                 seen_codes.add(code)
         if active_count < 1 and not self._non_form_errors:
             raise ValidationError(
-                "يجب إضافة لوط مخزون واحد على الأقل عند إتمام دفعة الإنتاج.",
+                "يجب إضافة بالتة مخزون واحد على الأقل عند إتمام دفعة الإنتاج.",
                 code="too_few_forms",
             )
 
@@ -596,12 +609,12 @@ ProductionLotSpecFormSet = formset_factory(
 
 class StockTransferForm(forms.Form):
     stock_lot = StockLotChoiceField(
-        label="لوط المخزون",
+        label="بالتة المخزون",
         queryset=StockLot.objects.select_related(
             "product__fish_size__fish_species"
         ).order_by("-produced_at"),
         widget=forms.Select(attrs={"class": "form-select"}),
-        error_messages={"required": "لوط المخزون مطلوب."},
+        error_messages={"required": "بالتة المخزون مطلوب."},
     )
     from_location = StorageLocationChoiceField(
         label="من موقع",
@@ -655,7 +668,7 @@ class StockTransferForm(forms.Form):
             self.fields["stock_lot"].initial = locked_lot
             self.fields["stock_lot"].disabled = True
             self.fields["stock_lot"].help_text = (
-                "مقفول تلقائياً على اللوط المحدد لمنع التغيير بالخطأ."
+                "مقفول تلقائياً على البالتة المحدد لمنع التغيير بالخطأ."
             )
         if locked_from_location is not None:
             self.fields["from_location"].queryset = StorageLocation.objects.filter(
@@ -688,12 +701,12 @@ class StockAdjustmentForm(forms.Form):
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     stock_lot = StockLotChoiceField(
-        label="لوط المخزون",
+        label="بالتة المخزون",
         queryset=StockLot.objects.select_related(
             "product__fish_size__fish_species"
         ).order_by("-produced_at"),
         widget=forms.Select(attrs={"class": "form-select"}),
-        error_messages={"required": "لوط المخزون مطلوب."},
+        error_messages={"required": "بالتة المخزون مطلوب."},
     )
     location = StorageLocationChoiceField(
         label="موقع التخزين",
@@ -746,10 +759,10 @@ class StockSaleIssueForm(forms.Form):
         error_messages={"required": "بند فاتورة البيع مطلوب."},
     )
     stock_lot = StockLotChoiceField(
-        label="لوط المخزون المتاح",
+        label="بالتة المخزون المتاح",
         queryset=StockLot.objects.none(),
         widget=forms.Select(attrs={"class": "form-select"}),
-        error_messages={"required": "لوط المخزون مطلوب."},
+        error_messages={"required": "بالتة المخزون مطلوب."},
     )
     from_location = StorageLocationChoiceField(
         label="من موقع التخزين",
@@ -792,7 +805,7 @@ class StockSaleIssueForm(forms.Form):
             self.fields["stock_lot"].initial = locked_lot
             self.fields["stock_lot"].disabled = True
             self.fields["stock_lot"].help_text = (
-                "مقفول تلقائياً على اللوط المحدد لمنع التغيير بالخطأ."
+                "مقفول تلقائياً على البالتة المحدد لمنع التغيير بالخطأ."
             )
         if locked_from_location is not None:
             self.fields["from_location"].queryset = StorageLocation.objects.filter(
@@ -868,14 +881,14 @@ class StockSaleIssueForm(forms.Form):
         if inv_item and lot and lot.product_id != inv_item.product_id:
             self.add_error(
                 "stock_lot",
-                "منتج اللوط المحدد لا يطابق منتج بند فاتورة البيع.",
+                "منتج البالتة المحدد لا يطابق منتج بند فاتورة البيع.",
             )
         return cleaned
 
 
 class StockLotStatusForm(forms.Form):
     status = forms.ChoiceField(
-        label="الحالة الجديدة للوط",
+        label="الحالة الجديدة للبالتة",
         choices=StockLotStatus.choices,
         widget=forms.Select(attrs={"class": "form-select"}),
         error_messages={"required": "يرجى اختيار الحالة الجديدة."},
@@ -890,7 +903,7 @@ class StockLotStatusForm(forms.Form):
                 "placeholder": "أدخل سبب التغيير (مثال: فحص جودة / حجر صحي / حظر / إفراج للبيع)",
             }
         ),
-        error_messages={"required": "سبب تغيير حالة اللوط مطلوب."},
+        error_messages={"required": "سبب تغيير حالة البالتة مطلوب."},
     )
 
     def __init__(self, *args, lot: StockLot | None = None, **kwargs):
@@ -903,6 +916,6 @@ class StockLotStatusForm(forms.Form):
     def clean_reason(self):
         reason = (self.cleaned_data.get("reason") or "").strip()
         if not reason:
-            raise ValidationError("سبب تغيير حالة اللوط مطلوب.")
+            raise ValidationError("سبب تغيير حالة البالتة مطلوب.")
         return reason
 

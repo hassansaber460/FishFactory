@@ -35,4 +35,5 @@ urlpatterns = [
     path("items/<int:pk>/", views.QualityInspectionItemDetailView.as_view(), name="item_detail"),
     path("items/<int:pk>/edit/", views.inspection_item_update_view, name="item_update"),
     path("items/<int:pk>/delete/", views.inspection_item_delete_view, name="item_delete"),
+    path("invoices/<int:pk>/print/", views.ReceivingInvoicePrintView.as_view(), name="invoice_print"),
 ]

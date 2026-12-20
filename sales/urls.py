@@ -36,6 +36,7 @@ urlpatterns = [
     path("invoices/<int:pk>/delete/", views.invoice_delete_view, name="invoice_delete"),
     path("invoices/<int:pk>/approve/", views.invoice_approve_view, name="invoice_approve"),
     path("invoices/<int:pk>/cancel/", views.invoice_cancel_view, name="invoice_cancel"),
+    path("invoices/<int:pk>/payment/", views.invoice_payment_update_view, name="invoice_payment_update"),
     # SalesInvoiceItem
     path("invoices/<int:invoice_pk>/items/add/", views.invoice_item_create_view, name="invoice_item_create"),
     path("invoices/<int:invoice_pk>/items/<int:pk>/edit/", views.invoice_item_update_view, name="invoice_item_update"),

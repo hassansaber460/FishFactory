@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}صرف بند الفاتورة: {{ invoice.invoice_number }} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}صرف بند الفاتورة: {{ invoice.invoice_number }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -56,7 +56,7 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th>كود اللوط</th>
+                <th>كود البالتة</th>
                 <th class="col-hide-tablet">دفعة الإنتاج</th>
                 <th>موقع التخزين</th>
                 <th class="col-hide-tablet">تاريخ الصلاحية</th>
@@ -81,7 +81,7 @@
         </tbody>
     </table>
     {% else %}
-    <div class="empty-state">لا توجد أرصدة متاحة حالياً لهذا المنتج (بلوطات بحالة متاح).</div>
+    <div class="empty-state">لا توجد أرصدة متاحة حالياً لهذا المنتج (ببالتات بحالة متاح).</div>
     {% endif %}
 </div>
 {% endblock %}
@@ -97,6 +97,21 @@ document.addEventListener("DOMContentLoaded", function () {
     const helperTxt = document.getElementById("dispatch-helper-text");
     const balRows = Array.from(document.querySelectorAll("tr[data-lot-id]"));
 
+    function applyLotAutoQty() {
+        const selectedLot = lotSel ? lotSel.value : "";
+        const selectedLoc = locSel ? locSel.value : "";
+        const matchedRow = balRows.find(function (tr) {
+            return tr.dataset.lotId === selectedLot && tr.dataset.locId === selectedLoc;
+        });
+        if (matchedRow && qtyInp) {
+            const lotBal = parseFloat(matchedRow.dataset.balQty) || 0;
+            const autoMax = Math.min(lotBal, maxItemRem);
+            const fmt = function (v) { return window.FishFactoryUI ? window.FishFactoryUI.fmtNum(v, 3) : v.toFixed(3).replace(/\.0+$/, ""); };
+            qtyInp.max = fmt(autoMax);
+            qtyInp.value = fmt(autoMax);
+        }
+    }
+
     balRows.forEach(function (tr) {
         const btn = tr.querySelector(".pick-bal-btn");
         if (btn) {
@@ -109,13 +124,14 @@ document.addEventListener("DOMContentLoaded", function () {
                     locSel.value = tr.dataset.locId;
                     locSel.dispatchEvent(new Event("change"));
                 }
+                applyLotAutoQty();
                 if (qtyInp) qtyInp.focus();
             });
         }
     });
 
     function checkDispatch() {
-        const qty = qtyInp ? (parseFloat(qtyInp.value) || 0) : 0;
+        let qty = qtyInp ? (parseFloat(qtyInp.value) || 0) : 0;
         const selectedLot = lotSel ? lotSel.value : "";
         const selectedLoc = locSel ? locSel.value : "";
         let matchedRow = null;
@@ -133,28 +149,32 @@ document.addEventListener("DOMContentLoaded", function () {
         helperBox.style.display = "flex";
         helperBox.classList.remove("alert-info", "alert-success", "alert-error", "alert-warning");
 
+        const fmt = function (v) { return window.FishFactoryUI ? window.FishFactoryUI.fmtNum(v, 3) : v.toFixed(3).replace(/\.0+$/, ""); };
         const lotBal = matchedRow ? (parseFloat(matchedRow.dataset.balQty) || 0) : null;
-        if (qty > maxItemRem + 0.0005) {
+        if (lotBal !== null && qty > lotBal + 0.0005) {
+            if (qtyInp) qtyInp.value = fmt(Math.min(lotBal, maxItemRem));
             helperBox.classList.add("alert-error");
-            helperTxt.textContent = "خطأ: الكمية المدخلة (" + qty.toFixed(3) + " كجم) تتجاوز المتبقي للصرف على البند (" + maxItemRem.toFixed(3) + " كجم).";
-        } else if (lotBal !== null && qty > lotBal + 0.0005) {
+            helperTxt.textContent = "تحذير: هذا هو الحد الأقصى المتاح في هذا البالتة (" + fmt(lotBal) + " كجم) — لا يمكن زيادتها، يمكنك سحب الكمية المتبقية من بالتة آخر.";
+        } else if (qty > maxItemRem + 0.0005) {
+            if (qtyInp) qtyInp.value = fmt(lotBal !== null ? Math.min(lotBal, maxItemRem) : maxItemRem);
             helperBox.classList.add("alert-error");
-            helperTxt.textContent = "خطأ: الكمية المدخلة تتجاوز الرصيد المتاح في اللوط والموقع المحدد (" + lotBal.toFixed(3) + " كجم).";
+            helperTxt.textContent = "خطأ: الكمية المدخلة (" + fmt(qty) + " كجم) تتجاوز المتبقي للصرف على البند (" + fmt(maxItemRem) + " كجم).";
         } else if (lotBal !== null) {
             helperBox.classList.add("alert-success");
-            helperTxt.textContent = "الرصيد المختار: " + matchedRow.dataset.balLabel + " (متاح " + lotBal.toFixed(3) + " كجم | متبقي على البند " + maxItemRem.toFixed(3) + " كجم).";
+            helperTxt.textContent = "الحد الأقصى للبالتة المختار: " + matchedRow.dataset.balLabel + " (" + fmt(lotBal) + " كجم | متبقي على البند " + fmt(maxItemRem) + " كجم).";
         } else {
             helperBox.classList.add("alert-warning");
-            helperTxt.textContent = "يرجى التأكد من أن اللوط والموقع يحتويان على رصيد متاح لهذا المنتج.";
+            helperTxt.textContent = "يرجى التأكد من أن البالتة والموقع يحتويان على رصيد متاح لهذا المنتج.";
         }
     }
 
-    if (lotSel) lotSel.addEventListener("change", checkDispatch);
-    if (locSel) locSel.addEventListener("change", checkDispatch);
+    if (lotSel) lotSel.addEventListener("change", function () { applyLotAutoQty(); checkDispatch(); });
+    if (locSel) locSel.addEventListener("change", function () { applyLotAutoQty(); checkDispatch(); });
     if (qtyInp) {
         qtyInp.addEventListener("input", checkDispatch);
         qtyInp.addEventListener("change", checkDispatch);
     }
+    applyLotAutoQty();
     checkDispatch();
 });
 </script>

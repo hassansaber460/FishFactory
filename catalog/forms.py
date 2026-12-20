@@ -370,6 +370,8 @@ class ProductForm(ArabicModelFormMixin, forms.ModelForm):
             "fish_size",
             "fish_grade",
             "net_weight_per_box",
+            "selling_price",
+            "purchase_price",
             "min_box_weight",
             "max_box_weight",
             "description",
@@ -380,6 +382,12 @@ class ProductForm(ArabicModelFormMixin, forms.ModelForm):
             "fish_grade": forms.Select(attrs={"class": "form-select"}),
             "net_weight_per_box": forms.NumberInput(
                 attrs={"class": "form-control", "step": "0.001", "min": "0.001"}
+            ),
+            "selling_price": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.001", "min": "0", "dir": "ltr"}
+            ),
+            "purchase_price": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.001", "min": "0", "dir": "ltr"}
             ),
             "min_box_weight": forms.NumberInput(
                 attrs={"class": "form-control", "step": "0.001", "min": "0.001", "placeholder": "اختياري"}
@@ -392,6 +400,8 @@ class ProductForm(ArabicModelFormMixin, forms.ModelForm):
         }
         help_texts = {
             "net_weight_per_box": "صافي وزن الصندوق القياسي بالكيلوجرام (الوزن القياسي في المصنع 10 كجم).",
+            "selling_price": "سعر البيع الافتراضي الذي يدخل تلقائياً في فواتير البيع (يُسجل في جدول سجل أسعار البيع).",
+            "purchase_price": "سعر الشراء المرجعي للمنتج (يُسجل في جدول سجل أسعار الشراء مع اليوم والتاريخ).",
             "min_box_weight": "الحد الأدنى لوزن الصندوق بالكيلوجرام (اختياري؛ الكميات الأقل توضع في صندوق منفصل).",
             "max_box_weight": "الحد الأقصى المسموح لوزن الصندوق بالكيلوجرام (اختياري).",
         }
@@ -422,7 +432,16 @@ class ProductForm(ArabicModelFormMixin, forms.ModelForm):
         self.fields["fish_grade"].queryset = grade_qs.order_by("sort_order", "name_ar")
         if not self.instance.pk and "is_active" not in self.data:
             self.fields["is_active"].initial = True
-            self.fields["net_weight_per_box"].initial = Decimal("10.000")
+            self.fields["net_weight_per_box"].initial = Decimal("10")
+            self.fields["selling_price"].initial = Decimal("0")
+            self.fields["purchase_price"].initial = Decimal("0")
+        elif self.instance.pk:
+            for fname in ("net_weight_per_box", "selling_price", "purchase_price"):
+                val = getattr(self.instance, fname, None)
+                if val is not None:
+                    self.initial[fname] = val.normalize() if val != 0 else Decimal("0")
+        self.fields["selling_price"].required = False
+        self.fields["purchase_price"].required = False
 
         self.has_stock_lots = product_has_stock_lots(self.instance)
         if self.has_stock_lots:
@@ -433,6 +452,22 @@ class ProductForm(ArabicModelFormMixin, forms.ModelForm):
 
     def clean_code(self):
         return (self.cleaned_data.get("code") or "").strip()
+
+    def clean_selling_price(self):
+        val = self.cleaned_data.get("selling_price")
+        if val is None:
+            return self.instance.selling_price if self.instance.pk else Decimal("0.0000")
+        if val < Decimal("0"):
+            raise ValidationError("سعر البيع لا يمكن أن يكون سالباً.")
+        return val
+
+    def clean_purchase_price(self):
+        val = self.cleaned_data.get("purchase_price")
+        if val is None:
+            return self.instance.purchase_price if self.instance.pk else Decimal("0.0000")
+        if val < Decimal("0"):
+            raise ValidationError("سعر الشراء لا يمكن أن يكون سالباً.")
+        return val
 
     def clean_net_weight_per_box(self):
         val = self.cleaned_data.get("net_weight_per_box")
@@ -460,6 +495,38 @@ class ProductForm(ArabicModelFormMixin, forms.ModelForm):
                     "لا يمكن تغيير صافي وزن الصندوق بعد ارتباط المنتج بلوطات مخزون.",
                 )
         return cleaned
+
+
+class ProductPriceEntryForm(forms.Form):
+    PRICE_TYPE_CHOICES = [
+        ("SELLING", "سعر البيع"),
+        ("PURCHASE", "سعر الشراء"),
+    ]
+    product = forms.ModelChoiceField(
+        label="المنتج",
+        queryset=Product.objects.select_related("fish_size__fish_species", "fish_size__size", "fish_grade").order_by("code"),
+        widget=forms.Select(attrs={"class": "form-select"}),
+        error_messages={"required": "المنتج مطلوب."},
+    )
+    price_type = forms.ChoiceField(
+        label="نوع السعر",
+        choices=PRICE_TYPE_CHOICES,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    price = forms.DecimalField(
+        label="السعر الجديد",
+        min_value=Decimal("0"),
+        max_digits=18,
+        decimal_places=4,
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "0.001", "min": "0", "dir": "ltr"}),
+        error_messages={"required": "السعر مطلوب.", "invalid": "صيغة السعر غير صالحة.", "min_value": "السعر لا يمكن أن يكون سالباً."},
+    )
+    notes = forms.CharField(
+        label="ملاحظات",
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "مثال: تحديث سعر السوق اليوم"}),
+    )
 
 
 class StorageLocationForm(ArabicModelFormMixin, forms.ModelForm):
@@ -492,7 +559,7 @@ class StorageLocationForm(ArabicModelFormMixin, forms.ModelForm):
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
         help_texts = {
-            "parent": "الفريزر (FREEZER) والمخزن (WAREHOUSE) مواقع مستقلة بدون أب؛ والموضع (POSITION) يتبع الرف (SHELF) فقط.",
+            "parent": "«الفريزر» و«المخزن» مواقع مستقلة؛ ويمكن ربط غرف التبريد والصفوف والرفوف تحت الفريزر أو غرفة التبريد.",
             "capacity_kg": "اترك الحقل فارغاً إذا كانت السعة غير محدودة.",
         }
         error_messages = {

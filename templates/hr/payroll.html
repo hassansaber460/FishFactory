@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}الرواتب ومعادلة الاستلام — الموارد البشرية{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+        <div>
+            <h1 style="margin:0 0 0.25rem 0;">💰 الرواتب ومعادلة الاستلام المتغيرة</h1>
+            <p class="muted" style="margin:0;">توزيع حصة الاستلام اليومية بالتساوي على العمال الحاضرين في المصنع + الرواتب الثابتة + الكومشن − الخصومات</p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <a href="{% url 'core:export_xlsx' 'hr_payroll' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}" class="btn btn-secondary">📥 تصدير Excel (XLSX)</a>
+            <a href="{% url 'hr:attendance' %}" class="btn btn-secondary">📋 دفتر الحضور</a>
+        </div>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0.85rem;margin-top:0.85rem;">
+    <div class="card">
+        <h3 style="margin-top:0;">⚙️ ضبط معادلة الاستلام (متغيرة)</h3>
+        <form method="post" style="display:grid;gap:0.65rem;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update_config">
+            <input type="hidden" name="date_from" value="{{ date_from|date:'Y-m-d' }}">
+            <input type="hidden" name="date_to" value="{{ date_to|date:'Y-m-d' }}">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
+                <div>
+                    <label class="form-label">وزن الوحدة (كجم — الافتراضي 1000 للطن)</label>
+                    <input type="number" step="0.001" min="0.001" name="kg_per_unit" value="{{ config.kg_per_unit }}" class="form-control" required>
+                </div>
+                <div>
+                    <label class="form-label">أجر الوحدة (الافتراضي 0.010 = 10 بيسة)</label>
+                    <input type="number" step="0.0001" min="0" name="rate_per_unit" value="{{ config.rate_per_unit }}" class="form-control" required>
+                </div>
+            </div>
+            <label style="display:flex;align-items:center;gap:0.45rem;cursor:pointer;">
+                <input type="checkbox" name="include_late_as_present" value="1" {% if config.include_late_as_present %}checked{% endif %} style="width:auto;">
+                <span>احتساب الموظف المتأخر ضمن الحاضرين المستحقين لحصة الاستلام</span>
+            </label>
+            <button type="submit" class="btn btn-primary">💾 حفظ وتطبيق المعادلة</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">📅 تحديد فترة الكشف والاعتماد</h3>
+        <form method="get" style="display:grid;grid-template-columns:1fr 1fr auto;gap:0.65rem;align-items:end;margin-bottom:0.85rem;">
+            <div>
+                <label class="form-label">من تاريخ</label>
+                <input type="date" name="date_from" value="{{ date_from|date:'Y-m-d' }}" class="form-control">
+            </div>
+            <div>
+                <label class="form-label">إلى تاريخ</label>
+                <input type="date" name="date_to" value="{{ date_to|date:'Y-m-d' }}" class="form-control">
+            </div>
+            <button type="submit" class="btn btn-secondary">معاينة</button>
+        </form>
+
+        <form method="post" style="display:grid;gap:0.55rem;padding-top:0.65rem;border-top:1px solid #e2e8f0;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="approve_run">
+            <input type="hidden" name="date_from" value="{{ date_from|date:'Y-m-d' }}">
+            <input type="hidden" name="date_to" value="{{ date_to|date:'Y-m-d' }}">
+            <div>
+                <label class="form-label">عنوان كشف الرواتب للاعتماد</label>
+                <input type="text" name="title" value="رواتب الفترة {{ date_from|date:'Y-m-d' }} إلى {{ date_to|date:'Y-m-d' }}" class="form-control" required>
+            </div>
+            <label style="display:flex;align-items:center;gap:0.45rem;cursor:pointer;">
+                <input type="checkbox" name="post_to_costs" value="1" checked style="width:auto;">
+                <span>ترحيل صافي الرواتب تلقائياً إلى سجل تكاليف المصنع</span>
+            </label>
+            <button type="submit" class="btn btn-primary">✅ اعتماد وحفظ كشف الرواتب</button>
+        </form>
+    </div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <div id="payroll-charts-wrap"></div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <div class="card-header" style="margin-bottom:0.75rem;">
+        <h3 class="card-title" style="margin:0;">👷 تفاصيل رواتب الموظفين للفترة</h3>
+        <span class="badge badge-primary">{{ filtered_lines|length }} موظف</span>
+    </div>
+    <form method="get" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;padding:0.6rem 0.75rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:0.85rem;">
+        <input type="hidden" name="date_from" value="{{ date_from|date:'Y-m-d' }}">
+        <input type="hidden" name="date_to" value="{{ date_to|date:'Y-m-d' }}">
+        <div style="flex:1;min-width:200px;">
+            <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">بحث بالموظف</label>
+            <input type="search" name="q" value="{{ q }}" placeholder="🔍 ابحث بالاسم أو الكود..." class="form-control" style="height:38px;">
+        </div>
+        <div style="min-width:190px;">
+            <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">القسم</label>
+            <select name="department" class="form-select" style="height:38px;">
+                <option value="">كل الأقسام</option>
+                {% for d in departments %}
+                <option value="{{ d.pk }}" {% if dept_filter == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="display:flex;gap:0.4rem;">
+            <button type="submit" class="btn btn-teal" style="height:38px;">تصفية</button>
+            {% if q or dept_filter %}
+            <a href="{% url 'hr:payroll' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}" class="btn btn-secondary" style="height:38px;display:inline-flex;align-items:center;">مسح</a>
+            {% endif %}
+        </div>
+    </form>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>الكود</th>
+                    <th>الموظف</th>
+                    <th>القسم</th>
+                    <th>نظام الراتب</th>
+                    <th>أيام الحضور</th>
+                    <th>الراتب الثابت</th>
+                    <th>حصة الاستلام</th>
+                    <th>الكومشن</th>
+                    <th>الخصومات</th>
+                    <th>السلف</th>
+                    <th>تحت الحساب</th>
+                    <th>الصافي المستحق</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ln in filtered_lines %}
+                <tr>
+                    <td><code>{{ ln.employee.code }}</code></td>
+                    <td><a href="{% url 'hr:employee_detail' ln.employee.pk %}"><strong>{{ ln.employee.full_name }}</strong></a></td>
+                    <td>{{ ln.employee.department.name }}</td>
+                    <td>{{ ln.employee.get_salary_mode_display }}</td>
+                    <td>{{ ln.days_present }}{% if ln.days_late %} (+{{ ln.days_late }} متأخر){% endif %}</td>
+                    <td>{{ ln.base_salary|floatformat:3 }}</td>
+                    <td style="color:#0284c7;"><strong>{{ ln.receiving_share|floatformat:4 }}</strong></td>
+                    <td style="color:#059669;">+{{ ln.commissions|floatformat:3 }}</td>
+                    <td style="color:#dc2626;">-{{ ln.deductions|floatformat:3 }}</td>
+                    <td style="color:#d97706;">-{{ ln.advances|floatformat:3 }}</td>
+                    <td style="color:#0284c7;">-{{ ln.salary_payments|floatformat:3 }}</td>
+                    <td><strong>{{ ln.net_salary|floatformat:3 }}</strong></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="12" class="muted" style="text-align:center;">لا توجد بيانات موظفين.</td></tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr style="background:#f8fafc;font-weight:700;">
+                    <td colspan="5">الإجمالي الكلي للفترة</td>
+                    <td>{{ preview.totals.base_salary|floatformat:3 }}</td>
+                    <td style="color:#0284c7;">{{ preview.totals.receiving_share|floatformat:4 }}</td>
+                    <td style="color:#059669;">{{ preview.totals.commissions|floatformat:3 }}</td>
+                    <td style="color:#dc2626;">{{ preview.totals.deductions|floatformat:3 }}</td>
+                    <td style="color:#d97706;">{{ preview.totals.advances|floatformat:3 }}</td>
+                    <td style="color:#0284c7;">{{ preview.totals.salary_payments|floatformat:3 }}</td>
+                    <td>{{ preview.totals.net_salary|floatformat:3 }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+{% if past_runs %}
+<div class="card" style="margin-top:0.85rem;">
+    <h3 style="margin-top:0;">🗂️ كشوف الرواتب المعتمدة سابقاً</h3>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>العنوان</th>
+                    <th>الفترة</th>
+                    <th>المعادلة</th>
+                    <th>إجمالي الاستلام (كجم)</th>
+                    <th>حصة الاستلام</th>
+                    <th>الصافي</th>
+                    <th>التكاليف</th>
+                    <th>عرض</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in past_runs %}
+                <tr>
+                    <td><strong>{{ r.title }}</strong></td>
+                    <td>{{ r.date_from }} → {{ r.date_to }}</td>
+                    <td>{{ r.kg_per_unit|floatformat:0 }} كجم = {{ r.rate_per_unit|floatformat:4 }}</td>
+                    <td>{{ r.total_received_kg|floatformat:3 }}</td>
+                    <td>{{ r.total_receiving_pool|floatformat:4 }}</td>
+                    <td><strong>{{ r.total_payroll_net|floatformat:3 }}</strong></td>
+                    <td>{% if r.posted_to_costs %}<span class="badge badge-success">مرحّل</span>{% else %}<span class="badge">غير مرحّل</span>{% endif %}</td>
+                    <td><a href="{% url 'hr:payroll_run_detail' r.pk %}" class="btn btn-secondary btn-sm">التفاصيل</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/duqm_charts.js' %}?v=20261218m"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const wrap = document.getElementById("payroll-charts-wrap");
+    if (!wrap || !window.DuqmCharts) return;
+
+    const totalKg = Number("{{ preview.totals.received_kg|default:0 }}") || 0;
+    const totalPool = Number("{{ preview.totals.receiving_pool|default:0 }}") || 0;
+    const totalNet = Number("{{ preview.totals.net_salary|default:0 }}") || 0;
+    const totalComm = Number("{{ preview.totals.commissions|default:0 }}") || 0;
+    const totalDed = Number("{{ preview.totals.deductions|default:0 }}") || 0;
+
+    const gaugesHtml = window.DuqmCharts.renderRadialGaugeGrid({
+        cards: [
+            { title: "إجمالي الاستلام (كجم)", percent: 100, centerText: totalKg.toFixed(0), subtitle: "أوزان الاستلام للفترة", color: "#2563eb" },
+            { title: "إجمالي حصة الاستلام", percent: totalNet > 0 ? Math.min(100, Math.round((totalPool / totalNet) * 100)) : 100, centerText: totalPool.toFixed(3), subtitle: "توزع يومياً على الحضور", color: "#0ea5e9" },
+            { title: "إجمالي الكومشن", percent: 100, centerText: totalComm.toFixed(3), subtitle: "الخصومات: " + totalDed.toFixed(3), color: "#10b981" },
+            { title: "صافي كشف الرواتب", percent: 100, centerText: totalNet.toFixed(3), subtitle: "المستحق للصرف", color: "#8b5cf6" }
+        ]
+    });
+
+    const dLabels = [{% for d in daily_chart %}"{{ d.label|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+    const dPools = [{% for d in daily_chart %}{{ d.pool }}{% if not forloop.last %},{% endif %}{% endfor %}];
+
+    const eLabels = [{% for e in emp_chart %}"{{ e.label|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+    const eShare = [{% for e in emp_chart %}{{ e.receiving_share }}{% if not forloop.last %},{% endif %}{% endfor %}];
+    const eNet = [{% for e in emp_chart %}{{ e.net_salary }}{% if not forloop.last %},{% endif %}{% endfor %}];
+
+    const dayBar = dLabels.length ? window.DuqmCharts.renderGroupedColumns({
+        title: "حصة الاستلام اليومية",
+        subtitle: "مجموع حصة العمال حسب الاستلام اليومي",
+        yTitle: "المبلغ",
+        categories: dLabels,
+        series: [{ name: "حصة الاستلام", color: "#0ea5e9", data: dPools }]
+    }) : "";
+
+    const empBar = eLabels.length ? window.DuqmCharts.renderGroupedColumns({
+        title: "رواتب الموظفين (أعلى 12)",
+        subtitle: "حصة الاستلام مقابل صافي الراتب",
+        yTitle: "المبلغ",
+        categories: eLabels,
+        series: [
+            { name: "حصة الاستلام", color: "#0ea5e9", data: eShare },
+            { name: "صافي الراتب", color: "#10b981", data: eNet }
+        ]
+    }) : "";
+
+    wrap.innerHTML = gaugesHtml + '<div class="duqm-charts-2col" style="margin-top:0.75rem;">' + dayBar + empBar + '</div>';
+});
+</script>
+{% endblock %}

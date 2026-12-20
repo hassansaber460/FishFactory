@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if is_create %}إضافة بند فاتورة{% else %}تعديل بند فاتورة{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}{% if is_create %}إضافة بند فاتورة{% else %}تعديل بند فاتورة{% endif %} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -15,7 +15,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">{% if is_create %}إضافة بند لفاتورة{% else %}تعديل بند في فاتورة{% endif %}: <span class="mono">{{ invoice.invoice_number }}</span></h1>
-        <p class="page-subtitle">العملة: <span class="mono">{{ invoice.currency.code }}</span> &mdash; التوافر المخزوني يظهر لحظياً حسب المنتج والثلاجة واللوط</p>
+        <p class="page-subtitle">العملة: <span class="mono">{{ invoice.currency.code }}</span> &mdash; التوافر المخزوني يظهر لحظياً حسب المنتج والثلاجة والبالتة</p>
     </div>
     <div class="actions-bar">
         <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">عودة للفاتورة</a>
@@ -30,7 +30,7 @@
     </div>
 
     <div id="rt-empty-prompt" class="empty-state" style="padding: 1rem;">
-        اختر منتج الأسماك من النموذج أدناه لعرض الكمية الفعلية، والكمية المحجوزة لفواتير معتمدة، وتوزيع اللوطات داخل الثلاجات.
+        اختر منتج الأسماك من النموذج أدناه لعرض الكمية الفعلية، والكمية المحجوزة لفواتير معتمدة، وتوزيع البالتات داخل الثلاجات.
     </div>
 
     <div id="rt-details" style="display: none;">
@@ -62,12 +62,12 @@
         <h3 style="font-size: .92rem; font-weight: 800; color: var(--navy); margin: .75rem 0 .5rem;">التوزيع حسب الثلاجة</h3>
         <div id="rt-fridges" class="fridges-grid" style="margin-bottom: 1rem;"></div>
 
-        <h3 style="font-size: .92rem; font-weight: 800; color: var(--navy); margin: .75rem 0 .5rem;">توزيع اللوطات ومواقع التخزين (اضغط لاختيار لوط وثلاجة محددين)</h3>
+        <h3 style="font-size: .92rem; font-weight: 800; color: var(--navy); margin: .75rem 0 .5rem;">توزيع البالتات ومواقع التخزين (اضغط لاختيار بالتة وثلاجة محددين)</h3>
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th>اللوط</th>
+                        <th>البالتة</th>
                         <th class="col-hide-tablet">دفعة الإنتاج</th>
                         <th class="col-hide-tablet">الصلاحية</th>
                         <th>الثلاجة / الموقع</th>
@@ -159,9 +159,10 @@ document.addEventListener("DOMContentLoaded", function () {
         const selectedLocId = locEl && locEl.value ? parseInt(locEl.value, 10) : null;
         const totalNet = parseFloat(info.net_available) || 0;
 
+        const fmt3 = function (v) { return window.FishFactoryUI ? window.FishFactoryUI.fmtNum(v, 3) : v.toFixed(3).replace(/\.0+$/, ""); };
         let warningMsg = "";
         if (q > totalNet) {
-            warningMsg = "الكمية المطلوبة (" + q.toFixed(3) + " كجم) تتجاوز صافي المتاح للمنتج (" + totalNet.toFixed(3) + " كجم).";
+            warningMsg = "الكمية المطلوبة (" + fmt3(q) + " كجم) تتجاوز صافي المتاح للمنتج (" + fmt3(totalNet) + " كجم).";
         } else if (selectedLotId) {
             let matchedNet = 0;
             let matchedAny = false;
@@ -172,9 +173,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             });
             if (!matchedAny) {
-                warningMsg = "اللوط / الموقع المحدد لا يحتوي على رصيد متاح لهذا المنتج.";
+                warningMsg = "البالتة / الموقع المحدد لا يحتوي على رصيد متاح لهذا المنتج.";
             } else if (q > matchedNet) {
-                warningMsg = "الكمية المطلوبة (" + q.toFixed(3) + " كجم) تتجاوز صافي المتاح في اللوط / الثلاجة المحددة (" + matchedNet.toFixed(3) + " كجم).";
+                warningMsg = "الكمية المطلوبة (" + fmt3(q) + " كجم) تتجاوز صافي المتاح في البالتة / الثلاجة المحددة (" + fmt3(matchedNet) + " كجم).";
             }
         }
 
@@ -216,7 +217,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const unalloc = parseFloat(info.unallocated_reserved) || 0;
         if (unalloc > 0) {
-            rtUnallocText.textContent = "يوجد " + info.unallocated_reserved + " كجم محجوزة على فواتير معتمدة دون تحديد لوط بعينه، وتم خصمها من صافي المتاح الإجمالي.";
+            rtUnallocText.textContent = "يوجد " + info.unallocated_reserved + " كجم محجوزة على فواتير معتمدة دون تحديد بالتة بعينه، وتم خصمها من صافي المتاح الإجمالي.";
             rtUnallocWarn.style.display = "block";
         } else {
             rtUnallocWarn.style.display = "none";
@@ -248,7 +249,7 @@ document.addEventListener("DOMContentLoaded", function () {
         // Lots table
         rtRowsBody.innerHTML = "";
         if (!info.rows || !info.rows.length) {
-            rtRowsBody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">لا توجد لوطات متاحة للبيع لهذا المنتج.</td></tr>';
+            rtRowsBody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">لا توجد بالتات متاحة للبيع لهذا المنتج.</td></tr>';
         } else {
             const curLot = lotEl ? lotEl.value : "";
             const curLoc = locEl ? locEl.value : "";
@@ -293,15 +294,16 @@ document.addEventListener("DOMContentLoaded", function () {
         const raw = q * p;
         const net = raw - d;
         const places = isNaN(decPlaces) ? 3 : decPlaces;
-        if (outEl) outEl.textContent = Math.max(net, 0).toFixed(places);
+        const fmtP = function (v) { return window.FishFactoryUI ? window.FishFactoryUI.fmtNum(v, places) : v.toFixed(places).replace(/\.0+$/, ""); };
+        if (outEl) outEl.textContent = fmtP(Math.max(net, 0));
         if (boxEl && hintEl) {
             boxEl.classList.remove("alert-info", "alert-success", "alert-error");
             if (net < 0) {
                 boxEl.classList.add("alert-error");
-                hintEl.textContent = "تحذير: قيمة الخصم أكبر من إجمالي البند (" + raw.toFixed(places) + ").";
+                hintEl.textContent = "تحذير: قيمة الخصم أكبر من إجمالي البند (" + fmtP(raw) + ").";
             } else if (q > 0 && p >= 0) {
                 boxEl.classList.add("alert-success");
-                hintEl.textContent = "الإجمالي قبل الخصم: " + raw.toFixed(places) + " — الخصم: " + d.toFixed(places);
+                hintEl.textContent = "الإجمالي قبل الخصم: " + fmtP(raw) + " — الخصم: " + fmtP(d);
             } else {
                 boxEl.classList.add("alert-info");
                 hintEl.textContent = "الكمية × سعر الوحدة − الخصم (مع مراعاة التقريب حسب دقة العملة).";
@@ -310,7 +312,17 @@ document.addEventListener("DOMContentLoaded", function () {
         checkStockWarning();
     }
 
-    if (prodEl) prodEl.addEventListener("change", renderAvailability);
+    function applyProductDefaultSellingPrice() {
+        const isCreate = "{{ is_create|yesno:'1,0' }}" === "1";
+        if (!isCreate || !prodEl || !priceEl) return;
+        const info = prodEl.value ? availMap[prodEl.value] : null;
+        if (info && info.selling_price && parseFloat(info.selling_price) > 0) {
+            priceEl.value = window.FishFactoryUI ? window.FishFactoryUI.fmtNum(info.selling_price) : String(info.selling_price).replace(/\.0+$/, "");
+            calcLine();
+        }
+    }
+
+    if (prodEl) prodEl.addEventListener("change", function () { renderAvailability(); applyProductDefaultSellingPrice(); });
     if (lotEl) lotEl.addEventListener("change", renderAvailability);
     if (locEl) locEl.addEventListener("change", renderAvailability);
     [qtyEl, priceEl, discEl].forEach(function (el) {
@@ -321,6 +333,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     renderAvailability();
+    applyProductDefaultSellingPrice();
     calcLine();
 });
 </script>

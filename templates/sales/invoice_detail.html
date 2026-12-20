@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}فاتورة البيع: {{ invoice.invoice_number }} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}فاتورة البيع: {{ invoice.invoice_number }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -42,6 +42,11 @@
     <div>
         <h1 class="page-title">فاتورة البيع: <span class="mono">{{ invoice.invoice_number }}</span></h1>
         <p class="page-subtitle">تفاصيل الفاتورة والبنود والمصروفات الإضافية وحركات الصرف المخزوني</p>
+        {% if invoice.attachment %}
+        <div style="margin-top:0.35rem;">
+            <a href="{{ invoice.attachment.url }}" target="_blank" class="btn btn-sm btn-secondary">📎 عرض صورة / مرفق الفاتورة</a>
+        </div>
+        {% endif %}
     </div>
     <div class="actions-bar">
         {% if is_draft %}
@@ -85,17 +90,24 @@
     {% if total_remaining_qty == 0 %}
     <div class="next-step-banner anim-check">
         <div>
-            <h2 class="next-step-title">اكتمل صرف الفاتورة بالكامل ✓</h2>
+            <h2 class="next-step-title">اكتمل صرف الفاتورة بالكامل ✓ — الفاتورة جاهزة للطباعة</h2>
             <p class="next-step-desc">تم تسليم وصرف إجمالي الكمية (<strong class="mono">{{ total_ordered_qty }} كجم</strong>) عبر حركات <span class="mono">SALE_ISSUE</span> الموثقة أدناه.</p>
+        </div>
+        <div class="actions-bar no-print">
+            <a href="{% url 'sales:invoice_print' invoice.pk %}?autoprint=1" target="_blank" class="btn btn-primary">🖨️ طباعة الفاتورة الآن</a>
+            <a href="{% url 'sales:invoice_print' invoice.pk %}" target="_blank" class="btn btn-teal">👁️ معاينة للطباعة</a>
         </div>
     </div>
     {% else %}
     <div class="next-step-banner">
         <div>
-            <h2 class="next-step-title">الفاتورة معتمدة — متبقٍ <span class="mono">{{ total_remaining_qty }} كجم</span> للصرف</h2>
-            <p class="next-step-desc">نفّذ حركة الصرف من جدول البنود أدناه عبر اختيار اللوط المتاح (<span class="mono">AVAILABLE</span>) وموقع التخزين.</p>
+            <h2 class="next-step-title">الفاتورة معتمدة وجاهزة للطباعة — متبقٍ <span class="mono">{{ total_remaining_qty }} كجم</span> للصرف</h2>
+            <p class="next-step-desc">يمكنك طباعة الفاتورة والمنتجات الآن أو تنفيذ حركة الصرف من جدول البنود أدناه.</p>
         </div>
-        <a href="#invoice-items-section" class="btn btn-success">الانتقال لصرف البنود &darr;</a>
+        <div class="actions-bar no-print">
+            <a href="{% url 'sales:invoice_print' invoice.pk %}?autoprint=1" target="_blank" class="btn btn-primary">🖨️ طباعة الفاتورة الآن</a>
+            <a href="#invoice-items-section" class="btn btn-success">الانتقال لصرف البنود &darr;</a>
+        </div>
     </div>
     {% endif %}
 {% elif is_cancelled %}
@@ -119,6 +131,11 @@
         {% if base_currency and base_equivalent != None and base_currency.pk != invoice.currency_id %}
         <span class="stat-hint mono">المعادل: {{ base_equivalent }} {{ base_currency.symbol }}</span>
         {% endif %}
+    </div>
+    <div class="stat-card {% if invoice.remaining_amount > 0 %}stat-danger{% else %}stat-success{% endif %}">
+        <span class="stat-label">حالة السداد ({{ invoice.get_payment_type_display }})</span>
+        <span class="stat-value mono">{{ invoice.paid_amount }} {{ invoice.currency.symbol }}</span>
+        <span class="stat-hint mono">المتبقي: {{ invoice.remaining_amount }} {{ invoice.currency.symbol }}</span>
     </div>
     <div class="stat-card stat-success">
         <span class="stat-label">تقدم الصرف (كجم)</span>
@@ -145,11 +162,22 @@
         </div>
         <div class="detail-item">
             <div class="detail-label">العميل</div>
-            <div class="detail-value"><a href="{% url 'parties:customer_detail' invoice.customer_id %}">{{ invoice.customer.name }}</a> (<span class="mono">{{ invoice.customer.code }}</span>)</div>
+            <div class="detail-value">
+                <a href="{% url 'parties:customer_detail' invoice.customer_id %}">{{ invoice.customer.name }}</a> (<span class="mono">{{ invoice.customer.code }}</span>)
+                &bull; <a href="{% url 'parties:customer_account' invoice.customer_id %}" class="badge badge-primary">صفحة حساب العميل 📒</a>
+            </div>
         </div>
         <div class="detail-item">
             <div class="detail-label">نوع البيع</div>
             <div class="detail-value">{{ invoice.get_sale_type_display }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">نوع السداد (المسدد / المتبقي)</div>
+            <div class="detail-value">
+                <span class="badge {% if invoice.payment_type == 'PAID' or invoice.remaining_amount == 0 %}badge-success{% else %}badge-warning{% endif %}">{{ invoice.get_payment_type_display }}</span>
+                &bull; مسدد: <span class="mono">{{ invoice.paid_amount }}</span>
+                &bull; باقي: <strong class="mono">{{ invoice.remaining_amount }} {{ invoice.currency.code }}</strong>
+            </div>
         </div>
         <div class="detail-item">
             <div class="detail-label">تاريخ الفاتورة</div>
@@ -207,6 +235,23 @@
             <div class="detail-value">{{ invoice.notes|default:"—" }}</div>
         </div>
     </div>
+    {% if not is_cancelled %}
+    <div style="border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 1rem;">
+        <h3 style="font-size: 0.95rem; font-weight: 800; margin-bottom: 0.65rem;">💳 تحديث نوع السداد والمبلغ المسدد</h3>
+        <form method="post" action="{% url 'sales:invoice_payment_update' invoice.pk %}" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end;">
+            {% csrf_token %}
+            <div style="min-width: 190px;">
+                <label class="form-label" for="{{ payment_form.payment_type.id_for_label }}">{{ payment_form.payment_type.label }}</label>
+                {{ payment_form.payment_type }}
+            </div>
+            <div style="min-width: 190px;">
+                <label class="form-label" for="{{ payment_form.paid_amount.id_for_label }}">{{ payment_form.paid_amount.label }} (<span class="mono">{{ invoice.currency.code }}</span>)</label>
+                {{ payment_form.paid_amount }}
+            </div>
+            <button type="submit" class="btn btn-teal">حفظ السداد ✓</button>
+        </form>
+    </div>
+    {% endif %}
 </div>
 
 <div id="invoice-items-section" class="card table-wrap">
@@ -239,8 +284,8 @@
                     — {{ item.product.fish_size.fish_species.name_ar }} ({{ item.product.fish_size.size.name_ar }} / {{ item.product.fish_grade.name_ar }})
                     {% if item.stock_lot or item.storage_location %}
                     <div style="margin-top: .25rem; font-size: .78rem; color: var(--text-muted);">
-                        {% if item.stock_lot %}لوط: <span class="mono">{{ item.stock_lot.lot_code }}</span>{% endif %}
-                        {% if item.storage_location %} | موقع: <span class="mono">{{ item.storage_location.code }}</span>{% endif %}
+                        {% if item.stock_lot %}بالتة: <span class="mono">{{ item.stock_lot.lot_code }}</span>{% if item.stock_lot.production_batch %} | دفعة: <span class="mono">{{ item.stock_lot.production_batch.batch_code }}</span>{% endif %}{% endif %}
+                        {% if item.storage_location %} | موقع: <span class="mono">{{ item.storage_location.code }}</span> ({{ item.storage_location.name }}){% endif %}
                     </div>
                     {% endif %}
                 </td>
@@ -329,7 +374,7 @@
                 <th>#</th>
                 <th>النوع</th>
                 <th>المنتج</th>
-                <th>لوط المخزون (دفعة الإنتاج)</th>
+                <th>بالتة المخزون (دفعة الإنتاج)</th>
                 <th>من / إلى موقع</th>
                 <th>الكمية (كجم)</th>
                 <th>الوقت</th>

@@ -1,17 +1,19 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.contrib import messages
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView, TemplateView
 
-from catalog.models import Currency, Product
+from catalog.models import Currency
 from core.auth import ManagerRequiredMixin, manager_required
 from inventory.models import MovementType, StockBalance, StockLotStatus, StockMovement
-from inventory.services import InventoryValidationError, get_location_root_refrigerator, post_sale_issue
+from inventory.services import InventoryValidationError, post_sale_issue
 from parties.models import Customer
 from sales.forms import (
     DeliveryTermForm,
@@ -20,6 +22,7 @@ from sales.forms import (
     SalesInvoiceCancelForm,
     SalesInvoiceForm,
     SalesInvoiceItemForm,
+    SalesInvoicePaymentForm,
     SalesItemDispatchForm,
 )
 from sales.models import (
@@ -49,13 +52,14 @@ from sales.services import (
     get_product_realtime_availability,
     remove_invoice_expense,
     remove_invoice_item,
-    resolve_exchange_rate,
+    resolve_exchange_rate_info,
     set_delivery_term_active,
     set_expense_type_active,
     update_delivery_term,
     update_expense_type,
     update_invoice_expense,
     update_invoice_item,
+    update_invoice_payment,
     update_sales_invoice,
 )
 
@@ -69,6 +73,7 @@ def _build_product_availability_map(products, *, exclude_item_pk=None) -> dict:
         avail = get_product_realtime_availability(prod, exclude_item_pk=exclude_item_pk)
         payload[str(prod.pk)] = {
             "product_code": prod.code,
+            "selling_price": str(prod.selling_price),
             "std_box_weight": str(prod.net_weight_per_box),
             "min_box_weight": str(prod.min_box_weight) if prod.min_box_weight is not None else "",
             "max_box_weight": str(prod.max_box_weight) if prod.max_box_weight is not None else "",
@@ -440,7 +445,7 @@ class SalesInvoiceDetailView(ManagerRequiredMixin, DetailView):
                 "product__fish_size__fish_species",
                 "product__fish_size__size",
                 "product__fish_grade",
-                "stock_lot",
+                "stock_lot__production_batch",
                 "storage_location",
             ).order_by("id")
         )
@@ -509,6 +514,9 @@ class SalesInvoiceDetailView(ManagerRequiredMixin, DetailView):
                 "base_currency": base_currency,
                 "base_equivalent": base_equivalent,
                 "delivery_terms_list": delivery_terms_list,
+                "payment_form": SalesInvoicePaymentForm(
+                    initial={"payment_type": inv.payment_type, "paid_amount": inv.paid_amount}
+                ),
             }
         )
         return context
@@ -525,7 +533,7 @@ def invoice_print_view(request, pk):
             "product__fish_size__fish_species",
             "product__fish_size__size",
             "product__fish_grade",
-            "stock_lot",
+            "stock_lot__production_batch",
             "storage_location",
         ).order_by("id")
     )
@@ -539,8 +547,28 @@ def invoice_print_view(request, pk):
             "items": items,
             "expenses": expenses,
             "delivery_terms_list": delivery_terms_list,
+            "qr_url": request.build_absolute_uri(reverse("sales:invoice_detail", args=[inv.pk])),
         },
     )
+
+
+def _build_currency_rate_map() -> dict:
+    rate_map = {}
+    for cur in Currency.objects.order_by("-is_base_currency", "code"):
+        info = resolve_exchange_rate_info(cur)
+        rate = info["rate"]
+        rate_map[str(cur.pk)] = {
+            "code": cur.code,
+            "name": cur.name,
+            "is_base": cur.is_base_currency,
+            "rate": str(rate.normalize()) if rate is not None else "",
+            "updated_date": info["updated_date"],
+            "updated_datetime": info["updated_datetime"],
+            "is_today": info["is_today"],
+            "base_code": info["base_currency_code"],
+            "base_name": info["base_currency_name"],
+        }
+    return rate_map
 
 
 @manager_required
@@ -567,6 +595,9 @@ def invoice_create_view(request):
             except SalesValidationError as exc:
                 form.add_error(exc.field, exc.message)
             else:
+                if request.FILES.get("attachment"):
+                    invoice.attachment = request.FILES["attachment"]
+                    invoice.save(update_fields=["attachment"])
                 messages.success(request, "تم إنشاء مسودة فاتورة البيع بنجاح. يمكنك الآن إضافة البنود والمصروفات.")
                 return redirect("sales:invoice_detail", pk=invoice.pk)
     else:
@@ -585,7 +616,15 @@ def invoice_create_view(request):
             initial["currency"] = default_currency
         form = SalesInvoiceForm(initial=initial, locked_customer=preselected_customer)
 
-    return render(request, "sales/invoice_form.html", {"form": form, "is_create": True})
+    return render(
+        request,
+        "sales/invoice_form.html",
+        {
+            "form": form,
+            "is_create": True,
+            "currency_rate_map": _build_currency_rate_map(),
+        },
+    )
 
 
 @manager_required
@@ -603,6 +642,9 @@ def invoice_update_view(request, pk):
             except SalesValidationError as exc:
                 form.add_error(exc.field, exc.message)
             else:
+                if request.FILES.get("attachment"):
+                    invoice.attachment = request.FILES["attachment"]
+                    invoice.save(update_fields=["attachment"])
                 messages.success(request, "تم تحديث بيانات مسودة الفاتورة بنجاح.")
                 return redirect("sales:invoice_detail", pk=invoice.pk)
     else:
@@ -611,7 +653,12 @@ def invoice_update_view(request, pk):
     return render(
         request,
         "sales/invoice_form.html",
-        {"form": form, "invoice": invoice, "is_create": False},
+        {
+            "form": form,
+            "invoice": invoice,
+            "is_create": False,
+            "currency_rate_map": _build_currency_rate_map(),
+        },
     )
 
 
@@ -695,6 +742,60 @@ def invoice_cancel_view(request, pk):
         "sales/invoice_confirm_cancel.html",
         {"invoice": invoice, "form": form, "net_dispatched": net_dispatched},
     )
+
+
+@manager_required
+@require_POST
+def invoice_payment_update_view(request, pk):
+    from django.utils.dateparse import parse_date, parse_datetime
+    from django.utils import timezone
+
+    invoice = get_object_or_404(SalesInvoice.objects.select_related("currency"), pk=pk)
+    next_url = (request.POST.get("next") or "").strip()
+    redirect_target = (
+        next_url
+        if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure())
+        else None
+    )
+    form = SalesInvoicePaymentForm(request.POST)
+    if not form.is_valid():
+        for field_errs in form.errors.values():
+            for err in field_errs:
+                messages.error(request, err)
+        return redirect(redirect_target) if redirect_target else redirect("sales:invoice_detail", pk=invoice.pk)
+
+    add_installment = (request.POST.get("add_installment") or "").strip() or None
+    payment_notes = (request.POST.get("payment_notes") or "").strip()
+    raw_paid_at = (request.POST.get("paid_at") or "").strip()
+    parsed_paid_at = None
+    if raw_paid_at:
+        dt = parse_datetime(raw_paid_at)
+        if dt is None:
+            d_only = parse_date(raw_paid_at)
+            if d_only is not None:
+                from datetime import datetime, time
+                dt = datetime.combine(d_only, timezone.localtime().time().replace(microsecond=0))
+        if dt is not None:
+            parsed_paid_at = timezone.make_aware(dt, timezone.get_current_timezone()) if timezone.is_naive(dt) else dt
+
+    try:
+        updated = update_invoice_payment(
+            invoice,
+            payment_type=form.cleaned_data["payment_type"],
+            paid_amount=form.cleaned_data.get("paid_amount"),
+            add_installment=add_installment,
+            paid_at=parsed_paid_at,
+            notes=payment_notes,
+            recorded_by=request.user,
+        )
+    except SalesValidationError as exc:
+        messages.error(request, exc.message)
+    else:
+        messages.success(
+            request,
+            f"تم تحديث سداد الفاتورة ({updated.get_payment_type_display()}) — المسدد: {updated.paid_amount} والمتبقي: {updated.remaining_amount}.",
+        )
+    return redirect(redirect_target) if redirect_target else redirect("sales:invoice_detail", pk=invoice.pk)
 
 
 # ---------------------------------------------------------------------------
@@ -826,10 +927,14 @@ def invoice_expense_create_view(request, invoice_pk):
     else:
         form = SalesAdditionalExpenseForm()
 
+    exp_price_map = {
+        str(et.pk): str(et.default_unit_price.normalize())
+        for et in ExpenseType.objects.filter(is_active=True)
+    }
     return render(
         request,
         "sales/invoice_expense_form.html",
-        {"form": form, "invoice": invoice, "is_create": True},
+        {"form": form, "invoice": invoice, "is_create": True, "expense_price_map": exp_price_map},
     )
 
 
@@ -854,10 +959,20 @@ def invoice_expense_update_view(request, invoice_pk, pk):
     else:
         form = SalesAdditionalExpenseForm(instance=expense)
 
+    exp_price_map = {
+        str(et.pk): str(et.default_unit_price.normalize())
+        for et in ExpenseType.objects.filter(is_active=True)
+    }
     return render(
         request,
         "sales/invoice_expense_form.html",
-        {"form": form, "invoice": invoice, "expense": expense, "is_create": False},
+        {
+            "form": form,
+            "invoice": invoice,
+            "expense": expense,
+            "is_create": False,
+            "expense_price_map": exp_price_map,
+        },
     )
 
 
@@ -931,7 +1046,7 @@ def invoice_item_dispatch_view(request, invoice_pk, item_pk):
             else:
                 messages.success(
                     request,
-                    f"تم صرف {movement.quantity} كجم من اللوط {movement.stock_lot.lot_code} وتحديث رصيد المخزون.",
+                    f"تم صرف {movement.quantity} كجم من البالتة {movement.stock_lot.lot_code} وتحديث رصيد المخزون.",
                 )
                 return redirect("sales:invoice_detail", pk=invoice.pk)
     else:

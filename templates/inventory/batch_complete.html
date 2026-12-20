@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}إتمام دفعة الإنتاج والتجميد: {{ batch.batch_code }} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}إتمام دفعة الإنتاج والتجميد: {{ batch.batch_code }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -23,7 +23,7 @@
     <div class="step-pill is-current">
         <span class="step-num">2</span>
         <div class="step-meta">
-            <span class="step-title">التجميد وتوليد اللوطات</span>
+            <span class="step-title">التجميد وتوليد البالتات</span>
             <span class="step-sub">إدخال الصناديق وبداية/نهاية التجميد</span>
         </div>
     </div>
@@ -48,7 +48,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">إتمام دفعة الإنتاج والتجميد: <span class="mono">{{ batch.batch_code }}</span></h1>
-        <p class="page-subtitle">توثيق توقيت التجميد وتوليد لوطات المخزون وترحيل استلامها إلى الفريزر ({{ batch.freezing_location.code }} - {{ batch.freezing_location.name }})</p>
+        <p class="page-subtitle">توثيق توقيت التجميد وتوليد بالتات المخزون وترحيل استلامها إلى الفريزر ({{ batch.freezing_location.code }} - {{ batch.freezing_location.name }})</p>
     </div>
     <div class="actions-bar">
         <a href="{% url 'inventory:batch_detail' batch.pk %}" class="btn btn-secondary">عودة للدفعة</a>
@@ -71,7 +71,7 @@
 <div id="mass-balance-preview" class="card" style="background: var(--seafoam-soft); border-color: var(--turquoise);">
     <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.65rem; margin-bottom: 0.55rem;">
         <strong style="color: var(--navy); font-size: 0.96rem;">توازن الكتلة الحي وتوقيت التجميد</strong>
-        <span id="mass-balance-badge" class="badge badge-primary">بانتظار إكمال اللوطات</span>
+        <span id="mass-balance-badge" class="badge badge-primary">بانتظار إكمال البالتات</span>
     </div>
     <div style="display: flex; flex-wrap: wrap; gap: 1.05rem; font-size: 0.88rem; margin-bottom: 0.5rem;">
         <span>المخرجات المحسوبة: <strong id="calc-output-total" class="mono">0.000</strong> كجم</span>
@@ -81,7 +81,7 @@
     <div class="progress-track">
         <div id="mass-progress-fill" class="progress-fill" style="width: 0%;"></div>
     </div>
-    <div id="freezing-time-hint" class="help-text" style="margin-top: 0.45rem;">تأكد في كل سطر لوط من أن «انتهاء التجميد» لا يسبق «بداية التجميد».</div>
+    <div id="freezing-time-hint" class="help-text" style="margin-top: 0.45rem;">تأكد في كل سطر بالتة من أن «انتهاء التجميد» لا يسبق «بداية التجميد».</div>
 </div>
 
 <form method="post" novalidate>
@@ -111,8 +111,8 @@
 
     <div class="card">
         <div class="card-header">
-            <h2 class="card-title">مخرجات الإنتاج والتجميد (لوطات المخزون)</h2>
-            <button type="button" id="add-lot-row" class="btn btn-teal btn-sm">+ إضافة سطر لوط</button>
+            <h2 class="card-title">مخرجات الإنتاج والتجميد (بالتات المخزون)</h2>
+            <button type="button" id="add-lot-row" class="btn btn-teal btn-sm">+ إضافة سطر بالتة</button>
         </div>
 
         {% if not has_inputs %}
@@ -120,7 +120,7 @@
             <div class="alert-body">
                 لا توجد مدخلات أسماك مسجلة لهذه الدفعة بعد. يجب
                 <a href="{% url 'inventory:batch_input_create' batch.pk %}">إضافة مدخل إنتاج واحد على الأقل</a>
-                قبل إتمام الدفعة وتوليد اللوطات.
+                قبل إتمام الدفعة وتوليد البالتات.
             </div>
         </div>
         {% elif not has_matching_products %}
@@ -140,7 +140,7 @@
                 {% for sp in missing_product_species %}<strong>{{ sp.name_ar }}</strong>{% if not forloop.last %}، {% endif %}{% endfor %}
                 ). تأكد من
                 <a href="{% url 'catalog:product_create' %}">إضافة منتجات لها</a>
-                إذا كنت ستصدر لوطات من هذه الأنواع.
+                إذا كنت ستصدر بالتات من هذه الأنواع.
             </div>
         </div>
         {% endif %}
@@ -184,7 +184,7 @@
     </div>
 
     <div class="actions-bar">
-        <button type="submit" class="btn btn-primary">تأكيد إتمام الدفعة وترحيل اللوطات</button>
+        <button type="submit" class="btn btn-primary">تأكيد إتمام الدفعة وترحيل البالتات</button>
         <a href="{% url 'inventory:batch_detail' batch.pk %}" class="btn btn-secondary">إلغاء</a>
     </div>
 </form>
@@ -259,13 +259,13 @@ document.addEventListener("DOMContentLoaded", function () {
                 hintBox.textContent = "تفصيل التعبئة: " + fullBoxes + " صندوق × " + std + " كجم + صندوق منفصل يحتوي على " + rem + " كجم (تُحفظ الملاحظة تلقائياً).";
             } else {
                 hintBox.classList.add("alert-info");
-                hintBox.textContent = "تفصيل التعبئة: " + fullBoxes + " صندوق قياسي × " + std + " كجم = " + totalQty.toFixed(3) + " كجم.";
+                hintBox.textContent = "تفصيل التعبئة: " + fullBoxes + " صندوق قياسي × " + std + " كجم = " + (window.FishFactoryUI ? window.FishFactoryUI.fmtNum(totalQty, 3) : totalQty.toFixed(3).replace(/\.0+$/, "")) + " كجم.";
             }
         } else if (boxCount > 0 && std > 0) {
             hintBox.style.display = "flex";
             hintBox.classList.remove("alert-warning", "alert-error");
             hintBox.classList.add("alert-info");
-            hintBox.textContent = "تفصيل التعبئة: " + boxCount + " صندوق × " + std + " كجم = " + (boxCount * std).toFixed(3) + " كجم.";
+            hintBox.textContent = "تفصيل التعبئة: " + boxCount + " صندوق × " + std + " كجم = " + (window.FishFactoryUI ? window.FishFactoryUI.fmtNum(boxCount * std, 3) : (boxCount * std).toFixed(3).replace(/\.0+$/, "")) + " كجم.";
         } else {
             hintBox.style.display = "none";
         }
@@ -299,9 +299,10 @@ document.addEventListener("DOMContentLoaded", function () {
         });
         const waste = wasteInput ? (parseFloat(wasteInput.value) || 0) : 0;
         const diff = totalInput - (totalOut + waste);
-        outputOut.textContent = totalOut.toFixed(3);
-        wasteOut.textContent = waste.toFixed(3);
-        diffOut.textContent = diff.toFixed(3);
+        const fmt = function (v) { return window.FishFactoryUI ? window.FishFactoryUI.fmtNum(v, 3) : v.toFixed(3).replace(/\.0+$/, ""); };
+        outputOut.textContent = fmt(totalOut);
+        wasteOut.textContent = fmt(waste);
+        diffOut.textContent = fmt(diff);
 
         const pct = totalInput > 0 ? Math.min(Math.max(Math.round(((totalOut + waste) / totalInput) * 100), 0), 100) : 0;
         if (progFill) {
@@ -328,14 +329,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 previewBar.style.background = "var(--seafoam-soft)";
                 previewBar.style.borderColor = "var(--turquoise)";
                 balanceBadge.classList.add("badge-warning");
-                balanceBadge.textContent = "المتبقي للتوازن: " + diff.toFixed(3) + " كجم";
+                balanceBadge.textContent = "المتبقي للتوازن: " + fmt(diff) + " كجم";
             }
         }
         if (freezeHint) {
             freezeHint.style.color = hasInvalidFreezeWindow ? "var(--danger)" : "";
             freezeHint.textContent = hasInvalidFreezeWindow
-                ? "تنبيه: يوجد سطر لوط فيه وقت «انتهاء التجميد» أقدم من وقت «بداية التجميد»."
-                : "تأكد في كل سطر لوط من أن «انتهاء التجميد» لا يسبق «بداية التجميد».";
+                ? "تنبيه: يوجد سطر بالتة فيه وقت «انتهاء التجميد» أقدم من وقت «بداية التجميد»."
+                : "تأكد في كل سطر بالتة من أن «انتهاء التجميد» لا يسبق «بداية التجميد».";
         }
     }
 
@@ -353,8 +354,13 @@ document.addEventListener("DOMContentLoaded", function () {
             const html = template.innerHTML.replace(/__prefix__/g, String(index));
             container.insertAdjacentHTML("beforeend", html);
             totalForms.value = String(index + 1);
-            if (window.FishFactoryUI && typeof window.FishFactoryUI.enhanceSelects === "function") {
-                window.FishFactoryUI.enhanceSelects(container.lastElementChild);
+            if (window.FishFactoryUI) {
+                if (typeof window.FishFactoryUI.enhanceSelects === "function") {
+                    window.FishFactoryUI.enhanceSelects(container.lastElementChild);
+                }
+                if (typeof window.FishFactoryUI.cleanNumericInputs === "function") {
+                    window.FishFactoryUI.cleanNumericInputs(container.lastElementChild);
+                }
             }
             updateMassBalance();
         });

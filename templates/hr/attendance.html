@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}دفتر الحضور والانصراف — الموارد البشرية{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+        <div>
+            <h1 style="margin:0 0 0.25rem 0;">📋 دفتر الحضور والانصراف اليومي</h1>
+            <p class="muted" style="margin:0;">تسجيل حضور وانصراف العمال يومياً — يُستخدم مباشرة في توزيع حصة الاستلام على الحاضرين بالتساوي</p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <a href="{% url 'hr:payroll' %}?date_from={{ selected_date|date:'Y-m-d' }}&date_to={{ selected_date|date:'Y-m-d' }}" class="btn btn-secondary">💰 معاينة راتب هذا اليوم</a>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+        <form method="get" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;">
+            <label class="form-label" style="margin:0;">التاريخ:</label>
+            <input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}" class="form-control" style="max-width:170px;">
+            <input type="text" name="q" value="{{ q }}" placeholder="بحث بالاسم أو الكود..." class="form-control" style="max-width:190px;">
+            <select name="department" class="form-select" style="max-width:180px;">
+                <option value="">كل الأقسام</option>
+                {% for d in departments %}
+                <option value="{{ d.pk }}" {% if dept_filter == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-secondary">عرض</button>
+        </form>
+
+        <form method="post" style="display:inline;">
+            {% csrf_token %}
+            <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+            <input type="hidden" name="action" value="mark_all_present">
+            <button type="submit" class="btn btn-primary">✅ تحضير جميع الموظفين النشطين</button>
+        </form>
+    </div>
+
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:0.85rem;padding:0.65rem 0.85rem;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;">
+        <span>📦 استلام يوم <strong>{{ selected_date }}</strong>: <strong>{{ day_received_kg|floatformat:3 }} كجم</strong></span>
+        <span>💰 إجمالي حصة الاستلام لليوم: <strong>{{ day_pool|floatformat:4 }}</strong> (بمعادلة {{ config.kg_per_unit|floatformat:0 }} كجم = {{ config.rate_per_unit|floatformat:4 }})</span>
+        <span>✅ حاضر: <strong>{{ counts.PRESENT }}</strong> | ⏰ متأخر: <strong>{{ counts.LATE }}</strong> | ❌ غائب: <strong>{{ counts.ABSENT }}</strong> | 🏖️ إجازة: <strong>{{ counts.LEAVE }}</strong></span>
+    </div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+        <input type="hidden" name="action" value="save_all">
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>الكود</th>
+                        <th>الموظف</th>
+                        <th>القسم</th>
+                        <th>الحالة</th>
+                        <th>وقت الحضور</th>
+                        <th>وقت الانصراف</th>
+                        <th>ملاحظات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <td><code>{{ row.employee.code }}</code></td>
+                        <td><a href="{% url 'hr:employee_detail' row.employee.pk %}"><strong>{{ row.employee.full_name }}</strong></a></td>
+                        <td>{{ row.employee.department.name }}</td>
+                        <td>
+                            <select name="status_{{ row.employee.pk }}" class="form-select" style="min-width:120px;">
+                                {% for val, lbl in statuses %}
+                                <option value="{{ val }}" {% if row.status == val %}selected{% elif not row.status and val == 'PRESENT' %}selected{% endif %}>{{ lbl }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td><input type="time" class="form-control" name="check_in_{{ row.employee.pk }}" value="{% if row.record and row.record.check_in %}{{ row.record.check_in|time:'H:i' }}{% endif %}"></td>
+                        <td><input type="time" class="form-control" name="check_out_{{ row.employee.pk }}" value="{% if row.record and row.record.check_out %}{{ row.record.check_out|time:'H:i' }}{% endif %}"></td>
+                        <td><input type="text" class="form-control" name="notes_{{ row.employee.pk }}" value="{{ row.record.notes|default:'' }}" placeholder="اختياري"></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="muted" style="text-align:center;">لا يوجد موظفون نشطون. أضف موظفين أولاً.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if rows %}
+        <div style="margin-top:0.85rem;display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary">💾 حفظ دفتر الحضور والانصراف</button>
+        </div>
+        {% endif %}
+    </form>
+</div>
+{% endblock %}

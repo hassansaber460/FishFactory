@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}تفاصيل المنتج: {{ product.code }} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}تفاصيل المنتج: {{ product.code }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -19,6 +19,7 @@
         <h1 class="page-title">تفاصيل المنتج: <span class="mono">{{ product.code }}</span></h1>
     </div>
     <div class="actions-bar">
+        <a href="{% url 'catalog:product_price_list' %}?product={{ product.pk }}" class="btn btn-teal">💰 سجل أسعار المنتج</a>
         <a href="{% url 'catalog:product_update' product.pk %}" class="btn btn-primary">تعديل</a>
         <form method="post" action="{% url 'catalog:product_toggle_active' product.pk %}" style="margin: 0;">
             {% csrf_token %}
@@ -34,7 +35,7 @@
 
 {% if has_stock_lots %}
 <div class="alert alert-info">
-    <div class="alert-body">ملاحظة: هذا المنتج مرتبط بلوطات مخزون، لذلك فإن صافي وزن الصندوق (كجم) مقفل ولا يمكن تغييره.</div>
+    <div class="alert-body">ملاحظة: هذا المنتج مرتبط ببالتات مخزون، لذلك فإن صافي وزن الصندوق (كجم) مقفل ولا يمكن تغييره.</div>
 </div>
 {% endif %}
 
@@ -61,6 +62,14 @@
             <div class="detail-value mono">{{ product.net_weight_per_box }}</div>
         </div>
         <div class="detail-item">
+            <div class="detail-label">سعر البيع الافتراضي</div>
+            <div class="detail-value mono"><strong style="color: var(--teal-dark);">{{ product.selling_price }}</strong></div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">سعر الشراء المرجعي</div>
+            <div class="detail-value mono"><strong>{{ product.purchase_price }}</strong></div>
+        </div>
+        <div class="detail-item">
             <div class="detail-label">الحالة</div>
             <div class="detail-value">
                 {% if product.is_active %}
@@ -75,5 +84,53 @@
             <div class="detail-value">{{ product.description|default:"—" }}</div>
         </div>
     </div>
+</div>
+
+<div class="card table-wrap" style="margin-top: 1rem;">
+    <div class="card-header">
+        <h2 class="card-title">💰 سجل أسعار البيع</h2>
+        <a href="{% url 'catalog:product_price_list' %}?product={{ product.pk }}&price_type=selling" class="btn btn-sm btn-outline">بحث وتفاصيل</a>
+    </div>
+    {% if selling_history %}
+    <table class="data-table">
+        <thead><tr><th>سعر البيع</th><th>اليوم</th><th>التاريخ والوقت</th><th>ملاحظات</th></tr></thead>
+        <tbody>
+            {% for h in selling_history %}
+            <tr>
+                <td class="mono"><strong>{{ h.price }}</strong></td>
+                <td><span class="badge badge-primary">{{ h.day_name_ar }}</span></td>
+                <td class="mono" dir="ltr">{{ h.recorded_at|date:"Y-m-d H:i" }}</td>
+                <td>{{ h.notes|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد تغييرات مسجلة لسعر البيع بعد.</div>
+    {% endif %}
+</div>
+
+<div class="card table-wrap" style="margin-top: 1rem;">
+    <div class="card-header">
+        <h2 class="card-title">🛒 سجل أسعار الشراء</h2>
+        <a href="{% url 'catalog:product_price_list' %}?product={{ product.pk }}&price_type=purchase" class="btn btn-sm btn-outline">بحث وتفاصيل</a>
+    </div>
+    {% if purchase_history %}
+    <table class="data-table">
+        <thead><tr><th>سعر الشراء</th><th>اليوم</th><th>التاريخ والوقت</th><th>ملاحظات</th></tr></thead>
+        <tbody>
+            {% for h in purchase_history %}
+            <tr>
+                <td class="mono"><strong>{{ h.price }}</strong></td>
+                <td><span class="badge badge-secondary">{{ h.day_name_ar }}</span></td>
+                <td class="mono" dir="ltr">{{ h.recorded_at|date:"Y-m-d H:i" }}</td>
+                <td>{{ h.notes|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد تغييرات مسجلة لسعر الشراء بعد.</div>
+    {% endif %}
 </div>
 {% endblock %}

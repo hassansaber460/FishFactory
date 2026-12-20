@@ -62,22 +62,28 @@ class ReceivingBatchForm(ArabicModelFormMixin, forms.ModelForm):
             "batch_code",
             "supplier",
             "vehicle_number",
-            "trip_reference",
-            "delivery_note_no",
+            "box_count",
+            "box_weight_kg",
             "received_at",
             "notes",
         ]
+        labels = {
+            "batch_code": "كود الكمية المستلمة",
+            "vehicle_number": "رقم المركبة (اختياري)",
+            "box_count": "عدد الصناديق (BOXs)",
+            "box_weight_kg": "وزن الصندوق (كجم)",
+        }
         widgets = {
             "batch_code": forms.TextInput(attrs={"class": "form-control", "dir": "ltr"}),
             "vehicle_number": forms.TextInput(attrs={"class": "form-control", "placeholder": "مثال: أ ب ج 1234 / 504"}),
-            "trip_reference": forms.TextInput(attrs={"class": "form-control"}),
-            "delivery_note_no": forms.TextInput(attrs={"class": "form-control", "dir": "ltr"}),
+            "box_count": forms.NumberInput(attrs={"class": "form-control", "min": "0", "step": "1"}),
+            "box_weight_kg": forms.NumberInput(attrs={"class": "form-control", "min": "0.1", "step": "0.1"}),
             "notes": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
         }
         error_messages = {
             "batch_code": {
-                "required": "رقم دفعة الاستلام مطلوب.",
-                "unique": "توجد دفعة استلام مسجلة بهذا الرقم بالفعل.",
+                "required": "كود الكمية المستلمة مطلوب.",
+                "unique": "توجد كمية مستلمة مسجلة بهذا الكود بالفعل.",
             },
         }
 
@@ -153,7 +159,12 @@ class QualityInspectionForm(ArabicModelFormMixin, forms.ModelForm):
         ]
         widgets = {
             "arrival_temperature": forms.NumberInput(
-                attrs={"class": "form-control", "step": "0.01"}
+                attrs={
+                    "class": "form-control",
+                    "step": "0.01",
+                    "readonly": "readonly",
+                    "style": "background:#f1f5f9;font-weight:700;",
+                }
             ),
             "notes": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
         }
@@ -163,6 +174,10 @@ class QualityInspectionForm(ArabicModelFormMixin, forms.ModelForm):
 
     def __init__(self, *args, locked_batch=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if not self.instance.pk and not self.initial.get("arrival_temperature"):
+            self.fields["arrival_temperature"].initial = "-35"
+        self.fields["arrival_temperature"].widget.attrs["readonly"] = "readonly"
+        self.fields["arrival_temperature"].label = "درجة حرارة الوصول (م° ثابتة -35) 🔒"
         batch_qs = ReceivingBatch.objects.select_related("supplier").filter(
             status=ReceivingBatchStatus.IN_PROGRESS
         )
@@ -275,7 +290,7 @@ class QualityInspectionItemForm(ArabicModelFormMixin, forms.ModelForm):
         if not self.instance.pk:
             for zero_field in ("accepted_quantity", "rejected_quantity", "waste_quantity"):
                 if zero_field not in self.data:
-                    self.fields[zero_field].initial = Decimal("0.000")
+                    self.fields[zero_field].initial = Decimal("0")
 
         self.consumed_quantity = get_item_consumed_quantity(self.instance)
         if self.consumed_quantity > Decimal("0.000"):

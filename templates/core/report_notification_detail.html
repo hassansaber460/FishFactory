@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% block title %}{{ notification.title }} - تقرير مجدول{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'inventory:cold_storage_3d' %}">المصنع التفاعلي 3D</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <span class="current">{{ notification.title }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ notification.title }}</h1>
+        <p class="page-subtitle">
+            صدر بتاريخ: <span class="mono" dir="ltr">{{ notification.triggered_at|date:"Y-m-d H:i" }}</span>
+            {% if payload.period_label %} &bull; نطاق البيانات: <strong>{{ payload.period_label }}</strong>{% endif %}
+            &bull; يُعرض لـ:
+            <strong>{% if target_names %}{{ target_names|join:"، " }}{% else %}جميع المستخدمين{% endif %}</strong>
+        </p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'core:export_report_notification' notification.pk 'xlsx' %}" class="btn btn-primary">📥 تصدير XLSX</a>
+        <a href="{% url 'core:export_report_notification' notification.pk 'pdf' %}" class="btn btn-danger">📄 تصدير PDF</a>
+        <button type="button" onclick="window.print()" class="btn btn-teal">🖨️ طباعة التقرير</button>
+        <a href="{% url 'inventory:cold_storage_3d' %}" class="btn btn-primary">العودة للمصنع 3D</a>
+    </div>
+</div>
+
+<!-- جدول الملخص العام -->
+<div class="card table-wrap" style="margin-bottom: 1.15rem;">
+    <div class="card-header">
+        <h2 class="card-title">📊 جدول المؤشرات الإجمالية للتقرير</h2>
+        <span class="badge badge-primary">{{ payload.period_label|default:"تقرير دوري" }}</span>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>القسم</th>
+                <th>البند / المؤشر</th>
+                <th>القيمة</th>
+                <th>مؤشرات إضافية</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if category_code == 'ALL' or category_code == 'RECEIVING' %}
+            <tr>
+                <td><strong>1. الاستلام والجودة</strong></td>
+                <td>دفعات الاستلام</td>
+                <td class="mono"><strong>{{ payload.receiving_total|default:0 }}</strong> (مكتملة {{ payload.receiving_completed|default:0 }} / قيد الفحص {{ payload.receiving_active|default:0 }})</td>
+                <td class="mono">مستلم: {{ payload.received_kg|default:"0.000" }} كجم &bull; مقبول: {{ payload.accepted_kg|default:"0.000" }} كجم &bull; هالك: {{ payload.receiving_waste_kg|default:"0.000" }} كجم</td>
+            </tr>
+            {% endif %}
+            {% if category_code == 'ALL' or category_code == 'PRODUCTION' %}
+            <tr>
+                <td><strong>2. الإنتاج والتعبئة</strong></td>
+                <td>دفعات الإنتاج</td>
+                <td class="mono"><strong>{{ payload.production_total|default:0 }}</strong> (مكتملة {{ payload.production_completed|default:0 }} / جارية {{ payload.production_active|default:0 }})</td>
+                <td class="mono">مدخل: {{ payload.production_input_kg|default:"0.000" }} كجم &bull; منتج: {{ payload.production_output_kg|default:"0.000" }} كجم ({{ payload.boxes_produced|default:0 }} صندوق) &bull; هالك: {{ payload.production_waste_kg|default:"0.000" }} كجم</td>
+            </tr>
+            {% endif %}
+            {% if category_code == 'ALL' or category_code == 'INVENTORY' %}
+            <tr>
+                <td><strong>3. الفريزرات والمخزون</strong></td>
+                <td>أرصدة التخزين الحالية</td>
+                <td class="mono"><strong>{{ payload.freezer_used_kg|default:"0.000" }} كجم</strong> ({{ payload.lots_available|default:0 }} بالتة متاح)</td>
+                <td class="mono">محجوز: {{ payload.freezer_reserved_kg|default:"0.000" }} كجم &bull; متاح حر: {{ payload.freezer_free_kg|default:"0.000" }} كجم</td>
+            </tr>
+            {% endif %}
+            {% if category_code == 'ALL' or category_code == 'SALES_ACCOUNTS' %}
+            <tr>
+                <td><strong>4. المبيعات والحسابات</strong></td>
+                <td>الفواتير والتحصيل ({{ payload.base_currency_code }})</td>
+                <td class="mono"><strong>{{ payload.sales_base_total|default:"0.000" }} {{ payload.base_currency_code }}</strong></td>
+                <td class="mono">معتمدة: {{ payload.invoices_approved|default:0 }} (مدفوعة {{ payload.invoices_paid_count|default:0 }} / آجل {{ payload.invoices_credit_count|default:0 }}) &bull; مسدد: {{ payload.sales_base_paid|default:"0.000" }} &bull; باقي: {{ payload.sales_base_remaining|default:"0.000" }}</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+{% if payload.approved_by_currency %}
+<div class="card table-wrap" style="margin-bottom: 1.15rem;">
+    <div class="card-header">
+        <h2 class="card-title">💱 جدول المبيعات والتحصيل حسب العملة</h2>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>العملة</th>
+                <th>عدد الفواتير</th>
+                <th>إجمالي الفواتير</th>
+                <th>المسدد</th>
+                <th>المتبقي</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cur in payload.approved_by_currency %}
+            <tr>
+                <td class="mono"><strong>{{ cur.currency_code }}</strong></td>
+                <td class="mono">{{ cur.count }}</td>
+                <td class="mono">{{ cur.total_amount }}</td>
+                <td class="mono" style="color: #047857;">{{ cur.total_paid }}</td>
+                <td class="mono" style="color: #dc2626;">{{ cur.total_remaining }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if detail_tables.invoice_rows %}
+<div class="card table-wrap" style="margin-bottom: 1.15rem;">
+    <div class="card-header">
+        <h2 class="card-title">🧾 جدول الفواتير التفصيلي</h2>
+        <span class="badge badge-primary">{{ detail_tables.invoice_rows|length }}</span>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>رقم الفاتورة</th>
+                <th>العميل</th>
+                <th>التاريخ</th>
+                <th>العملة</th>
+                <th>الإجمالي</th>
+                <th>المسدد</th>
+                <th>المتبقي</th>
+                <th>السداد / الحالة</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in detail_tables.invoice_rows %}
+            <tr>
+                <td class="mono"><strong>{{ row.invoice_number }}</strong></td>
+                <td>{{ row.customer_name }}</td>
+                <td class="mono" dir="ltr">{{ row.invoice_date }}</td>
+                <td class="mono">{{ row.currency_code }}</td>
+                <td class="mono">{{ row.total_amount }}</td>
+                <td class="mono" style="color:#047857;">{{ row.paid_amount }}</td>
+                <td class="mono" style="color:#dc2626;">{{ row.remaining_amount }}</td>
+                <td>{{ row.payment_type_label }} ({{ row.status_label }})</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if detail_tables.freezer_rows %}
+<div class="card table-wrap" style="margin-bottom: 1.15rem;">
+    <div class="card-header">
+        <h2 class="card-title">❄️ جدول حالة الفريزرات والمخزون</h2>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الكود</th>
+                <th>الثلاجة</th>
+                <th>الرصيد الفعلي (كجم)</th>
+                <th>المحجوز (كجم)</th>
+                <th>المتاح الحر (كجم)</th>
+                <th>السعة</th>
+                <th>نسبة الامتلاء</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for f in detail_tables.freezer_rows %}
+            <tr>
+                <td class="mono">{{ f.code }}</td>
+                <td><strong>{{ f.name }}</strong></td>
+                <td class="mono">{{ f.used_kg }}</td>
+                <td class="mono">{{ f.reserved_kg }}</td>
+                <td class="mono">{{ f.free_kg }}</td>
+                <td class="mono">{{ f.capacity_kg }}</td>
+                <td class="mono">{{ f.percent }}%</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if detail_tables.production_rows %}
+<div class="card table-wrap" style="margin-bottom: 1.15rem;">
+    <div class="card-header">
+        <h2 class="card-title">🏭 جدول دفعات الإنتاج والتعبئة</h2>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>كود الدفعة</th>
+                <th>تاريخ البدء</th>
+                <th>المدخل (كجم)</th>
+                <th>المنتج (كجم)</th>
+                <th>الهالك (كجم)</th>
+                <th>عدد البالتات</th>
+                <th>الحالة</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pb in detail_tables.production_rows %}
+            <tr>
+                <td class="mono"><strong>{{ pb.batch_code }}</strong></td>
+                <td class="mono" dir="ltr">{{ pb.started_at }}</td>
+                <td class="mono">{{ pb.input_kg }}</td>
+                <td class="mono">{{ pb.output_kg }}</td>
+                <td class="mono">{{ pb.waste_kg }}</td>
+                <td class="mono">{{ pb.lots_count }}</td>
+                <td>{{ pb.status_label }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if detail_tables.receiving_rows %}
+<div class="card table-wrap">
+    <div class="card-header">
+        <h2 class="card-title">🚚 جدول دفعات الاستلام والجودة</h2>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>كود الاستلام</th>
+                <th>المورّد</th>
+                <th>تاريخ الاستلام</th>
+                <th>المستلم (كجم)</th>
+                <th>المقبول (كجم)</th>
+                <th>الهالك (كجم)</th>
+                <th>الحالة</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for rb in detail_tables.receiving_rows %}
+            <tr>
+                <td class="mono"><strong>{{ rb.batch_code }}</strong></td>
+                <td>{{ rb.supplier_name }}</td>
+                <td class="mono" dir="ltr">{{ rb.received_at }}</td>
+                <td class="mono">{{ rb.received_kg }}</td>
+                <td class="mono" style="color:#047857;">{{ rb.accepted_kg }}</td>
+                <td class="mono">{{ rb.waste_kg }}</td>
+                <td>{{ rb.status_label }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if detail_tables.country_rows %}
+<div class="card table-wrap" style="margin-top: 1.15rem;">
+    <div class="card-header">
+        <h2 class="card-title">🌍 الدول الأكثر استهلاكاً للمنتجات</h2>
+        <span class="badge badge-warning">{{ detail_tables.country_rows|length }}</span>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الدولة</th>
+                <th>الكمية المستهلكة (كجم)</th>
+                <th>القيمة ({{ payload.base_currency_code }})</th>
+                <th>نسبة الاستهلاك</th>
+                <th>المنتج الأكثر استهلاكاً</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cr in detail_tables.country_rows %}
+            <tr>
+                <td><strong>{{ cr.country }}</strong></td>
+                <td class="mono"><strong>{{ cr.total_qty_kg }}</strong></td>
+                <td class="mono">{{ cr.total_base_amount }}</td>
+                <td class="mono">{{ cr.share_pct }}%</td>
+                <td>{{ cr.top_product_label }} ({{ cr.top_product_kg }} كجم)</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if detail_tables.product_rows %}
+<div class="card table-wrap" style="margin-top: 1.15rem;">
+    <div class="card-header">
+        <h2 class="card-title">📦 تقرير كل المنتجات (الاستلام والإنتاج والمبيعات وأكثر دولة استهلاكاً)</h2>
+        <span class="badge badge-primary">{{ detail_tables.product_rows|length }}</span>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>المنتج</th>
+                <th>مستلم النوع (كجم)</th>
+                <th>الإنتاج (كجم)</th>
+                <th>المتاح (كجم)</th>
+                <th>المبيعات (كجم)</th>
+                <th>قيمة المبيعات</th>
+                <th>الدولة الأكثر استهلاكاً</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pr in detail_tables.product_rows %}
+            <tr>
+                <td><strong>{{ pr.product_label }}</strong></td>
+                <td class="mono">{{ pr.species_received_kg }}</td>
+                <td class="mono">{{ pr.produced_kg }}</td>
+                <td class="mono">{{ pr.on_hand_kg }}</td>
+                <td class="mono"><strong>{{ pr.sold_qty_kg }}</strong></td>
+                <td class="mono">{{ pr.sold_base_amount }}</td>
+                <td>{% if pr.top_country != '—' %}<strong>{{ pr.top_country }}</strong> ({{ pr.top_country_kg }} كجم • {{ pr.top_country_pct }}%){% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}لوطات المخزون - ربوع الوطن ERP{% endblock %}
+{% block title %}بالتات المخزون - ربوع الوطن{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -7,14 +7,14 @@
     <span class="sep">/</span>
     <a href="{% url 'inventory:dashboard' %}">الإنتاج والمخزون</a>
     <span class="sep">/</span>
-    <span class="current">لوطات المخزون</span>
+    <span class="current">بالتات المخزون</span>
 </nav>
 {% endblock %}
 
 {% block content %}
 <div class="page-header">
     <div>
-        <h1 class="page-title">سجل لوطات المخزون والتخزين</h1>
+        <h1 class="page-title">سجل بالتات المخزون والتخزين</h1>
         <p class="page-subtitle">عرض شامل ومقارن: المنتج ومواصفاته، الكمية المتاحة، دفعة الإنتاج، تواريخ الإنتاج والصلاحية، والثلاجة وموضع التخزين</p>
     </div>
     <div class="actions-bar">
@@ -27,7 +27,7 @@
     <form method="get" class="filter-form">
         <div class="filter-field" style="flex: 1;">
             <label for="id_q">بحث</label>
-            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بكود اللوط أو المنتج أو دفعة الإنتاج أو نوع السمك">
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بكود البالتة أو المنتج أو دفعة الإنتاج أو نوع السمك">
         </div>
         <div class="filter-field">
             <label for="id_product">المنتج</label>
@@ -66,7 +66,7 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th>اللوط ودفعة الإنتاج</th>
+                <th>البالتة ودفعة الإنتاج</th>
                 <th>المنتج والمواصفات</th>
                 <th>الكمية المتاحة والصناديق</th>
                 <th class="col-hide-tablet">تواريخ الإنتاج والصلاحية</th>
@@ -146,7 +146,7 @@
     </table>
     {% include "includes/pagination.html" %}
     {% else %}
-    <div class="empty-state">لا توجد لوطات مخزون مطابقة لمعايير البحث.</div>
+    <div class="empty-state">لا توجد بالتات مخزون مطابقة لمعايير البحث.</div>
     {% endif %}
 </div>
 {% endblock %}

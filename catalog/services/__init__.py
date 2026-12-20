@@ -6,6 +6,8 @@ from .grade_service import create_grade, set_grade_active, update_grade
 from .product_service import (
     create_product,
     product_has_stock_lots,
+    record_product_purchase_price,
+    record_product_selling_price,
     set_product_active,
     update_product,
 )
@@ -39,6 +41,8 @@ __all__ = [
     "delete_storage_location",
     "delete_unit",
     "product_has_stock_lots",
+    "record_product_purchase_price",
+    "record_product_selling_price",
     "set_grade_active",
     "set_product_active",
     "set_species_active",

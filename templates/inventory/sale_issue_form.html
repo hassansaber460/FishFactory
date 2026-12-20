@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}صرف مبيعات (SALE_ISSUE) - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}صرف مبيعات (SALE_ISSUE) - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -15,7 +15,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">صرف مبيعات من المخزون (SALE_ISSUE)</h1>
-        <p class="page-subtitle">صرف كمية من لوط مخزون متاح مقابل بند فاتورة بيع معتمدة مع خصم ذري للرصيد</p>
+        <p class="page-subtitle">صرف كمية من بالتة مخزون متاح مقابل بند فاتورة بيع معتمدة مع خصم ذري للرصيد</p>
     </div>
     <div class="actions-bar">
         <a href="{% url 'sales:invoice_list' %}?status=APPROVED" class="btn btn-outline">فواتير البيع المعتمدة</a>
@@ -72,13 +72,13 @@
 
 <div class="card table-wrap">
     <div class="card-header">
-        <h2 class="card-title">الأرصدة المتاحة للصرف (لوطات بحالة متاح فقط) — انقر للاختيار</h2>
+        <h2 class="card-title">الأرصدة المتاحة للصرف (بالتات بحالة متاح فقط) — انقر للاختيار</h2>
     </div>
     {% if available_balances %}
     <table class="data-table">
         <thead>
             <tr>
-                <th>كود اللوط</th>
+                <th>كود البالتة</th>
                 <th>المنتج</th>
                 <th>موقع التخزين</th>
                 <th>الكمية المتاحة (كجم)</th>
@@ -92,7 +92,7 @@
                 <td class="mono">{{ bal.stock_lot.product.code }}</td>
                 <td>{{ bal.storage_location.code }} - {{ bal.storage_location.name }}</td>
                 <td class="mono"><strong>{{ bal.quantity_on_hand }}</strong></td>
-                <td><button type="button" class="btn btn-secondary btn-sm pick-lot-loc-btn">اختيار اللوط والموقع</button></td>
+                <td><button type="button" class="btn btn-secondary btn-sm pick-lot-loc-btn">اختيار البالتة والموقع</button></td>
             </tr>
             {% endfor %}
         </tbody>

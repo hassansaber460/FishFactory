@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}أرصدة المخزون - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}أرصدة المخزون - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -28,10 +28,10 @@
     <form method="get" class="filter-form">
         <div class="filter-field" style="flex: 1;">
             <label for="id_q">بحث</label>
-            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بكود اللوط أو المنتج أو الموقع">
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بكود البالتة أو المنتج أو الموقع">
         </div>
         <div class="filter-field">
-            <label for="id_stock_lot">اللوط</label>
+            <label for="id_stock_lot">البالتة</label>
             <select id="id_stock_lot" name="stock_lot" class="form-select">
                 <option value="">الكل</option>
                 {% for lt in lot_options %}
@@ -67,7 +67,7 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th>اللوط</th>
+                <th>البالتة</th>
                 <th>المنتج</th>
                 <th>موقع التخزين</th>
                 <th class="col-hide-tablet">نوع الموقع</th>

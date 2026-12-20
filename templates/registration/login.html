@@ -4,7 +4,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>تسجيل الدخول - ربوع الوطن ERP</title>
+    <title>تسجيل الدخول - أسماك الدقم الطيبة | DUQM GOOD FISH LLC</title>
+    <link rel="manifest" href="{% static 'manifest.json' %}">
+    <link rel="icon" type="image/png" href="{% static 'img/icon-192.png' %}">
+    <meta name="theme-color" content="#0b2239">
     <link rel="stylesheet" href="{% static 'vendor/css/fontawesome.css' %}">
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
@@ -25,21 +28,12 @@
 
     <div class="login-card anim-enter">
         <div class="login-brand">
-            <span class="brand-crest" aria-hidden="true">
-                <svg width="52" height="52" viewBox="0 0 64 64" fill="none">
-                    <circle cx="32" cy="32" r="29" fill="#072530" stroke="#15A39B" stroke-width="2.5"/>
-                    <g class="anim-boat">
-                        <path d="M14 32C21 20 38 19 49 30C38 40 21 37 14 32Z" fill="#15A39B" stroke="#fff" stroke-width="1.8"/>
-                        <path d="M48 30L55 23V37L48 30Z" fill="#B9DFD8"/>
-                        <circle cx="24" cy="28" r="2" fill="#fff"/>
-                    </g>
-                    <path class="anim-wave-1" d="M12 44C19 40 27 45 35 41C42 38 47 42 53 40" stroke="#B9DFD8" stroke-width="2.2" stroke-linecap="round"/>
-                    <path class="anim-wave-2" d="M15 50C22 47 28 51 36 48C42 45 46 49 50 47" stroke="#15A39B" stroke-width="1.8" stroke-linecap="round"/>
-                </svg>
+            <span class="brand-logo" aria-hidden="true" style="padding:0;overflow:hidden;border-radius:50%;background:#072530;border:2px solid #15A39B;box-shadow:0 2px 10px rgba(21,163,155,0.3);flex-shrink:0;">
+                <img src="{% static 'img/logo.png' %}" alt="أسماك الدقم الطيبة" style="width:56px;height:56px;object-fit:cover;border-radius:50%;display:block;">
             </span>
             <div>
-                <h1>ربوع الوطن</h1>
-                <p class="login-sub">نظام إدارة مصنع الأسماك والتجميد والتصدير</p>
+                <h1>أسماك الدقم الطيبة</h1>
+                <p class="login-sub">DUQM GOOD FISH LLC</p>
             </div>
         </div>
 
@@ -81,5 +75,12 @@
 </div>
 <script src="{% static 'vendor/js/feather.min.js' %}"></script>
 <script src="{% static 'js/app.js' %}"></script>
+<script>
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js").catch(function () {});
+    });
+}
+</script>
 </body>
 </html>

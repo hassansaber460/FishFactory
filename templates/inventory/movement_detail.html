@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}تفاصيل حركة المخزون #{{ movement.pk }} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}تفاصيل حركة المخزون #{{ movement.pk }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -30,7 +30,7 @@
 </div>
 {% elif is_production_receipt %}
 <div class="alert alert-info">
-    <div class="alert-body">حركة استلام الإنتاج الأولية محمية من العكس المباشر حفاظاً على توازن دفعة الإنتاج؛ لتعديل الكميات استخدم التسوية المخزونية أو تغيير حالة اللوط.</div>
+    <div class="alert-body">حركة استلام الإنتاج الأولية محمية من العكس المباشر حفاظاً على توازن دفعة الإنتاج؛ لتعديل الكميات استخدم التسوية المخزونية أو تغيير حالة البالتة.</div>
 </div>
 {% endif %}
 
@@ -41,7 +41,7 @@
             <div class="detail-value">{{ movement.get_movement_type_display }}</div>
         </div>
         <div class="detail-item">
-            <div class="detail-label">لوط المخزون</div>
+            <div class="detail-label">بالتة المخزون</div>
             <div class="detail-value mono"><a href="{% url 'inventory:lot_detail' movement.stock_lot.pk %}">{{ movement.stock_lot.lot_code }}</a></div>
         </div>
         <div class="detail-item">

@@ -29,6 +29,7 @@ from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import F, Q
+from django.utils import timezone
 
 
 # ---------------------------------------------------------------------------
@@ -338,17 +339,19 @@ class StorageLocation(models.Model):
         POSITION = "POSITION", "موضع"
 
     # child type -> allowed parent types. WAREHOUSE and FREEZER are standalone roots.
+    # COLD_ROOM can live under a FREEZER or stand alone; storage shelves/racks/rows can live
+    # inside their structured tier or directly under COLD_ROOM/FREEZER.
     ALLOWED_PARENT_TYPES = {
         LocationType.WAREHOUSE: set(),
         LocationType.FREEZER: set(),
         LocationType.COLD_ROOM: {LocationType.FREEZER},
-        LocationType.ROW: {LocationType.COLD_ROOM},
-        LocationType.RACK: {LocationType.ROW},
-        LocationType.SHELF: {LocationType.RACK},
-        LocationType.PALLET: {LocationType.SHELF},
-        LocationType.POSITION: {LocationType.SHELF},
+        LocationType.ROW: {LocationType.COLD_ROOM, LocationType.FREEZER},
+        LocationType.RACK: {LocationType.ROW, LocationType.COLD_ROOM, LocationType.FREEZER},
+        LocationType.SHELF: {LocationType.RACK, LocationType.ROW, LocationType.COLD_ROOM, LocationType.FREEZER},
+        LocationType.PALLET: {LocationType.SHELF, LocationType.RACK, LocationType.ROW, LocationType.COLD_ROOM},
+        LocationType.POSITION: {LocationType.SHELF, LocationType.RACK, LocationType.ROW, LocationType.COLD_ROOM},
     }
-    ROOT_LOCATION_TYPES = {LocationType.WAREHOUSE, LocationType.FREEZER}
+    ROOT_LOCATION_TYPES = {LocationType.WAREHOUSE, LocationType.FREEZER, LocationType.COLD_ROOM}
 
     parent = models.ForeignKey(
         "self",
@@ -475,12 +478,16 @@ class StorageLocation(models.Model):
             if previous_type and self.location_type != previous_type and "location_type" not in errors:
                 if self.production_batches.exists() and self.location_type != self.LocationType.FREEZER:
                     errors["location_type"] = (
-                        "لا يمكن تغيير نوع موقع التخزين لارتباطه بدفعات إنتاج تتطلب موقع فريزر (FREEZER)."
+                        "لا يمكن تغيير نوع موقع التخزين لارتباطه بدفعات إنتاج تتطلب موقع «فريزر»."
                     )
                 else:
                     balance_types = {
                         self.LocationType.FREEZER,
                         self.LocationType.COLD_ROOM,
+                        self.LocationType.ROW,
+                        self.LocationType.RACK,
+                        self.LocationType.SHELF,
+                        self.LocationType.PALLET,
                         self.LocationType.POSITION,
                     }
                     if self.balances.filter(quantity_on_hand__gt=0).exists() and self.location_type not in balance_types:
@@ -694,6 +701,18 @@ class Product(models.Model):
     net_weight_per_box = models.DecimalField(
         verbose_name="صافي وزن الصندوق (كجم)", max_digits=10, decimal_places=3
     )
+    selling_price = models.DecimalField(
+        verbose_name="سعر البيع",
+        max_digits=18,
+        decimal_places=4,
+        default=Decimal("0.0000"),
+    )
+    purchase_price = models.DecimalField(
+        verbose_name="سعر الشراء",
+        max_digits=18,
+        decimal_places=4,
+        default=Decimal("0.0000"),
+    )
     min_box_weight = models.DecimalField(
         verbose_name="الحد الأدنى لوزن الصندوق (كجم)",
         max_digits=10,
@@ -736,6 +755,14 @@ class Product(models.Model):
                 ),
                 name="chk_product_min_lte_max_box_weight",
             ),
+            models.CheckConstraint(
+                condition=Q(selling_price__gte=0),
+                name="chk_product_selling_price_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(purchase_price__gte=0),
+                name="chk_product_purchase_price_gte_0",
+            ),
         ]
 
     def clean(self):
@@ -744,6 +771,10 @@ class Product(models.Model):
         min_w = self.min_box_weight
         max_w = self.max_box_weight
         std_w = self.net_weight_per_box
+        if self.selling_price is not None and self.selling_price < Decimal("0"):
+            errors["selling_price"] = "سعر البيع لا يمكن أن يكون سالباً."
+        if self.purchase_price is not None and self.purchase_price < Decimal("0"):
+            errors["purchase_price"] = "سعر الشراء لا يمكن أن يكون سالباً."
         if min_w is not None and min_w <= Decimal("0"):
             errors["min_box_weight"] = "الحد الأدنى لوزن الصندوق يجب أن يكون أكبر من صفر."
         if max_w is not None and max_w <= Decimal("0"):
@@ -760,3 +791,126 @@ class Product(models.Model):
 
     def __str__(self):
         return self.code
+
+
+ARABIC_WEEKDAYS = (
+    "الإثنين",
+    "الثلاثاء",
+    "الأربعاء",
+    "الخميس",
+    "الجمعة",
+    "السبت",
+    "الأحد",
+)
+
+
+class ProductSellingPriceHistory(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    product = models.ForeignKey(
+        "catalog.Product",
+        verbose_name="المنتج",
+        on_delete=models.CASCADE,
+        related_name="selling_price_history",
+    )
+    price = models.DecimalField(
+        verbose_name="سعر البيع",
+        max_digits=18,
+        decimal_places=4,
+    )
+    recorded_at = models.DateTimeField(
+        verbose_name="التاريخ والوقت",
+        default=timezone.now,
+    )
+    recorded_by = models.ForeignKey(
+        "accounts.AppUser",
+        verbose_name="سُجل بواسطة",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="recorded_selling_prices",
+    )
+    notes = models.CharField(verbose_name="ملاحظات", max_length=255, null=True, blank=True)
+
+    class Meta:
+        verbose_name = "سجل سعر بيع"
+        verbose_name_plural = "سجل أسعار البيع"
+        ordering = ["-recorded_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(price__gte=0),
+                name="chk_selling_price_history_gte_0",
+            ),
+        ]
+
+    @property
+    def day_name_ar(self) -> str:
+        local_dt = timezone.localtime(self.recorded_at)
+        return ARABIC_WEEKDAYS[local_dt.weekday()]
+
+    def clean(self):
+        super().clean()
+        if self.price is not None and self.price < Decimal("0"):
+            raise ValidationError({"price": "سعر البيع لا يمكن أن يكون سالباً."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.product.code} - بيع {self.price}"
+
+
+class ProductPurchasePriceHistory(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    product = models.ForeignKey(
+        "catalog.Product",
+        verbose_name="المنتج",
+        on_delete=models.CASCADE,
+        related_name="purchase_price_history",
+    )
+    price = models.DecimalField(
+        verbose_name="سعر الشراء",
+        max_digits=18,
+        decimal_places=4,
+    )
+    recorded_at = models.DateTimeField(
+        verbose_name="التاريخ والوقت",
+        default=timezone.now,
+    )
+    recorded_by = models.ForeignKey(
+        "accounts.AppUser",
+        verbose_name="سُجل بواسطة",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="recorded_purchase_prices",
+    )
+    notes = models.CharField(verbose_name="ملاحظات", max_length=255, null=True, blank=True)
+
+    class Meta:
+        verbose_name = "سجل سعر شراء"
+        verbose_name_plural = "سجل أسعار الشراء"
+        ordering = ["-recorded_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(price__gte=0),
+                name="chk_purchase_price_history_gte_0",
+            ),
+        ]
+
+    @property
+    def day_name_ar(self) -> str:
+        local_dt = timezone.localtime(self.recorded_at)
+        return ARABIC_WEEKDAYS[local_dt.weekday()]
+
+    def clean(self):
+        super().clean()
+        if self.price is not None and self.price < Decimal("0"):
+            raise ValidationError({"price": "سعر الشراء لا يمكن أن يكون سالباً."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.product.code} - شراء {self.price}"

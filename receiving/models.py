@@ -6,6 +6,8 @@ All quantities are in kilograms.
 Service-layer rules (NOT enforced by these models):
   * For each inspection item, SUM(ProductionBatchInput.quantity_used) <= accepted_quantity.
 """
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
@@ -29,6 +31,13 @@ class ReceivingBatch(AuditMixin):
     trip_reference = models.CharField(verbose_name="مرجع رحلة الصيد", max_length=100, null=True, blank=True)
     delivery_note_no = models.CharField(verbose_name="رقم إذن التسليم", max_length=60, null=True, blank=True)
     vehicle_number = models.CharField(verbose_name="رقم العربية / المركبة", max_length=60, null=True, blank=True)
+    box_count = models.PositiveIntegerField(verbose_name="عدد الصناديق (BOXs)", default=0)
+    box_weight_kg = models.DecimalField(
+        verbose_name="وزن الصندوق (كجم)", max_digits=10, decimal_places=3, default=Decimal("55.000")
+    )
+    received_weight_kg = models.DecimalField(
+        verbose_name="إجمالي الوزن المستلم (كجم)", max_digits=14, decimal_places=3, default=Decimal("0.000")
+    )
     received_at = models.DateTimeField(verbose_name="تاريخ الاستلام")
     status = models.CharField(
         verbose_name="الحالة",
@@ -130,3 +139,115 @@ class QualityInspectionItem(AuditMixin):
 
     def __str__(self):
         return f"QII-{self.pk}"
+
+
+class ReceivingInvoice(AuditMixin):
+    """Supplier receiving invoice recording received fish weights, prices, and total value."""
+
+    id = models.BigAutoField(primary_key=True)
+    invoice_number = models.CharField(verbose_name="رقم فاتورة الاستلام", max_length=60, unique=True)
+    receiving_batch = models.OneToOneField(
+        "receiving.ReceivingBatch",
+        verbose_name="الكمية المستلمة",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="receiving_invoice",
+    )
+    supplier = models.ForeignKey(
+        "parties.Supplier",
+        verbose_name="المورّد",
+        on_delete=models.PROTECT,
+        related_name="receiving_invoices",
+    )
+    invoice_date = models.DateTimeField(verbose_name="تاريخ الفاتورة", db_index=True)
+    vehicle_number = models.CharField(verbose_name="رقم المركبة", max_length=60, null=True, blank=True)
+    total_weight_kg = models.DecimalField(
+        verbose_name="إجمالي الوزن (كجم)",
+        max_digits=14,
+        decimal_places=3,
+        default=Decimal("0.000"),
+    )
+    total_amount = models.DecimalField(
+        verbose_name="إجمالي الفاتورة",
+        max_digits=18,
+        decimal_places=4,
+        default=Decimal("0.0000"),
+    )
+    payment_type = models.CharField(
+        verbose_name="نوع السداد",
+        max_length=12,
+        choices=(("CREDIT", "آجل"), ("PAID", "مدفوعة بالكامل")),
+        default="CREDIT",
+    )
+    paid_amount = models.DecimalField(
+        verbose_name="المبلغ المسدد",
+        max_digits=18,
+        decimal_places=4,
+        default=Decimal("0.0000"),
+    )
+    notes = models.TextField(verbose_name="ملاحظات", null=True, blank=True)
+    attachment = models.FileField(
+        verbose_name="صورة / مرفق الفاتورة",
+        upload_to="invoice_attachments/%Y/%m/",
+        null=True,
+        blank=True,
+    )
+
+    @property
+    def remaining_amount(self) -> Decimal:
+        tot = self.total_amount or Decimal("0.0000")
+        paid = self.paid_amount or Decimal("0.0000")
+        rem = tot - paid
+        return rem if rem > Decimal("0") else Decimal("0.0000")
+
+    class Meta:
+        verbose_name = "فاتورة استلام"
+        verbose_name_plural = "فواتير الاستلام"
+        ordering = ("-invoice_date", "-id")
+
+    def __str__(self):
+        return self.invoice_number
+
+
+class ReceivingInvoiceItem(models.Model):
+    """Line item inside a ReceivingInvoice for one fish species weight & unit price."""
+
+    id = models.BigAutoField(primary_key=True)
+    receiving_invoice = models.ForeignKey(
+        "receiving.ReceivingInvoice",
+        verbose_name="فاتورة الاستلام",
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    fish_species = models.ForeignKey(
+        "catalog.FishSpecies",
+        verbose_name="نوع السمك",
+        on_delete=models.PROTECT,
+        related_name="receiving_invoice_items",
+    )
+    quantity_kg = models.DecimalField(verbose_name="الكمية / الوزن (كجم)", max_digits=14, decimal_places=3)
+    unit_price = models.DecimalField(
+        verbose_name="سعر الكيلو",
+        max_digits=14,
+        decimal_places=4,
+        default=Decimal("0.0000"),
+    )
+    line_total = models.DecimalField(
+        verbose_name="إجمالي البند",
+        max_digits=18,
+        decimal_places=4,
+        default=Decimal("0.0000"),
+    )
+    notes = models.CharField(verbose_name="ملاحظات", max_length=255, null=True, blank=True)
+
+    class Meta:
+        verbose_name = "بند فاتورة استلام"
+        verbose_name_plural = "بنود فواتير الاستلام"
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity_kg__gt=0), name="chk_rcvinvitem_qty_gt_0"),
+            models.CheckConstraint(condition=Q(unit_price__gte=0), name="chk_rcvinvitem_price_gte_0"),
+        ]
+
+    def __str__(self):
+        return f"{self.receiving_invoice_id} - {self.fish_species_id} ({self.quantity_kg} كجم)"

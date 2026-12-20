@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Count, DecimalField, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Round
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.generic import DetailView, ListView, TemplateView
@@ -134,7 +135,11 @@ class ReceivingBatchListView(ReceivingListMixin, ListView):
 
     def get_queryset(self):
         qs = (
-            ReceivingBatch.objects.select_related("supplier", "created_by", "completed_by")
+            ReceivingBatch.objects.select_related("supplier", "created_by", "completed_by", "receiving_invoice")
+            .prefetch_related(
+                "quality_inspections",
+                "quality_inspections__items__production_inputs__production_batch",
+            )
             .annotate(
                 inspections_count=Count("quality_inspections", distinct=True),
                 items_count=Count("quality_inspections__items", distinct=True),
@@ -145,8 +150,7 @@ class ReceivingBatchListView(ReceivingListMixin, ListView):
         if q:
             qs = qs.filter(
                 Q(batch_code__icontains=q)
-                | Q(trip_reference__icontains=q)
-                | Q(delivery_note_no__icontains=q)
+                | Q(vehicle_number__icontains=q)
                 | Q(supplier__name__icontains=q)
             )
         status_val = (self.request.GET.get("status") or "").strip()
@@ -165,7 +169,17 @@ class ReceivingBatchListView(ReceivingListMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["supplier_options"] = Supplier.objects.order_by("name")
+        for b in context.get("batches", []):
+            qis = list(b.quality_inspections.all())
+            prod_map = {}
+            for qi in qis:
+                for it in qi.items.all():
+                    for pi in it.production_inputs.all():
+                        if pi.production_batch_id:
+                            prod_map[pi.production_batch_id] = pi.production_batch
+            b.tracked_inspections = qis
+            b.tracked_productions = list(prod_map.values())
+        context["supplier_options"] = Supplier.objects.order_by("source_type", "name")
         context["status_choices"] = ReceivingBatchStatus.choices
         context["selected_status"] = self.request.GET.get("status", "")
         context["selected_supplier"] = self.request.GET.get("supplier", "")
@@ -208,6 +222,14 @@ class ReceivingBatchDetailView(ManagerRequiredMixin, DetailView):
             {
                 "inspections": inspections,
                 "items": items,
+                "tracked_productions": list(
+                    {
+                        pi.production_batch_id: pi.production_batch
+                        for it in items
+                        for pi in it.production_inputs.select_related("production_batch")
+                        if pi.production_batch_id
+                    }.values()
+                ),
                 "is_consumed": is_batch_consumed_in_production(self.object),
                 "is_completed": is_completed,
                 "completion_blockers": completion_blockers,
@@ -241,16 +263,23 @@ def receiving_batch_create_view(request):
             locked_supplier=preselected_supplier,
         )
         if form.is_valid():
+            cd = dict(form.cleaned_data)
+            box_count = cd.pop("box_count", 0) or 0
+            box_weight_kg = cd.pop("box_weight_kg", None) or Decimal("55.000")
             try:
                 batch = create_receiving_batch(
-                    **form.cleaned_data,
+                    **cd,
                     created_by=request.user,
                 )
             except ReceivingValidationError as exc:
                 _add_service_error(form, exc)
             else:
-                messages.success(request, "تم تسجيل دفعة الاستلام بنجاح.")
-                return redirect("receiving:batch_detail", pk=batch.pk)
+                batch.box_count = box_count
+                batch.box_weight_kg = box_weight_kg
+                batch.received_weight_kg = (Decimal(box_count) * box_weight_kg).quantize(Decimal("0.001"))
+                batch.save(update_fields=["box_count", "box_weight_kg", "received_weight_kg"])
+                messages.success(request, "تم تسجيل الكمية المستلمة بنجاح.")
+                return redirect("receiving:batch_list")
     else:
         initial = {"received_at": timezone.localtime().strftime("%Y-%m-%dT%H:%M")}
         if preselected_supplier is not None:
@@ -262,23 +291,27 @@ def receiving_batch_create_view(request):
 @manager_required
 def receiving_batch_update_view(request, pk):
     batch = get_object_or_404(ReceivingBatch, pk=pk)
-    if batch.status != ReceivingBatchStatus.IN_PROGRESS:
-        messages.error(request, "لا يمكن تعديل دفعة استلام مكتملة.")
-        return redirect("receiving:batch_detail", pk=batch.pk)
     if is_batch_consumed_in_production(batch):
-        messages.error(request, "لا يمكن تعديل دفعة الاستلام بعد استهلاك أحد بنود فحصها في الإنتاج.")
+        messages.error(request, "لا يمكن تعديل الكمية المستلمة بعد استهلاك أحد بنود فحصها في الإنتاج.")
         return redirect("receiving:batch_detail", pk=batch.pk)
 
     if request.method == "POST":
         form = ReceivingBatchForm(request.POST, instance=batch)
         if form.is_valid():
+            cd = dict(form.cleaned_data)
+            box_count = cd.pop("box_count", 0) or 0
+            box_weight_kg = cd.pop("box_weight_kg", None) or Decimal("55.000")
             try:
-                update_receiving_batch(batch, **form.cleaned_data)
+                update_receiving_batch(batch, **cd)
             except ReceivingValidationError as exc:
                 _add_service_error(form, exc)
             else:
-                messages.success(request, "تم تحديث دفعة الاستلام بنجاح.")
-                return redirect("receiving:batch_detail", pk=batch.pk)
+                batch.box_count = box_count
+                batch.box_weight_kg = box_weight_kg
+                batch.received_weight_kg = (Decimal(box_count) * box_weight_kg).quantize(Decimal("0.001"))
+                batch.save(update_fields=["box_count", "box_weight_kg", "received_weight_kg"])
+                messages.success(request, "تم تحديث الكمية المستلمة بنجاح.")
+                return redirect("receiving:batch_list")
     else:
         form = ReceivingBatchForm(instance=batch)
     return render(
@@ -290,22 +323,37 @@ def receiving_batch_update_view(request, pk):
 
 @manager_required
 def receiving_batch_delete_view(request, pk):
+    from django.db import transaction
+    from receiving.models import QualityInspectionItem
+
     batch = get_object_or_404(ReceivingBatch.objects.select_related("supplier"), pk=pk)
-    is_completed = batch.status == ReceivingBatchStatus.COMPLETED
-    is_referenced = batch.quality_inspections.exists()
+    is_consumed = is_batch_consumed_in_production(batch)
+    inspections = list(batch.quality_inspections.all())
     if request.method == "POST":
-        try:
-            delete_receiving_batch(batch)
-        except ReceivingProtectedError as exc:
-            messages.error(request, str(exc))
+        if is_consumed:
+            messages.error(request, "لا يمكن حذف هذه الكمية المستلمة لأنها مستخدمة بالفعل في دفعة إنتاج.")
             return redirect("receiving:batch_detail", pk=batch.pk)
-        messages.success(request, "تم حذف دفعة الاستلام بنجاح.")
+        with transaction.atomic():
+            QualityInspectionItem.objects.filter(quality_inspection__receiving_batch=batch).delete()
+            batch.quality_inspections.all().delete()
+            if hasattr(batch, "receiving_invoice") and batch.receiving_invoice is not None:
+                batch.receiving_invoice.delete()
+            batch.delete()
+        messages.warning(
+            request,
+            f"تم حذف الكمية المستلمة ({batch.batch_code}) وجميع سجلات الجودة المرتبطة بها من الاستلام والجودة.",
+        )
         return redirect("receiving:batch_list")
 
     return render(
         request,
         "receiving/batch_confirm_delete.html",
-        {"batch": batch, "is_referenced": is_referenced, "is_completed": is_completed},
+        {
+            "batch": batch,
+            "is_referenced": bool(inspections),
+            "inspections": inspections,
+            "is_consumed": is_consumed,
+        },
     )
 
 
@@ -747,3 +795,30 @@ def inspection_item_delete_view(request, pk):
             "is_batch_completed": is_batch_completed,
         },
     )
+
+
+class ReceivingInvoicePrintView(ManagerRequiredMixin, DetailView):
+    """Printable Arabic Receiving Invoice with all fish species items & supplier info."""
+
+    template_name = "receiving/invoice_print.html"
+    context_object_name = "invoice"
+
+    def get_queryset(self):
+        from receiving.models import ReceivingInvoice
+
+        return ReceivingInvoice.objects.select_related("supplier", "receiving_batch", "created_by").prefetch_related(
+            "items__fish_species"
+        )
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["qr_url"] = self.request.build_absolute_uri(reverse("receiving:invoice_print", args=[self.object.pk]))
+        return ctx
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if request.FILES.get("attachment"):
+            self.object.attachment = request.FILES["attachment"]
+            self.object.save(update_fields=["attachment"])
+            messages.success(request, "تم رفع صورة / مرفق فاتورة الاستلام بنجاح.")
+        return redirect("receiving:invoice_print", pk=self.object.pk)

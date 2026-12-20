@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if is_create %}إضافة مصروف إضافي{% else %}تعديل مصروف إضافي{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}{% if is_create %}إضافة مصروف إضافي{% else %}تعديل مصروف إضافي{% endif %} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -32,4 +32,28 @@
         </div>
     </form>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+{{ expense_price_map|json_script:"sales-expense-price-map" }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const typeEl = document.getElementById("id_expense_type");
+    const priceEl = document.getElementById("id_unit_price");
+    if (!typeEl || !priceEl) return;
+    let priceMap = {};
+    try {
+        const el = document.getElementById("sales-expense-price-map");
+        if (el) priceMap = JSON.parse(el.textContent || "{}");
+    } catch (_e) {}
+    function syncExpensePrice() {
+        const p = priceMap[String(typeEl.value || "")];
+        if (p !== undefined && p !== "") {
+            priceEl.value = p;
+        }
+    }
+    typeEl.addEventListener("change", syncExpensePrice);
+    if (!priceEl.value || Number(priceEl.value) === 0) syncExpensePrice();
+});
+</script>
 {% endblock %}

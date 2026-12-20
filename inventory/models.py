@@ -138,7 +138,7 @@ class ProductionBatchInput(AuditMixin):
 
 class StockLot(AuditMixin):
     id = models.BigAutoField(primary_key=True)
-    lot_code = models.CharField(verbose_name="كود اللوط", max_length=60, unique=True)
+    lot_code = models.CharField(verbose_name="كود البالتة", max_length=60, unique=True)
     production_batch = models.ForeignKey(
         "inventory.ProductionBatch", verbose_name="دفعة الإنتاج",
         on_delete=models.PROTECT, related_name="stock_lots",
@@ -159,11 +159,11 @@ class StockLot(AuditMixin):
     freezing_ended_at = models.DateTimeField(verbose_name="وقت انتهاء التجميد الفعلي", null=True, blank=True)
     expiry_date = models.DateField(verbose_name="تاريخ الصلاحية", null=True, blank=True)
     status = models.CharField(verbose_name="الحالة", max_length=20, choices=StockLotStatus.choices)
-    notes = models.TextField(verbose_name="ملاحظات التعبئة واللوط", null=True, blank=True)
+    notes = models.TextField(verbose_name="ملاحظات التعبئة والبالتة", null=True, blank=True)
 
     class Meta:
-        verbose_name = "لوط مخزون"
-        verbose_name_plural = "لوطات المخزون"
+        verbose_name = "بالتة مخزون"
+        verbose_name_plural = "بالتات المخزون"
         constraints = [
             models.CheckConstraint(condition=Q(quantity_produced__gt=0), name="chk_stocklot_quantity_produced_gt_0"),
             models.CheckConstraint(
@@ -189,7 +189,7 @@ class StockLotBox(models.Model):
     id = models.BigAutoField(primary_key=True)
     stock_lot = models.ForeignKey(
         "inventory.StockLot",
-        verbose_name="لوط المخزون",
+        verbose_name="بالتة المخزون",
         on_delete=models.PROTECT,
         related_name="boxes",
     )
@@ -201,8 +201,8 @@ class StockLotBox(models.Model):
     notes = models.CharField(verbose_name="ملاحظات الصندوق", max_length=255, null=True, blank=True)
 
     class Meta:
-        verbose_name = "صندوق لوط مخزون"
-        verbose_name_plural = "صناديق لوطات المخزون"
+        verbose_name = "صندوق بالتة مخزون"
+        verbose_name_plural = "صناديق بالتات المخزون"
         ordering = ("stock_lot_id", "box_number")
         constraints = [
             models.UniqueConstraint(
@@ -224,7 +224,7 @@ class StockBalance(models.Model):
 
     id = models.BigAutoField(primary_key=True)
     stock_lot = models.ForeignKey(
-        "inventory.StockLot", verbose_name="لوط المخزون",
+        "inventory.StockLot", verbose_name="بالتة المخزون",
         on_delete=models.PROTECT, related_name="balances",
     )
     storage_location = models.ForeignKey(
@@ -256,7 +256,7 @@ class StockMovement(AuditMixin):
 
     id = models.BigAutoField(primary_key=True)
     stock_lot = models.ForeignKey(
-        "inventory.StockLot", verbose_name="لوط المخزون",
+        "inventory.StockLot", verbose_name="بالتة المخزون",
         on_delete=models.PROTECT, related_name="movements",
     )
     movement_type = models.CharField(

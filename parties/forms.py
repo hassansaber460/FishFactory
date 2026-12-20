@@ -2,7 +2,7 @@ from django import forms
 
 from catalog.forms import ArabicModelFormMixin
 from catalog.models import Currency
-from parties.models import Customer, Supplier
+from parties.models import Customer, CustomerSegment, Supplier
 
 
 class CustomerForm(ArabicModelFormMixin, forms.ModelForm):
@@ -18,6 +18,7 @@ class CustomerForm(ArabicModelFormMixin, forms.ModelForm):
         fields = [
             "code",
             "name",
+            "customer_segment",
             "customer_type",
             "country",
             "default_currency",
@@ -28,6 +29,7 @@ class CustomerForm(ArabicModelFormMixin, forms.ModelForm):
         widgets = {
             "code": forms.TextInput(attrs={"class": "form-control", "dir": "ltr"}),
             "name": forms.TextInput(attrs={"class": "form-control"}),
+            "customer_segment": forms.Select(attrs={"class": "form-select"}),
             "customer_type": forms.Select(attrs={"class": "form-select"}),
             "country": forms.TextInput(attrs={"class": "form-control"}),
             "phone": forms.TextInput(attrs={"class": "form-control", "dir": "ltr"}),
@@ -45,8 +47,14 @@ class CustomerForm(ArabicModelFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["customer_segment"].required = False
+        if not self.instance.pk and "customer_segment" not in self.data:
+            self.fields["customer_segment"].initial = CustomerSegment.GENERAL
         if not self.instance.pk and "is_active" not in self.data:
             self.fields["is_active"].initial = True
+
+    def clean_customer_segment(self):
+        return self.cleaned_data.get("customer_segment") or CustomerSegment.GENERAL
 
     def clean_code(self):
         return (self.cleaned_data.get("code") or "").strip()
@@ -94,8 +102,14 @@ class SupplierForm(ArabicModelFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["customer_segment"].required = False
+        if not self.instance.pk and "customer_segment" not in self.data:
+            self.fields["customer_segment"].initial = CustomerSegment.GENERAL
         if not self.instance.pk and "is_active" not in self.data:
             self.fields["is_active"].initial = True
+
+    def clean_customer_segment(self):
+        return self.cleaned_data.get("customer_segment") or CustomerSegment.GENERAL
 
     def clean_code(self):
         return (self.cleaned_data.get("code") or "").strip()

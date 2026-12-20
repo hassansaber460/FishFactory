@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if is_create %}فاتورة بيع جديدة{% else %}تعديل فاتورة البيع: {{ invoice.invoice_number }}{% endif %} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}{% if is_create %}فاتورة بيع جديدة{% else %}تعديل فاتورة البيع: {{ invoice.invoice_number }}{% endif %} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -24,9 +24,16 @@
 </div>
 
 <div class="card">
-    <form method="post" novalidate>
+    <form method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
         {% include "includes/form_fields.html" %}
+        <div class="form-group" style="margin-top:0.85rem;">
+            <label class="form-label">📷 تصوير أو رفع صورة الفاتورة (اختياري — صورة أو PDF)</label>
+            <input type="file" name="attachment" accept="image/*,.pdf" capture="environment" class="form-control">
+            {% if invoice and invoice.attachment %}
+            <div style="margin-top:0.4rem;"><a href="{{ invoice.attachment.url }}" target="_blank" class="btn btn-sm btn-secondary">📎 عرض المرفق الحالي</a></div>
+            {% endif %}
+        </div>
         <div class="actions-bar" style="margin-top: 1.25rem;">
             <button type="submit" class="btn btn-primary">حفظ المسودة</button>
             <a href="{% if invoice %}{% url 'sales:invoice_detail' invoice.pk %}{% else %}{% url 'sales:invoice_list' %}{% endif %}" class="btn btn-secondary">إلغاء</a>
@@ -36,23 +43,78 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ currency_rate_map|json_script:"sales-currency-rate-map" }}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const currencyEl = document.getElementById("id_currency");
-    const dateEl = document.getElementById("id_invoice_date");
     const rateEl = document.getElementById("id_exchange_rate");
-    if (!rateEl) return;
-    let userEditedRate = false;
-    rateEl.addEventListener("input", function () {
-        userEditedRate = true;
-    });
-    function clearStaleRate() {
-        if (!userEditedRate) {
-            rateEl.value = "";
+    let rateMap = {};
+    try {
+        const mapEl = document.getElementById("sales-currency-rate-map");
+        if (mapEl) rateMap = JSON.parse(mapEl.textContent || "{}");
+    } catch (_e) {}
+
+    if (rateEl) {
+        const banner = document.createElement("div");
+        banner.id = "sales-rate-status-banner";
+        banner.style.cssText = "margin-bottom:0.45rem;padding:0.45rem 0.65rem;border-radius:8px;font-size:0.8rem;font-weight:700;";
+        rateEl.parentNode.insertBefore(banner, rateEl);
+
+        function syncExchangeRateLock() {
+            const cid = currencyEl ? String(currencyEl.value || "") : "";
+            const info = rateMap[cid] || null;
+            if (!info) {
+                rateEl.readOnly = false;
+                rateEl.style.background = "";
+                banner.style.display = "none";
+                return;
+            }
+            if (info.rate) {
+                rateEl.value = info.rate;
+                rateEl.readOnly = true;
+                rateEl.style.background = "#f1f5f9";
+            } else {
+                rateEl.readOnly = false;
+                rateEl.style.background = "";
+            }
+            banner.style.display = "block";
+            if (info.is_base) {
+                banner.style.background = "#ecfeff";
+                banner.style.border = "1px solid #67e8f9";
+                banner.style.color = "#0e7490";
+                banner.textContent = "🔒 العملة الأساسية (" + info.code + ") — سعر الصرف مقفل على 1";
+            } else if (!info.rate) {
+                banner.style.background = "#fef2f2";
+                banner.style.border = "1px solid #fca5a5";
+                banner.style.color = "#991b1b";
+                banner.textContent = "⚠️ تحذير: لا يوجد سعر صرف مسجل لعملة " + info.code + " مقابل العملة الأساسية (" + (info.base_code || "") + ") — يُرجى تحديث سعر الصرف.";
+            } else if (!info.is_today) {
+                banner.style.background = "#fffbeb";
+                banner.style.border = "1px solid #f59e0b";
+                banner.style.color = "#92400e";
+                banner.textContent = "⚠️ تحذير: سعر الصرف مقفل على العملة الأساسية (" + (info.base_code || "") + ") ولكن آخر تحديث بتاريخ " + (info.updated_datetime || info.updated_date) + " وليس بتاريخ اليوم!";
+            } else {
+                banner.style.background = "#f0fdf4";
+                banner.style.border = "1px solid #86efac";
+                banner.style.color = "#166534";
+                banner.textContent = "🔒 سعر الصرف مقفل على العملة الأساسية (" + (info.base_code || "") + ") — آخر تحديث اليوم: " + (info.updated_datetime || info.updated_date);
+            }
         }
+
+        if (currencyEl) currencyEl.addEventListener("change", syncExchangeRateLock);
+        syncExchangeRateLock();
     }
-    if (currencyEl) currencyEl.addEventListener("change", clearStaleRate);
-    if (dateEl) dateEl.addEventListener("change", clearStaleRate);
+
+    const payTypeEl = document.getElementById("id_payment_type");
+    const paidAmtEl = document.getElementById("id_paid_amount");
+    function syncPaidField() {
+        if (!payTypeEl || !paidAmtEl) return;
+        const isPaid = payTypeEl.value === "PAID";
+        paidAmtEl.readOnly = isPaid;
+        if (isPaid) paidAmtEl.style.background = "#f1f5f9";
+        else paidAmtEl.style.background = "";
+    }
+    if (payTypeEl) { payTypeEl.addEventListener("change", syncPaidField); syncPaidField(); }
 });
 </script>
 {% endblock %}

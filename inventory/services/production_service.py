@@ -2,7 +2,6 @@ from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.admin.models import CHANGE, LogEntry
-from django.contrib.contenttypes.models import ContentType
 from django.db import IntegrityError
 from django.db.models import Sum
 from django.utils import timezone
@@ -18,7 +17,7 @@ from inventory.models import (
     StockLotStatus,
 )
 from inventory.services.exceptions import InventoryValidationError
-from inventory.services.posting_service import post_receipt_in_tx
+from inventory.services.posting_service import _validate_balance_location, post_receipt_in_tx
 from receiving.models import QualityInspectionItem, ReceivingBatchStatus
 
 DEFAULT_FREEZING_HOURS = 8
@@ -136,7 +135,7 @@ def _validate_freezer_location(location: StorageLocation):
         raise InventoryValidationError("موقع التجميد مطلوب.", field="freezing_location")
     if location.location_type != StorageLocation.LocationType.FREEZER:
         raise InventoryValidationError(
-            "يجب أن يكون موقع التجميد من نوع فريزر (FREEZER) فقط.",
+            "يجب أن يكون موقع التجميد من نوع «فريزر» فقط.",
             field="freezing_location",
         )
     if not location.is_active:
@@ -339,7 +338,7 @@ def add_batch_input(
         if current_batch is None:
             raise InventoryValidationError("دفعة الإنتاج المحددة غير موجودة.")
         if current_batch.status != ProductionBatchStatus.IN_PROGRESS:
-            raise InventoryValidationError("لا يمكن إضافة مدخلات إلا لدفعة إنتاج قيد التنفيذ (IN_PROGRESS).")
+            raise InventoryValidationError("لا يمكن إضافة مدخلات إلا لدفعة إنتاج «قيد التنفيذ».")
         if quality_inspection_item is None:
             raise InventoryValidationError("بند فحص الجودة مطلوب.", field="quality_inspection_item")
         qty = _parse_decimal(quantity_used, "quantity_used", "الكمية المستخدمة")
@@ -413,6 +412,30 @@ def update_batch_input(
             exclude_input_pk=current_input.pk,
         )
 
+        old_sp_id = current_input.quality_inspection_item.fish_species_id
+        issued_old_sp = (
+            StockLot.objects.filter(
+                production_batch=current_input.production_batch,
+                product__fish_size__fish_species_id=old_sp_id,
+            ).aggregate(total=Sum("quantity_produced"))["total"]
+            or Decimal("0.000")
+        )
+        if issued_old_sp > Decimal("0.000"):
+            other_same_sp = (
+                ProductionBatchInput.objects.filter(
+                    production_batch=current_input.production_batch,
+                    quality_inspection_item__fish_species_id=old_sp_id,
+                )
+                .exclude(pk=current_input.pk)
+                .aggregate(total=Sum("quantity_used"))["total"]
+                or Decimal("0.000")
+            )
+            new_same_sp = other_same_sp + (qty if qii.fish_species_id == old_sp_id else Decimal("0.000"))
+            if new_same_sp < issued_old_sp:
+                raise InventoryValidationError(
+                    f"لا يمكن تقليل مدخلات هذا النوع إلى أقل من الكمية التي أُدخلت بالفعل في بالتات للفريزر ({issued_old_sp} كجم)."
+                )
+
         current_input.quality_inspection_item = qii
         current_input.quantity_used = qty
         try:
@@ -428,7 +451,10 @@ def update_batch_input(
 def remove_batch_input(batch_input: ProductionBatchInput) -> None:
     def _tx():
         current_input = (
-            ProductionBatchInput.objects.select_related("production_batch")
+            ProductionBatchInput.objects.select_related(
+                "production_batch",
+                "quality_inspection_item",
+            )
             .filter(pk=batch_input.pk)
             .first()
         )
@@ -436,7 +462,350 @@ def remove_batch_input(batch_input: ProductionBatchInput) -> None:
             raise InventoryValidationError("مدخل دفعة الإنتاج المحدد غير موجود.")
         if current_input.production_batch.status != ProductionBatchStatus.IN_PROGRESS:
             raise InventoryValidationError("لا يمكن حذف مدخلات دفعة إنتاج مكتملة أو ملغاة.")
+        sp_id = current_input.quality_inspection_item.fish_species_id
+        issued_sp = (
+            StockLot.objects.filter(
+                production_batch=current_input.production_batch,
+                product__fish_size__fish_species_id=sp_id,
+            ).aggregate(total=Sum("quantity_produced"))["total"]
+            or Decimal("0.000")
+        )
+        if issued_sp > Decimal("0.000"):
+            remaining_in = (
+                ProductionBatchInput.objects.filter(
+                    production_batch=current_input.production_batch,
+                    quality_inspection_item__fish_species_id=sp_id,
+                )
+                .exclude(pk=current_input.pk)
+                .aggregate(total=Sum("quantity_used"))["total"]
+                or Decimal("0.000")
+            )
+            if remaining_in < issued_sp:
+                raise InventoryValidationError(
+                    f"لا يمكن حذف هذا المدخل لصدور بالتات مخزون بالفعل إلى الفريزر بكمية ({issued_sp} كجم)."
+                )
         current_input.delete()
+
+    return run_in_immediate_tx(_tx)
+
+
+def _summarize_batch_inputs(current: ProductionBatch):
+    inputs = list(
+        current.inputs.select_related(
+            "quality_inspection_item__fish_species",
+            "quality_inspection_item__quality_inspection__receiving_batch",
+        )
+    )
+    if not inputs:
+        raise InventoryValidationError("لا يمكن تنفيذ العملية بدون مدخلات أسماك مسجلة في دفعة الإنتاج.")
+    input_by_species: dict[int, Decimal] = {}
+    species_names: dict[int, str] = {}
+    for inp in inputs:
+        _validate_inspection_item_availability(
+            qii_id=inp.quality_inspection_item_id,
+            requested_qty=Decimal("0.000"),
+        )
+        sp = inp.quality_inspection_item.fish_species
+        input_by_species[sp.pk] = (
+            input_by_species.get(sp.pk, Decimal("0.000")) + inp.quantity_used
+        ).quantize(Decimal("0.001"))
+        species_names[sp.pk] = sp.name_ar
+    total_input = sum((inp.quantity_used for inp in inputs), Decimal("0.000")).quantize(Decimal("0.001"))
+    return inputs, input_by_species, species_names, total_input
+
+
+def _summarize_existing_batch_lots(current: ProductionBatch):
+    existing_lots = list(
+        current.stock_lots.select_related("product__fish_size__fish_species").order_by("pk")
+    )
+    existing_by_species: dict[int, Decimal] = {}
+    existing_total = Decimal("0.000")
+    for lot in existing_lots:
+        sp_id = lot.product.fish_size.fish_species_id
+        existing_by_species[sp_id] = (
+            existing_by_species.get(sp_id, Decimal("0.000")) + lot.quantity_produced
+        ).quantize(Decimal("0.001"))
+        existing_total = (existing_total + lot.quantity_produced).quantize(Decimal("0.001"))
+    return existing_lots, existing_by_species, existing_total
+
+
+def _prepare_lot_specs_in_tx(
+    current: ProductionBatch,
+    *,
+    lot_specs: list[dict],
+    default_produced_at,
+    supplied_species_ids: set[int],
+    performed_by,
+):
+    seen_codes = set()
+    prepared_lots = []
+    output_by_species: dict[int, Decimal] = {}
+    total_output = Decimal("0.000")
+
+    for idx, spec in enumerate(lot_specs, start=1):
+        lot_code = (spec.get("lot_code") or "").strip()
+        if not lot_code:
+            raise InventoryValidationError(f"كود البالتة مطلوب في السطر #{idx}.")
+        if lot_code in seen_codes:
+            raise InventoryValidationError(f"كود البالتة '{lot_code}' مكرر داخل نفس العملية.")
+        seen_codes.add(lot_code)
+
+        if StockLot.objects.filter(lot_code=lot_code).exists():
+            raise InventoryValidationError(f"كود البالتة '{lot_code}' مستخدم بالفعل في بالتة آخر.")
+
+        product_obj = spec.get("product")
+        if product_obj is None:
+            raise InventoryValidationError(f"المنتج مطلوب في السطر #{idx}.")
+        product_pk = getattr(product_obj, "pk", product_obj)
+        product = (
+            Product.objects.select_related("fish_size__fish_species")
+            .filter(pk=product_pk)
+            .first()
+        )
+        if product is None:
+            raise InventoryValidationError(f"المنتج المحدد غير موجود في السطر #{idx}.")
+        if not product.is_active:
+            raise InventoryValidationError(
+                f"المنتج '{product.code}' غير نشط ولا يمكن استخدامه في دفعة الإنتاج."
+            )
+        if product.net_weight_per_box <= Decimal("0.000"):
+            raise InventoryValidationError(
+                f"صافي وزن الصندوق للمنتج '{product.code}' غير صالح."
+            )
+
+        sp_id = product.fish_size.fish_species_id
+        if sp_id not in supplied_species_ids:
+            raise InventoryValidationError(
+                f"نوع السمك للمنتج '{product.code}' غير متوافق مع الأنواع الموردة في مدخلات الدفعة."
+            )
+
+        raw_boxes = spec.get("box_count")
+        raw_total_qty = spec.get("total_quantity")
+        if raw_total_qty not in (None, ""):
+            total_qty_dec = _parse_decimal(raw_total_qty, "total_quantity", f"الكمية الفعلية للبالتة في السطر #{idx}")
+            pkg = calculate_box_packaging(product, total_quantity=total_qty_dec)
+        else:
+            try:
+                box_count = int(raw_boxes)
+            except (TypeError, ValueError) as exc:
+                raise InventoryValidationError(f"عدد الصناديق غير صالح في السطر #{idx}.") from exc
+            pkg = calculate_box_packaging(product, box_count=box_count)
+
+        box_count = pkg["box_count"]
+        quantity_produced = pkg["total_quantity"]
+        boxes_payload = pkg["boxes"]
+        separate_note = pkg["separate_note"]
+        user_note = (spec.get("notes") or "").strip()
+        combined_notes = "\n".join(part for part in [separate_note, user_note] if part) or None
+        if quantity_produced <= Decimal("0.000"):
+            raise InventoryValidationError(f"الكمية المنتجة يجب أن تكون موجبة في السطر #{idx}.")
+
+        produced_at = spec.get("produced_at") or default_produced_at
+        if timezone.is_naive(produced_at):
+            produced_at = timezone.make_aware(produced_at, timezone.get_current_timezone())
+        if produced_at < current.started_at:
+            raise InventoryValidationError(
+                f"تاريخ إنتاج البالتة في السطر #{idx} لا يمكن أن يسبق وقت بدء الدفعة."
+            )
+        freezing_started_at = spec.get("freezing_started_at")
+        freezing_ended_at = spec.get("freezing_ended_at")
+        expected_freezing_ended_at = spec.get("expected_freezing_ended_at")
+        if freezing_started_at is None:
+            raise InventoryValidationError(f"وقت بدء التجميد مطلوب في السطر #{idx}.")
+        if freezing_ended_at is None:
+            raise InventoryValidationError(f"وقت انتهاء التجميد مطلوب في السطر #{idx}.")
+        if timezone.is_naive(freezing_started_at):
+            freezing_started_at = timezone.make_aware(
+                freezing_started_at, timezone.get_current_timezone()
+            )
+        if timezone.is_naive(freezing_ended_at):
+            freezing_ended_at = timezone.make_aware(
+                freezing_ended_at, timezone.get_current_timezone()
+            )
+        if expected_freezing_ended_at is None:
+            expected_freezing_ended_at = (
+                current.expected_freezing_ended_at
+                or (freezing_started_at + timedelta(hours=DEFAULT_FREEZING_HOURS))
+            )
+        elif timezone.is_naive(expected_freezing_ended_at):
+            expected_freezing_ended_at = timezone.make_aware(
+                expected_freezing_ended_at, timezone.get_current_timezone()
+            )
+        default_lot_exp = freezing_started_at + timedelta(hours=DEFAULT_FREEZING_HOURS)
+        if (
+            expected_freezing_ended_at != default_lot_exp
+            and expected_freezing_ended_at != current.expected_freezing_ended_at
+            and not can_user_edit_freezing_schedule(performed_by)
+        ):
+            raise InventoryValidationError(
+                f"ليس لديك صلاحية لتعديل وقت انتهاء التجميد المتوقع في السطر #{idx}."
+            )
+        if freezing_ended_at < freezing_started_at:
+            raise InventoryValidationError(
+                f"وقت انتهاء التجميد لا يمكن أن يسبق وقت بدء التجميد في السطر #{idx}."
+            )
+        expiry_date = spec.get("expiry_date")
+        if expiry_date is not None:
+            produced_date = (
+                timezone.localdate(produced_at)
+                if timezone.is_aware(produced_at)
+                else produced_at.date()
+            )
+            if expiry_date <= produced_date:
+                raise InventoryValidationError(
+                    f"تاريخ الصلاحية يجب أن يكون بعد تاريخ الإنتاج في السطر #{idx}."
+                )
+
+        lot_status = spec.get("status") or StockLotStatus.AVAILABLE
+        if lot_status not in StockLotStatus.values:
+            raise InventoryValidationError(f"حالة البالتة غير صالحة في السطر #{idx}.")
+
+        raw_storage_loc = spec.get("storage_location")
+        if raw_storage_loc not in (None, ""):
+            if isinstance(raw_storage_loc, StorageLocation):
+                target_storage_loc = StorageLocation.objects.filter(pk=raw_storage_loc.pk).first()
+            else:
+                target_storage_loc = StorageLocation.objects.filter(pk=raw_storage_loc).first()
+            if target_storage_loc is None:
+                raise InventoryValidationError(
+                    f"مكان التخزين المحدد غير موجود في السطر #{idx}.",
+                    field="storage_location",
+                )
+            _validate_balance_location(target_storage_loc, "storage_location", require_active=True)
+        else:
+            target_storage_loc = current.freezing_location
+
+        output_by_species[sp_id] = (
+            output_by_species.get(sp_id, Decimal("0.000")) + quantity_produced
+        ).quantize(Decimal("0.001"))
+        total_output = (total_output + quantity_produced).quantize(Decimal("0.001"))
+        prepared_lots.append(
+            {
+                "lot_code": lot_code,
+                "product": product,
+                "storage_location": target_storage_loc,
+                "quantity_produced": quantity_produced,
+                "box_count": box_count,
+                "boxes_payload": boxes_payload,
+                "notes": combined_notes,
+                "freezing_started_at": freezing_started_at,
+                "expected_freezing_ended_at": expected_freezing_ended_at,
+                "freezing_ended_at": freezing_ended_at,
+                "produced_at": produced_at,
+                "expiry_date": expiry_date,
+                "status": lot_status,
+            }
+        )
+    return prepared_lots, output_by_species, total_output
+
+
+def _persist_prepared_lots_in_tx(current: ProductionBatch, *, prepared_lots: list[dict], performed_by) -> list[StockLot]:
+    created_lots = []
+    for item in prepared_lots:
+        lot = StockLot(
+            lot_code=item["lot_code"],
+            production_batch=current,
+            product=item["product"],
+            quantity_produced=item["quantity_produced"],
+            box_count=item["box_count"],
+            freezing_started_at=item["freezing_started_at"],
+            expected_freezing_ended_at=item["expected_freezing_ended_at"],
+            freezing_ended_at=item["freezing_ended_at"],
+            produced_at=item["produced_at"],
+            expiry_date=item["expiry_date"],
+            status=item["status"],
+            notes=item["notes"],
+            created_by=performed_by,
+        )
+        lot.full_clean()
+        lot.save()
+        for box_row in item["boxes_payload"]:
+            box = StockLotBox(
+                stock_lot=lot,
+                box_number=box_row["box_number"],
+                weight_kg=box_row["weight_kg"],
+                is_separate=box_row["is_separate"],
+                notes=box_row["notes"],
+            )
+            box.full_clean()
+            box.save()
+        post_receipt_in_tx(
+            stock_lot=lot,
+            to_location=item["storage_location"],
+            quantity=lot.quantity_produced,
+            performed_by=performed_by,
+            occurred_at=lot.produced_at,
+            notes=f"إنتاج دفعة {current.batch_code}",
+        )
+        created_lots.append(lot)
+    return created_lots
+
+
+def issue_partial_production_lots(
+    batch: ProductionBatch,
+    *,
+    lot_specs: list[dict],
+    performed_by,
+) -> tuple[ProductionBatch, list[StockLot]]:
+    """
+    Create and post one or more StockLots directly into the Freezer while keeping
+    the parent ProductionBatch IN_PROGRESS for remaining outputs.
+    """
+    def _tx():
+        if performed_by is None or getattr(performed_by, "pk", None) is None:
+            raise InventoryValidationError("المستخدم المنفّذ لإدخال البالتة مطلوب.")
+        current = (
+            ProductionBatch.objects.select_related("freezing_location")
+            .filter(pk=batch.pk)
+            .first()
+        )
+        if current is None:
+            raise InventoryValidationError("دفعة الإنتاج المحددة غير موجودة.")
+        if current.status != ProductionBatchStatus.IN_PROGRESS:
+            raise InventoryValidationError("لا يمكن إدخال بالتات جزئية إلا لدفعة إنتاج «قيد التنفيذ».")
+        _validate_freezer_location(current.freezing_location)
+
+        if not lot_specs:
+            raise InventoryValidationError("يجب تحديد بالتة مخزون واحد على الأقل لإدخاله إلى الفريزر.")
+
+        _, input_by_species, species_names, total_input = _summarize_batch_inputs(current)
+        _, existing_by_species, existing_total = _summarize_existing_batch_lots(current)
+
+        now_dt = timezone.now()
+        if now_dt < current.started_at:
+            now_dt = current.started_at
+        prepared_lots, new_out_by_species, new_total_out = _prepare_lot_specs_in_tx(
+            current,
+            lot_specs=lot_specs,
+            default_produced_at=now_dt,
+            supplied_species_ids=set(input_by_species.keys()),
+            performed_by=performed_by,
+        )
+
+        for sp_id, new_out in new_out_by_species.items():
+            sp_in = input_by_species.get(sp_id, Decimal("0.000"))
+            sp_prev = existing_by_species.get(sp_id, Decimal("0.000"))
+            if (sp_prev + new_out).quantize(Decimal("0.001")) > sp_in:
+                rem_sp = max(sp_in - sp_prev, Decimal("0.000"))
+                raise InventoryValidationError(
+                    f"الكمية المطلوبة لنوع ({species_names.get(sp_id, sp_id)}: {new_out} كجم) "
+                    f"تتجاوز المتبقي المتاح من مدخلات الدفعة ({rem_sp} كجم)."
+                )
+
+        if (existing_total + new_total_out).quantize(Decimal("0.001")) > total_input:
+            raise InventoryValidationError(
+                f"إجمالي البالتات الصادرة ({existing_total + new_total_out} كجم) يتجاوز إجمالي مدخلات الدفعة ({total_input} كجم)."
+            )
+
+        try:
+            created_lots = _persist_prepared_lots_in_tx(
+                current, prepared_lots=prepared_lots, performed_by=performed_by
+            )
+        except IntegrityError as exc:
+            raise InventoryValidationError(
+                "تعذر إدخال البالتة إلى الفريزر بسبب تعارض مع قيود قاعدة البيانات."
+            ) from exc
+        return current, created_lots
 
     return run_in_immediate_tx(_tx)
 
@@ -450,8 +819,9 @@ def complete_production_batch(
     performed_by,
 ) -> tuple[ProductionBatch, list[StockLot]]:
     """
-    Atomically validate the entire production batch, generate StockLots, post RECEIPT
-    movements + balances into the freezing location, and transition batch to COMPLETED.
+    Atomically validate the production batch, generate any remaining StockLots, post
+    RECEIPT movements + balances into the freezing location, and transition batch to COMPLETED.
+    Supports completing batches that already had partial StockLots entered earlier.
     """
     def _tx():
         if performed_by is None or getattr(performed_by, "pk", None) is None:
@@ -464,7 +834,7 @@ def complete_production_batch(
         if current is None:
             raise InventoryValidationError("دفعة الإنتاج المحددة غير موجودة.")
         if current.status != ProductionBatchStatus.IN_PROGRESS:
-            raise InventoryValidationError("لا يمكن إتمام إلا دفعة إنتاج قيد التنفيذ (IN_PROGRESS).")
+            raise InventoryValidationError("لا يمكن إتمام إلا دفعة إنتاج «قيد التنفيذ».")
         _validate_freezer_location(current.freezing_location)
 
         if ended_at is None:
@@ -477,235 +847,46 @@ def complete_production_batch(
 
         waste_dec = _parse_decimal(waste_quantity, "waste_quantity", "كمية الهالك", allow_zero=True)
 
-        inputs = list(
-            current.inputs.select_related(
-                "quality_inspection_item__fish_species",
-                "quality_inspection_item__quality_inspection__receiving_batch",
+        _, input_by_species, species_names, total_input = _summarize_batch_inputs(current)
+        existing_lots, existing_by_species, existing_total = _summarize_existing_batch_lots(current)
+
+        if not lot_specs and not existing_lots:
+            raise InventoryValidationError("يجب إضافة بالتة مخزون واحد على الأقل عند إتمام دفعة الإنتاج.")
+
+        if lot_specs:
+            prepared_lots, new_out_by_species, new_total_out = _prepare_lot_specs_in_tx(
+                current,
+                lot_specs=lot_specs,
+                default_produced_at=ended_at,
+                supplied_species_ids=set(input_by_species.keys()),
+                performed_by=performed_by,
             )
-        )
-        if not inputs:
-            raise InventoryValidationError("لا يمكن إتمام دفعة إنتاج بدون مدخلات أسماك مسجلة.")
-        input_by_species: dict[int, Decimal] = {}
-        species_names: dict[int, str] = {}
-        for inp in inputs:
-            _validate_inspection_item_availability(
-                qii_id=inp.quality_inspection_item_id,
-                requested_qty=Decimal("0.000"),
-            )
-            sp = inp.quality_inspection_item.fish_species
-            input_by_species[sp.pk] = (
-                input_by_species.get(sp.pk, Decimal("0.000")) + inp.quantity_used
-            ).quantize(Decimal("0.001"))
-            species_names[sp.pk] = sp.name_ar
+        else:
+            prepared_lots, new_out_by_species, new_total_out = [], {}, Decimal("0.000")
 
-        total_input = sum((inp.quantity_used for inp in inputs), Decimal("0.000")).quantize(Decimal("0.001"))
-        supplied_species_ids = set(input_by_species.keys())
-
-        if not lot_specs:
-            raise InventoryValidationError("يجب إضافة لوط مخزون واحد على الأقل عند إتمام دفعة الإنتاج.")
-
-        seen_codes = set()
-        prepared_lots = []
-        output_by_species: dict[int, Decimal] = {}
-        total_output = Decimal("0.000")
-
-        for idx, spec in enumerate(lot_specs, start=1):
-            lot_code = (spec.get("lot_code") or "").strip()
-            if not lot_code:
-                raise InventoryValidationError(f"كود اللوط مطلوب في السطر #{idx}.")
-            if lot_code in seen_codes:
-                raise InventoryValidationError(f"كود اللوط '{lot_code}' مكرر داخل نفس العملية.")
-            seen_codes.add(lot_code)
-
-            if StockLot.objects.filter(lot_code=lot_code).exists():
-                raise InventoryValidationError(f"كود اللوط '{lot_code}' مستخدم بالفعل في لوط آخر.")
-
-            product_obj = spec.get("product")
-            if product_obj is None:
-                raise InventoryValidationError(f"المنتج مطلوب في السطر #{idx}.")
-            product_pk = getattr(product_obj, "pk", product_obj)
-            product = (
-                Product.objects.select_related("fish_size__fish_species")
-                .filter(pk=product_pk)
-                .first()
-            )
-            if product is None:
-                raise InventoryValidationError(f"المنتج المحدد غير موجود في السطر #{idx}.")
-            if not product.is_active:
-                raise InventoryValidationError(
-                    f"المنتج '{product.code}' غير نشط ولا يمكن استخدامه في إتمام دفعة الإنتاج."
-                )
-            if product.net_weight_per_box <= Decimal("0.000"):
-                raise InventoryValidationError(
-                    f"صافي وزن الصندوق للمنتج '{product.code}' غير صالح."
-                )
-
-            sp_id = product.fish_size.fish_species_id
-            if sp_id not in supplied_species_ids:
-                raise InventoryValidationError(
-                    f"نوع السمك للمنتج '{product.code}' غير متوافق مع الأنواع الموردة في مدخلات الدفعة."
-                )
-
-            raw_boxes = spec.get("box_count")
-            raw_total_qty = spec.get("total_quantity")
-            if raw_total_qty not in (None, ""):
-                total_qty_dec = _parse_decimal(raw_total_qty, "total_quantity", f"الكمية الفعلية للوط في السطر #{idx}")
-                pkg = calculate_box_packaging(product, total_quantity=total_qty_dec)
-            else:
-                try:
-                    box_count = int(raw_boxes)
-                except (TypeError, ValueError) as exc:
-                    raise InventoryValidationError(f"عدد الصناديق غير صالح في السطر #{idx}.") from exc
-                pkg = calculate_box_packaging(product, box_count=box_count)
-
-            box_count = pkg["box_count"]
-            quantity_produced = pkg["total_quantity"]
-            boxes_payload = pkg["boxes"]
-            separate_note = pkg["separate_note"]
-            user_note = (spec.get("notes") or "").strip()
-            combined_notes = "\n".join(part for part in [separate_note, user_note] if part) or None
-            if quantity_produced <= Decimal("0.000"):
-                raise InventoryValidationError(f"الكمية المنتجة يجب أن تكون موجبة في السطر #{idx}.")
-
-            produced_at = spec.get("produced_at") or ended_at
-            if timezone.is_naive(produced_at):
-                produced_at = timezone.make_aware(produced_at, timezone.get_current_timezone())
-            if produced_at < current.started_at:
-                raise InventoryValidationError(
-                    f"تاريخ إنتاج اللوط في السطر #{idx} لا يمكن أن يسبق وقت بدء الدفعة."
-                )
-            freezing_started_at = spec.get("freezing_started_at")
-            freezing_ended_at = spec.get("freezing_ended_at")
-            expected_freezing_ended_at = spec.get("expected_freezing_ended_at")
-            if freezing_started_at is None:
-                raise InventoryValidationError(
-                    f"وقت بدء التجميد مطلوب في السطر #{idx}."
-                )
-            if freezing_ended_at is None:
-                raise InventoryValidationError(
-                    f"وقت انتهاء التجميد مطلوب في السطر #{idx}."
-                )
-            if timezone.is_naive(freezing_started_at):
-                freezing_started_at = timezone.make_aware(
-                    freezing_started_at, timezone.get_current_timezone()
-                )
-            if timezone.is_naive(freezing_ended_at):
-                freezing_ended_at = timezone.make_aware(
-                    freezing_ended_at, timezone.get_current_timezone()
-                )
-            if expected_freezing_ended_at is None:
-                expected_freezing_ended_at = (
-                    current.expected_freezing_ended_at
-                    or (freezing_started_at + timedelta(hours=DEFAULT_FREEZING_HOURS))
-                )
-            elif timezone.is_naive(expected_freezing_ended_at):
-                expected_freezing_ended_at = timezone.make_aware(
-                    expected_freezing_ended_at, timezone.get_current_timezone()
-                )
-            default_lot_exp = freezing_started_at + timedelta(hours=DEFAULT_FREEZING_HOURS)
-            if (
-                expected_freezing_ended_at != default_lot_exp
-                and expected_freezing_ended_at != current.expected_freezing_ended_at
-                and not can_user_edit_freezing_schedule(performed_by)
-            ):
-                raise InventoryValidationError(
-                    f"ليس لديك صلاحية لتعديل وقت انتهاء التجميد المتوقع في السطر #{idx}."
-                )
-            if freezing_ended_at < freezing_started_at:
-                raise InventoryValidationError(
-                    f"وقت انتهاء التجميد لا يمكن أن يسبق وقت بدء التجميد في السطر #{idx}."
-                )
-            expiry_date = spec.get("expiry_date")
-            if expiry_date is not None:
-                produced_date = (
-                    timezone.localdate(produced_at)
-                    if timezone.is_aware(produced_at)
-                    else produced_at.date()
-                )
-                if expiry_date <= produced_date:
-                    raise InventoryValidationError(
-                        f"تاريخ الصلاحية يجب أن يكون بعد تاريخ الإنتاج في السطر #{idx}."
-                    )
-
-            lot_status = spec.get("status") or StockLotStatus.AVAILABLE
-            if lot_status not in StockLotStatus.values:
-                raise InventoryValidationError(f"حالة اللوط غير صالحة في السطر #{idx}.")
-
-            output_by_species[sp_id] = (
-                output_by_species.get(sp_id, Decimal("0.000")) + quantity_produced
-            ).quantize(Decimal("0.001"))
-            total_output = (total_output + quantity_produced).quantize(Decimal("0.001"))
-            prepared_lots.append(
-                {
-                    "lot_code": lot_code,
-                    "product": product,
-                    "quantity_produced": quantity_produced,
-                    "box_count": box_count,
-                    "boxes_payload": boxes_payload,
-                    "notes": combined_notes,
-                    "freezing_started_at": freezing_started_at,
-                    "expected_freezing_ended_at": expected_freezing_ended_at,
-                    "freezing_ended_at": freezing_ended_at,
-                    "produced_at": produced_at,
-                    "expiry_date": expiry_date,
-                    "status": lot_status,
-                }
-            )
-
-        for sp_id, sp_out in output_by_species.items():
+        for sp_id in set(existing_by_species.keys()) | set(new_out_by_species.keys()):
             sp_in = input_by_species.get(sp_id, Decimal("0.000"))
-            if sp_out > sp_in:
+            sp_total_out = (
+                existing_by_species.get(sp_id, Decimal("0.000"))
+                + new_out_by_species.get(sp_id, Decimal("0.000"))
+            ).quantize(Decimal("0.001"))
+            if sp_total_out > sp_in:
                 raise InventoryValidationError(
-                    f"إجمالي المخرجات لنوع السمك ({species_names.get(sp_id, sp_id)}: {sp_out} كجم) "
+                    f"إجمالي المخرجات لنوع السمك ({species_names.get(sp_id, sp_id)}: {sp_total_out} كجم) "
                     f"يتجاوز الكمية المدخلة منه في الدفعة ({sp_in} كجم)."
                 )
 
-        if total_input != (total_output + waste_dec).quantize(Decimal("0.001")):
+        combined_output = (existing_total + new_total_out).quantize(Decimal("0.001"))
+        if total_input != (combined_output + waste_dec).quantize(Decimal("0.001")):
             raise InventoryValidationError(
                 f"اختلال توازن الكتلة: إجمالي المدخلات ({total_input} كجم) لا يساوي "
-                f"إجمالي المخرجات ({total_output} كجم) + الهالك ({waste_dec} كجم) = {total_output + waste_dec} كجم."
+                f"إجمالي البالتات ({combined_output} كجم؛ سابق {existing_total} + جديد {new_total_out}) + الهالك ({waste_dec} كجم) = {combined_output + waste_dec} كجم."
             )
 
-        created_lots = []
         try:
-            for item in prepared_lots:
-                lot = StockLot(
-                    lot_code=item["lot_code"],
-                    production_batch=current,
-                    product=item["product"],
-                    quantity_produced=item["quantity_produced"],
-                    box_count=item["box_count"],
-                    freezing_started_at=item["freezing_started_at"],
-                    expected_freezing_ended_at=item["expected_freezing_ended_at"],
-                    freezing_ended_at=item["freezing_ended_at"],
-                    produced_at=item["produced_at"],
-                    expiry_date=item["expiry_date"],
-                    status=item["status"],
-                    notes=item["notes"],
-                    created_by=performed_by,
-                )
-                lot.full_clean()
-                lot.save()
-                for box_row in item["boxes_payload"]:
-                    box = StockLotBox(
-                        stock_lot=lot,
-                        box_number=box_row["box_number"],
-                        weight_kg=box_row["weight_kg"],
-                        is_separate=box_row["is_separate"],
-                        notes=box_row["notes"],
-                    )
-                    box.full_clean()
-                    box.save()
-                post_receipt_in_tx(
-                    stock_lot=lot,
-                    to_location=current.freezing_location,
-                    quantity=lot.quantity_produced,
-                    performed_by=performed_by,
-                    occurred_at=lot.produced_at,
-                    notes=f"إنتاج دفعة {current.batch_code}",
-                )
-                created_lots.append(lot)
-
+            created_lots = _persist_prepared_lots_in_tx(
+                current, prepared_lots=prepared_lots, performed_by=performed_by
+            )
             current.status = ProductionBatchStatus.COMPLETED
             current.ended_at = ended_at
             current.waste_quantity = waste_dec
@@ -724,9 +905,9 @@ def cancel_production_batch(batch: ProductionBatch, *, notes: str | None = None)
     def _tx():
         current = ProductionBatch.objects.get(pk=batch.pk)
         if current.status != ProductionBatchStatus.IN_PROGRESS:
-            raise InventoryValidationError("لا يمكن إلغاء إلا دفعة إنتاج قيد التنفيذ (IN_PROGRESS).")
+            raise InventoryValidationError("لا يمكن إلغاء إلا دفعة إنتاج «قيد التنفيذ».")
         if current.stock_lots.exists():
-            raise InventoryValidationError("لا يمكن إلغاء دفعة إنتاج تحتوي على لوطات مخزون صادرة.")
+            raise InventoryValidationError("لا يمكن إلغاء دفعة إنتاج تحتوي على بالتات مخزون صادرة.")
 
         current.status = ProductionBatchStatus.CANCELLED
         extra_note = (notes or "").strip()
@@ -753,14 +934,14 @@ def set_stock_lot_status(
     def _tx():
         current = StockLot.objects.get(pk=stock_lot.pk)
         if status not in StockLotStatus.values:
-            raise InventoryValidationError("حالة لوط المخزون المحددة غير صالحة.", field="status")
+            raise InventoryValidationError("حالة بالتة المخزون المحددة غير صالحة.", field="status")
         if performed_by is None or getattr(performed_by, "pk", None) is None:
-            raise InventoryValidationError("المستخدم المنفّذ لتغيير حالة اللوط مطلوب.")
+            raise InventoryValidationError("المستخدم المنفّذ لتغيير حالة البالتة مطلوب.")
         normalized_reason = (reason or "").strip()
         if not normalized_reason:
-            raise InventoryValidationError("سبب تغيير حالة اللوط مطلوب.", field="reason")
+            raise InventoryValidationError("سبب تغيير حالة البالتة مطلوب.", field="reason")
         if status == current.status:
-            raise InventoryValidationError("الحالة المختارة مطابقة للحالة الحالية للوط.", field="status")
+            raise InventoryValidationError("الحالة المختارة مطابقة للحالة الحالية للبالتة.", field="status")
 
         old_label = current.get_status_display()
         current.status = status

@@ -1,6 +1,8 @@
+from decimal import Decimal, InvalidOperation
+
 from django.contrib import messages
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
@@ -21,6 +23,7 @@ from catalog.forms import (
     FishSizeForm,
     FishSpeciesForm,
     ProductForm,
+    ProductPriceEntryForm,
     SizeForm,
     StorageLocationForm,
     UnitOfMeasureForm,
@@ -32,6 +35,8 @@ from catalog.models import (
     FishSize,
     FishSpecies,
     Product,
+    ProductPurchasePriceHistory,
+    ProductSellingPriceHistory,
     Size,
     StorageLocation,
     UnitOfMeasure,
@@ -54,6 +59,8 @@ from catalog.services import (
     delete_storage_location,
     delete_unit,
     product_has_stock_lots,
+    record_product_purchase_price,
+    record_product_selling_price,
     set_grade_active,
     set_product_active,
     set_species_active,
@@ -292,6 +299,25 @@ class ExchangeRateCreateView(CatalogServiceCreateMixin, CreateView):
     service_create = staticmethod(create_exchange_rate)
     success_message = "تم تسجيل سعر الصرف التاريخي بنجاح."
     success_url = reverse_lazy("catalog:exchange_rate_list")
+
+
+@manager_required
+@require_POST
+def exchange_rate_sync_now_view(request):
+    from catalog.services.exchange_rates import ExchangeRateSyncError, sync_exchange_rates
+
+    try:
+        res = sync_exchange_rates()
+    except ExchangeRateSyncError as exc:
+        messages.error(request, f"تعذر تحديث أسعار الصرف: {exc}")
+    else:
+        messages.success(
+            request,
+            f"تمت مزامنة أسعار الصرف بنجاح — أُضيف {res.created} سعر جديد | موجود مسبقاً: {res.skipped}.",
+        )
+        for w in res.warnings:
+            messages.warning(request, w)
+    return redirect("catalog:exchange_rate_list")
 
 
 # ---------------------------------------------------------------------------
@@ -692,6 +718,12 @@ class ProductDetailView(ManagerRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["has_stock_lots"] = product_has_stock_lots(self.object)
+        context["selling_history"] = list(
+            self.object.selling_price_history.select_related("recorded_by").order_by("-recorded_at", "-id")[:15]
+        )
+        context["purchase_history"] = list(
+            self.object.purchase_price_history.select_related("recorded_by").order_by("-recorded_at", "-id")[:15]
+        )
         return context
 
 
@@ -703,6 +735,15 @@ class ProductCreateView(CatalogServiceCreateMixin, CreateView):
     success_message = "تمت إضافة المنتج بنجاح."
     success_url = reverse_lazy("catalog:product_list")
 
+    def form_valid(self, form):
+        try:
+            self.object = self.service_create(**form.cleaned_data, recorded_by=self.request.user)
+        except CatalogValidationError as exc:
+            form.add_error(exc.field, exc.message)
+            return self.form_invalid(form)
+        messages.success(self.request, self.success_message)
+        return redirect(self.get_success_url())
+
 
 class ProductUpdateView(CatalogServiceUpdateMixin, UpdateView):
     model = Product
@@ -711,6 +752,15 @@ class ProductUpdateView(CatalogServiceUpdateMixin, UpdateView):
     service_update = staticmethod(update_product)
     success_message = "تم تحديث بيانات المنتج بنجاح."
 
+    def form_valid(self, form):
+        try:
+            self.object = self.service_update(self.object, **form.cleaned_data, recorded_by=self.request.user)
+        except CatalogValidationError as exc:
+            form.add_error(exc.field, exc.message)
+            return self.form_invalid(form)
+        messages.success(self.request, self.success_message)
+        return redirect(self.get_success_url())
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["has_stock_lots"] = product_has_stock_lots(self.object)
@@ -718,6 +768,114 @@ class ProductUpdateView(CatalogServiceUpdateMixin, UpdateView):
 
     def get_success_url(self):
         return reverse("catalog:product_detail", kwargs={"pk": self.object.pk})
+
+
+@manager_required
+def product_price_list_view(request):
+    if request.method == "POST":
+        entry_form = ProductPriceEntryForm(request.POST)
+        if entry_form.is_valid():
+            cd = entry_form.cleaned_data
+            try:
+                if cd["price_type"] == "SELLING":
+                    record_product_selling_price(
+                        cd["product"],
+                        cd["price"],
+                        recorded_by=request.user,
+                        notes=cd.get("notes"),
+                    )
+                    messages.success(request, f"تم تسجيل سعر البيع الجديد ({cd['price']}) للمنتج {cd['product'].code}.")
+                else:
+                    record_product_purchase_price(
+                        cd["product"],
+                        cd["price"],
+                        recorded_by=request.user,
+                        notes=cd.get("notes"),
+                    )
+                    messages.success(request, f"تم تسجيل سعر الشراء الجديد ({cd['price']}) للمنتج {cd['product'].code}.")
+                return redirect("catalog:product_price_list")
+            except CatalogValidationError as exc:
+                entry_form.add_error(exc.field, exc.message)
+    else:
+        initial = {}
+        if (request.GET.get("product") or "").isdigit():
+            initial["product"] = int(request.GET["product"])
+        entry_form = ProductPriceEntryForm(initial=initial)
+
+    q = (request.GET.get("q") or "").strip()
+    price_type = (request.GET.get("price_type") or "all").strip()
+    selected_product = (request.GET.get("product") or "").strip()
+    date_from_raw = (request.GET.get("date_from") or "").strip()
+    date_to_raw = (request.GET.get("date_to") or "").strip()
+    min_price_raw = (request.GET.get("min_price") or "").strip()
+    max_price_raw = (request.GET.get("max_price") or "").strip()
+
+    def _apply_filters(qs):
+        qs = qs.select_related(
+            "product__fish_size__fish_species",
+            "product__fish_size__size",
+            "product__fish_grade",
+            "recorded_by",
+        )
+        if q:
+            qs = qs.filter(
+                Q(product__code__icontains=q)
+                | Q(product__fish_size__fish_species__name_ar__icontains=q)
+                | Q(product__fish_size__size__name_ar__icontains=q)
+                | Q(product__fish_grade__name_ar__icontains=q)
+                | Q(notes__icontains=q)
+            )
+        if selected_product.isdigit():
+            qs = qs.filter(product_id=int(selected_product))
+        df = parse_date(date_from_raw) if date_from_raw else None
+        dt = parse_date(date_to_raw) if date_to_raw else None
+        if df:
+            qs = qs.filter(recorded_at__date__gte=df)
+        if dt:
+            qs = qs.filter(recorded_at__date__lte=dt)
+        if min_price_raw:
+            try:
+                qs = qs.filter(price__gte=Decimal(min_price_raw))
+            except (InvalidOperation, ValueError):
+                pass
+        if max_price_raw:
+            try:
+                qs = qs.filter(price__lte=Decimal(max_price_raw))
+            except (InvalidOperation, ValueError):
+                pass
+        return qs.order_by("-recorded_at", "-id")
+
+    selling_rows = (
+        list(_apply_filters(ProductSellingPriceHistory.objects.all())[:100])
+        if price_type in ("all", "selling")
+        else []
+    )
+    purchase_rows = (
+        list(_apply_filters(ProductPurchasePriceHistory.objects.all())[:100])
+        if price_type in ("all", "purchase")
+        else []
+    )
+
+    products_options = list(
+        Product.objects.select_related("fish_size__fish_species", "fish_size__size", "fish_grade").order_by("code")
+    )
+    return render(
+        request,
+        "catalog/product_price_list.html",
+        {
+            "entry_form": entry_form,
+            "selling_rows": selling_rows,
+            "purchase_rows": purchase_rows,
+            "products_options": products_options,
+            "q": q,
+            "price_type": price_type,
+            "selected_product": selected_product,
+            "date_from": date_from_raw,
+            "date_to": date_to_raw,
+            "min_price": min_price_raw,
+            "max_price": max_price_raw,
+        },
+    )
 
 
 @manager_required

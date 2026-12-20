@@ -1,0 +1,12 @@
+.git
+.gitignore
+.idea
+__pycache__
+*.py[cod]
+*.sqlite3
+*.sqlite3.bak
+*.sqlite3.pre_appuser
+catalog_backup.json
+.env
+frontend_reference
+staticfiles

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}لوط المخزون: {{ lot.lot_code }} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}بالتة المخزون: {{ lot.lot_code }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
     <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
     <span class="sep">/</span>
-    <a href="{% url 'inventory:lot_list' %}">لوطات المخزون</a>
+    <a href="{% url 'inventory:lot_list' %}">بالتات المخزون</a>
     <span class="sep">/</span>
     <span class="current mono">{{ lot.lot_code }}</span>
 </nav>
@@ -14,7 +14,7 @@
 {% block content %}
 <div class="page-header">
     <div>
-        <h1 class="page-title">لوط المخزون: <span class="mono">{{ lot.lot_code }}</span></h1>
+        <h1 class="page-title">بالتة المخزون: <span class="mono">{{ lot.lot_code }}</span></h1>
         <p class="page-subtitle">المنتج <span class="mono">{{ lot.product.code }}</span> &mdash; {{ lot.product.fish_size.fish_species.name_ar }} | <a href="{% url 'inventory:batch_detail' lot.production_batch.pk %}" class="mono">{{ lot.production_batch.batch_code }}</a></p>
     </div>
     <div class="actions-bar">
@@ -26,18 +26,18 @@
 {% if lot.status == 'QUARANTINE' %}
 <div class="next-step-banner" style="border-color: var(--warning-border); border-right-color: var(--warning); background: linear-gradient(135deg, #FEF5E6 0%, #FFFFFF 100%);">
     <div>
-        <h2 class="next-step-title">هذا اللوط حالياً في «الحجر الصحي»</h2>
+        <h2 class="next-step-title">هذا البالتة حالياً في «الحجر الصحي»</h2>
         <p class="next-step-desc">يمكن نقله بين المواقع أو مراجعته، ولكنه لا يدخل ضمن أرصدة المبيعات المتاحة للصرف حتى تُحوّل حالته إلى «متاح».</p>
     </div>
 </div>
 {% elif lot.status == 'BLOCKED' %}
 <div class="alert alert-error">
-    <div class="alert-body">هذا اللوط محظور حالياً ولا يمكن صرفه للمبيعات حتى المراجعة الإدارية.</div>
+    <div class="alert-body">هذا البالتة محظور حالياً ولا يمكن صرفه للمبيعات حتى المراجعة الإدارية.</div>
 </div>
 {% elif lot.status == 'AVAILABLE' %}
 <div class="next-step-banner anim-check">
     <div>
-        <h2 class="next-step-title">اللوط بحالة «متاح» وموثّق التجميد</h2>
+        <h2 class="next-step-title">البالتة بحالة «متاح» وموثّق التجميد</h2>
         <p class="next-step-desc">يمكنك نقله من الفريزر إلى غرفة التبريد أو صرفه مباشرة عبر فواتير المبيعات المعتمدة.</p>
     </div>
     <div class="actions-bar">
@@ -49,7 +49,7 @@
 
 <div class="card">
     <div class="card-header">
-        <h2 class="card-title">بيانات اللوط والتجميد</h2>
+        <h2 class="card-title">بيانات البالتة والتجميد</h2>
         {% if lot.status == 'AVAILABLE' %}
             <span class="badge badge-success">{{ lot.get_status_display }}</span>
         {% elif lot.status == 'QUARANTINE' %}
@@ -60,7 +60,7 @@
     </div>
     <div class="detail-list">
         <div class="detail-item">
-            <div class="detail-label">كود اللوط</div>
+            <div class="detail-label">كود البالتة</div>
             <div class="detail-value mono">{{ lot.lot_code }}</div>
         </div>
         <div class="detail-item">
@@ -100,7 +100,7 @@
             <div class="detail-value" dir="ltr">{% if lot.expiry_date %}{{ lot.expiry_date|date:"Y-m-d" }}{% else %}—{% endif %}</div>
         </div>
         <div class="detail-item" style="grid-column: 1 / -1;">
-            <div class="detail-label">ملاحظات التعبئة واللوط</div>
+            <div class="detail-label">ملاحظات التعبئة والبالتة</div>
             <div class="detail-value">{{ lot.notes|default:"—" }}</div>
         </div>
     </div>
@@ -142,10 +142,10 @@
 
 <div class="card">
     <div class="card-header">
-        <h2 class="card-title">تغيير حالة اللوط</h2>
+        <h2 class="card-title">تغيير حالة البالتة</h2>
     </div>
     <p class="help-text" style="margin: 0 0 0.85rem;">
-        تُصرف المبيعات فقط من اللوطات بحالة <strong>متاح</strong>. تغيير الحالة لا يعدّل الأرصدة الفعلية بالمخزون.
+        تُصرف المبيعات فقط من البالتات بحالة <strong>متاح</strong>. تغيير الحالة لا يعدّل الأرصدة الفعلية بالمخزون.
     </p>
     <form method="post" action="{% url 'inventory:lot_change_status' lot.pk %}" novalidate>
         {% csrf_token %}
@@ -160,7 +160,7 @@
             </div>
         </div>
         <div class="actions-bar" style="margin-top: 0.85rem;">
-            <button type="submit" class="btn btn-primary">تحديث حالة اللوط</button>
+            <button type="submit" class="btn btn-primary">تحديث حالة البالتة</button>
         </div>
     </form>
 </div>
@@ -230,13 +230,13 @@
         </tbody>
     </table>
     {% else %}
-    <div class="empty-state">لا توجد أرصدة مسجلة لهذا اللوط.</div>
+    <div class="empty-state">لا توجد أرصدة مسجلة لهذا البالتة.</div>
     {% endif %}
 </div>
 
 <div class="card table-wrap">
     <div class="card-header">
-        <h2 class="card-title">سجل حركات اللوط</h2>
+        <h2 class="card-title">سجل حركات البالتة</h2>
     </div>
     {% if movements %}
     <table class="data-table">
@@ -264,13 +264,13 @@
         </tbody>
     </table>
     {% else %}
-    <div class="empty-state">لا توجد حركات مسجلة لهذا اللوط.</div>
+    <div class="empty-state">لا توجد حركات مسجلة لهذا البالتة.</div>
     {% endif %}
 </div>
 
 <div class="card table-wrap">
     <div class="card-header">
-        <h2 class="card-title">سجل تغييرات حالة اللوط</h2>
+        <h2 class="card-title">سجل تغييرات حالة البالتة</h2>
     </div>
     {% if status_history %}
     <table class="data-table">
@@ -292,7 +292,7 @@
         </tbody>
     </table>
     {% else %}
-    <div class="empty-state">لم يُسجّل أي تغيير على حالة هذا اللوط بعد.</div>
+    <div class="empty-state">لم يُسجّل أي تغيير على حالة هذا البالتة بعد.</div>
     {% endif %}
 </div>
 {% endblock %}

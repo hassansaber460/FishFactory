@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}دفعة الإنتاج: {{ batch.batch_code }} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}دفعة الإنتاج: {{ batch.batch_code }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -30,15 +30,15 @@
     <div class="step-pill {% if batch.status == 'COMPLETED' %}is-done{% elif batch.status == 'CANCELLED' %}is-blocked{% elif inputs %}is-current{% endif %}">
         <span class="step-num">3</span>
         <div class="step-meta">
-            <span class="step-title">التجميد وإنتاج اللوطات</span>
-            <span class="step-sub">{{ lots|length }} لوط منتج ({{ total_output }} كجم)</span>
+            <span class="step-title">التجميد وإنتاج البالتات</span>
+            <span class="step-sub">{{ lots|length }} بالتة منتج ({{ total_output }} كجم)</span>
         </div>
     </div>
     <div class="step-pill {% if lots %}is-current{% endif %}">
         <span class="step-num">4</span>
         <div class="step-meta">
             <span class="step-title">التخزين في غرف التبريد</span>
-            <span class="step-sub">نقل اللوطات من الفريزر</span>
+            <span class="step-sub">نقل البالتات من الفريزر</span>
         </div>
     </div>
 </div>
@@ -48,7 +48,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">دفعة الإنتاج: <span class="mono">{{ batch.batch_code }}</span></h1>
-        <p class="page-subtitle">تفاصيل الدفعة والمدخلات ومخرجات اللوطات والتجميد</p>
+        <p class="page-subtitle">تفاصيل الدفعة والمدخلات ومخرجات البالتات والتجميد</p>
     </div>
     <div class="actions-bar">
         {% if is_in_progress %}
@@ -71,23 +71,23 @@
 <div class="next-step-banner">
     <div>
         <h2 class="next-step-title">الخطوة التالية: تخصيص مدخلات الأسماك</h2>
-        <p class="next-step-desc">أضف مدخلاً واحداً على الأقل من بنود الفحص المقبولة والمكتملة حتى تتمكن من توثيق التجميد وتوليد اللوطات.</p>
+        <p class="next-step-desc">أضف مدخلاً واحداً على الأقل من بنود الفحص المقبولة والمكتملة حتى تتمكن من توثيق التجميد وتوليد البالتات.</p>
     </div>
     <a href="{% url 'inventory:batch_input_create' batch.pk %}" class="btn btn-teal">+ إضافة مدخل من الاستلام</a>
 </div>
 {% elif is_in_progress and inputs %}
 <div class="next-step-banner anim-check">
     <div>
-        <h2 class="next-step-title">الدفعة جاهزة للتجميد وإصدار اللوطات (<span class="mono">{{ total_input }}</span> كجم)</h2>
-        <p class="next-step-desc">يمكنك إضافة مدخلات إضافية أو الانتقال الآن لتوثيق أوقات التجميد وإصدار لوطات المخزون.</p>
+        <h2 class="next-step-title">الدفعة جاهزة للتجميد وإصدار البالتات (<span class="mono">{{ total_input }}</span> كجم)</h2>
+        <p class="next-step-desc">يمكنك إضافة مدخلات إضافية أو الانتقال الآن لتوثيق أوقات التجميد وإصدار بالتات المخزون.</p>
     </div>
     <a href="{% url 'inventory:batch_complete' batch.pk %}" class="btn btn-primary">إتمام الدفعة والتجميد &larr;</a>
 </div>
 {% elif batch.status == 'COMPLETED' and lots %}
 <div class="next-step-banner anim-check">
     <div>
-        <h2 class="next-step-title">تم إنتاج {{ lots|length }} لوط وتخزينها بالفريزر (<span class="mono">{{ batch.freezing_location.code }}</span>)</h2>
-        <p class="next-step-desc">الخطوة التالية: نقل اللوطات المجمدة إلى غرف التبريد المعتمدة لتجهيزها للمبيعات.</p>
+        <h2 class="next-step-title">تم إنتاج {{ lots|length }} بالتة وتخزينها بالفريزر (<span class="mono">{{ batch.freezing_location.code }}</span>)</h2>
+        <p class="next-step-desc">الخطوة التالية: نقل البالتات المجمدة إلى غرف التبريد المعتمدة لتجهيزها للمبيعات.</p>
     </div>
     <a href="{% url 'inventory:transfer_create' %}?stock_lot={{ lots.0.pk }}" class="btn btn-primary">نقل إلى غرفة التبريد &larr;</a>
 </div>
@@ -107,7 +107,7 @@
         <span class="stat-value mono">{{ batch.waste_quantity }} كجم</span>
     </div>
     <div class="stat-card stat-turquoise">
-        <span class="stat-label">عدد اللوطات الناتجة</span>
+        <span class="stat-label">عدد البالتات الناتجة</span>
         <span class="stat-value mono">{{ lots|length }}</span>
     </div>
 </div>
@@ -199,13 +199,13 @@
 
 <div class="card table-wrap">
     <div class="card-header">
-        <h2 class="card-title">لوطات المخزون الناتجة</h2>
+        <h2 class="card-title">بالتات المخزون الناتجة</h2>
     </div>
     {% if lots %}
     <table class="data-table">
         <thead>
             <tr>
-                <th>كود اللوط</th>
+                <th>كود البالتة</th>
                 <th>المنتج</th>
                 <th class="col-hide-tablet">نوع السمك</th>
                 <th>عدد الصناديق</th>
@@ -246,7 +246,7 @@
         </tbody>
     </table>
     {% else %}
-    <div class="empty-state">تُنشأ اللوطات تلقائياً عند إتمام دفعة الإنتاج والتحقق من توازن الكتلة وتواريخ التجميد.</div>
+    <div class="empty-state">تُنشأ البالتات تلقائياً عند إتمام دفعة الإنتاج والتحقق من توازن الكتلة وتواريخ التجميد.</div>
     {% endif %}
 </div>
 {% endblock %}

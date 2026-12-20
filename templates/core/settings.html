@@ -21,6 +21,110 @@
     </div>
 </div>
 
+<div class="card" style="border-right:4px solid #0f766e;">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">🎨 تصميم الفواتير المطبوعة ورمز الاستجابة السريعة (QR Code)</h2>
+            <p class="muted" style="font-size:0.83rem;margin:0.3rem 0 0;line-height:1.55;">
+                اختر شكل وتصميم الفاتورة المفضل للعميل. يتم تطبيق التصميم المختار فوراً على جميع فواتير المبيعات والتصدير وفواتير شركات الهارس والتجميد وفواتير الاستلام، مع طباعة QR Code تلقائي على كل فاتورة لفتحها مباشرة داخل النظام عند المسح.
+            </p>
+        </div>
+    </div>
+    <form method="post">
+        {% csrf_token %}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.85rem;margin-top:0.5rem;">
+            <label style="cursor:pointer;border:2px solid {% if invoice_template == 'CLASSIC' %}#0f766e{% else %}#e2e8f0{% endif %};border-radius:12px;padding:0.85rem;background:{% if invoice_template == 'CLASSIC' %}#f0fdfa{% else %}#ffffff{% endif %};display:block;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+                    <strong>1. التنفيذي المائل</strong>
+                    <input type="radio" name="invoice_template" value="CLASSIC" {% if invoice_template == 'CLASSIC' %}checked{% endif %} style="width:auto;">
+                </div>
+                <div style="height:68px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;overflow:hidden;position:relative;padding:8px 6px;">
+                    <div style="position:absolute;top:0;left:0;right:0;height:7px;background:linear-gradient(105deg,#072530 0%,#072530 40%,#15A39B 40%,#15A39B 55%,transparent 55%);"></div>
+                    <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;">
+                        <div style="height:12px;width:55%;background:#e2e8f0;border-radius:2px;"></div>
+                        <div style="height:18px;width:18px;border:2px solid #0f172a;"></div>
+                    </div>
+                    <div style="margin-top:8px;height:14px;background:#072530;border-radius:2px;"></div>
+                </div>
+                <div class="muted" style="font-size:0.75rem;margin-top:0.4rem;">زوايا مائلة احترافية + شريط QR + علامة مائية.</div>
+            </label>
+
+            <label style="cursor:pointer;border:2px solid {% if invoice_template == 'MODERN' %}#0f766e{% else %}#e2e8f0{% endif %};border-radius:12px;padding:0.85rem;background:{% if invoice_template == 'MODERN' %}#f0fdfa{% else %}#ffffff{% endif %};display:block;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+                    <strong>2. الملكي المتدرج</strong>
+                    <input type="radio" name="invoice_template" value="MODERN" {% if invoice_template == 'MODERN' %}checked{% endif %} style="width:auto;">
+                </div>
+                <div style="height:68px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;">
+                    <div style="height:22px;background:linear-gradient(135deg,#072530,#0f766e);border-bottom:2px solid #15A39B;"></div>
+                    <div style="padding:4px 6px;display:flex;justify-content:space-between;align-items:center;">
+                        <div style="height:22px;width:65%;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;"></div>
+                        <div style="height:20px;width:20px;border:2px solid #0f766e;border-radius:3px;"></div>
+                    </div>
+                </div>
+                <div class="muted" style="font-size:0.75rem;margin-top:0.4rem;">هيدر متدرج داكن كامل + بطاقات + علامة مائية.</div>
+            </label>
+
+            <label style="cursor:pointer;border:2px solid {% if invoice_template == 'OCEANIC' %}#0284c7{% else %}#e2e8f0{% endif %};border-radius:12px;padding:0.85rem;background:{% if invoice_template == 'OCEANIC' %}#f0f9ff{% else %}#ffffff{% endif %};display:block;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+                    <strong>3. البحري الفيروزي</strong>
+                    <input type="radio" name="invoice_template" value="OCEANIC" {% if invoice_template == 'OCEANIC' %}checked{% endif %} style="width:auto;">
+                </div>
+                <div style="height:68px;border:2px solid #0284c7;border-radius:6px;background:#fff;overflow:hidden;position:relative;padding:8px 6px;">
+                    <div style="position:absolute;top:0;left:0;right:0;height:7px;background:linear-gradient(105deg,#0c4a6e 0%,#0c4a6e 40%,#06b6d4 40%,#06b6d4 55%,transparent 55%);"></div>
+                    <div style="margin-top:8px;height:14px;background:#0c4a6e;border-radius:2px;"></div>
+                    <div style="margin-top:6px;height:12px;background:#e0f2fe;border-radius:2px;"></div>
+                </div>
+                <div class="muted" style="font-size:0.75rem;margin-top:0.4rem;">إطار أزرق بحري مميز مع زوايا سماوية وعلامة مائية.</div>
+            </label>
+
+            <label style="cursor:pointer;border:2px solid {% if invoice_template == 'GOLD' %}#d97706{% else %}#e2e8f0{% endif %};border-radius:12px;padding:0.85rem;background:{% if invoice_template == 'GOLD' %}#fffbeb{% else %}#ffffff{% endif %};display:block;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+                    <strong>4. الذهبي الفاخر</strong>
+                    <input type="radio" name="invoice_template" value="GOLD" {% if invoice_template == 'GOLD' %}checked{% endif %} style="width:auto;">
+                </div>
+                <div style="height:68px;border:2px solid #b45309;border-radius:6px;background:#fff;overflow:hidden;position:relative;padding:8px 6px;">
+                    <div style="position:absolute;top:0;left:0;right:0;height:7px;background:linear-gradient(105deg,#1e293b 0%,#1e293b 40%,#d97706 40%,#d97706 55%,transparent 55%);"></div>
+                    <div style="margin-top:8px;height:14px;background:#1e293b;border-radius:2px;"></div>
+                    <div style="margin-top:6px;height:12px;background:#fef3c7;border-radius:2px;"></div>
+                </div>
+                <div class="muted" style="font-size:0.75rem;margin-top:0.4rem;">فحمي وذهبي فاخر للمراسلات الرسمية + علامة مائية.</div>
+            </label>
+
+            <label style="cursor:pointer;border:2px solid {% if invoice_template == 'MINIMAL' %}#0f766e{% else %}#e2e8f0{% endif %};border-radius:12px;padding:0.85rem;background:{% if invoice_template == 'MINIMAL' %}#f0fdfa{% else %}#ffffff{% endif %};display:block;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+                    <strong>5. المحاسبي الرسمي</strong>
+                    <input type="radio" name="invoice_template" value="MINIMAL" {% if invoice_template == 'MINIMAL' %}checked{% endif %} style="width:auto;">
+                </div>
+                <div style="height:68px;border:1px solid #94a3b8;border-radius:4px;background:#fff;padding:6px;display:flex;flex-direction:column;justify-content:space-between;">
+                    <div style="height:2px;background:#0f172a;"></div>
+                    <div style="height:6px;background:#cbd5e1;width:60%;"></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <div style="height:18px;width:70%;border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;"></div>
+                        <div style="height:18px;width:18px;border:2px solid #0f172a;"></div>
+                    </div>
+                </div>
+                <div class="muted" style="font-size:0.75rem;margin-top:0.4rem;">أبيض وأسود محاسبي موفر للحبر + علامة مائية خفيفة.</div>
+            </label>
+
+            <label style="cursor:pointer;border:2px solid {% if invoice_template == 'THERMAL' %}#0f766e{% else %}#e2e8f0{% endif %};border-radius:12px;padding:0.85rem;background:{% if invoice_template == 'THERMAL' %}#f0fdfa{% else %}#ffffff{% endif %};display:block;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+                    <strong>6. الإيصال المدمج</strong>
+                    <input type="radio" name="invoice_template" value="THERMAL" {% if invoice_template == 'THERMAL' %}checked{% endif %} style="width:auto;">
+                </div>
+                <div style="height:68px;border:1px dashed #64748b;border-radius:4px;background:#fff;padding:6px;width:65%;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;align-items:center;">
+                    <div style="height:6px;background:#0f172a;width:70%;"></div>
+                    <div style="height:1px;border-top:1px dashed #94a3b8;width:100%;"></div>
+                    <div style="height:18px;width:18px;border:2px solid #0f172a;"></div>
+                </div>
+                <div class="muted" style="font-size:0.75rem;margin-top:0.4rem;">عرض مضغوط مناسب لطابعات الإيصالات والطباعة السريعة.</div>
+            </label>
+        </div>
+        <div style="margin-top:0.85rem;display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn btn-teal">💾 حفظ واعتماد تصميم الفواتير</button>
+        </div>
+    </form>
+</div>
+
 <div class="card">
     <div class="card-header">
         <h2 class="card-title">1. إعدادات المنتجات والأصناف والوحدات</h2>

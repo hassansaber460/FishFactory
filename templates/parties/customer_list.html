@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}العملاء - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}العملاء - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -84,6 +84,7 @@
                 </td>
                 <td>
                     <div class="actions-bar">
+                        <a href="{% url 'parties:customer_account' customer.pk %}" class="btn btn-teal btn-sm">الحساب</a>
                         <a href="{% url 'parties:customer_detail' customer.pk %}" class="btn btn-secondary btn-sm">عرض</a>
                         <a href="{% url 'parties:customer_update' customer.pk %}" class="btn btn-outline btn-sm">تعديل</a>
                         {% if customer.invoices_count == 0 %}

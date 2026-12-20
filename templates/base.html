@@ -4,13 +4,50 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}ربوع الوطن — نظام مصنع الأسماك ERP{% endblock %}</title>
+    <title>{% block title %}أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}</title>
+    <meta name="theme-color" content="#072530">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="أسماك الدقم الطيبة | DUQM GOOD FISH LLC">
+    <link rel="manifest" href="{% static 'manifest.json' %}">
+    <link rel="icon" type="image/png" href="{% static 'img/icon-192.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
     <link rel="stylesheet" href="{% static 'vendor/css/fontawesome.css' %}">
-    <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261212j">
+    <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261219c">
     {% block extra_head %}{% endblock %}
 </head>
 {% with ns=request.resolver_match.namespace url_name=request.resolver_match.url_name %}
 <body class="{% if user.is_authenticated %}app-fixed-shell{% if ns == 'inventory' and url_name == 'cold_storage_3d' %} is-immersive-cold3d{% endif %}{% endif %}">
+<!-- Animated Brand Splash Screen (shows once per session on initial open) -->
+<div id="duqm-splash" style="display:flex;position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at center,#0f3d4c 0%,#072530 65%,#04171f 100%);align-items:center;justify-content:center;flex-direction:column;transition:opacity 0.5s ease;">
+    <div style="position:relative;width:154px;height:154px;display:flex;align-items:center;justify-content:center;">
+        <div style="position:absolute;inset:-8px;border-radius:50%;border:2px solid rgba(21,163,155,0.45);animation:duqmPulse 1.8s ease-in-out infinite;"></div>
+        <img src="{% static 'img/logo.png' %}" alt="أسماك الدقم الطيبة" style="width:148px;height:148px;border-radius:50%;object-fit:cover;border:3px solid #15A39B;box-shadow:0 0 32px rgba(21,163,155,0.45);animation:duqmFloat 2.2s ease-in-out infinite;">
+    </div>
+    <div style="margin-top:18px;color:#ffffff;font-size:1.45rem;font-weight:800;letter-spacing:0.3px;">أسماك الدقم الطيبة</div>
+    <div style="margin-top:4px;color:#8be3dc;font-size:0.88rem;">مصنع الأسماك والتجميد والتصدير</div>
+    <style>
+        @keyframes duqmFloat { 0%,100%{ transform:translateY(0) scale(1); } 50%{ transform:translateY(-7px) scale(1.03); } }
+        @keyframes duqmPulse { 0%,100%{ transform:scale(0.97); opacity:0.65; } 50%{ transform:scale(1.09); opacity:0.15; } }
+    </style>
+</div>
+<script>
+(function () {
+    var sp = document.getElementById("duqm-splash");
+    if (!sp) return;
+    try {
+        if (sessionStorage.getItem("duqm_splash_seen")) {
+            sp.style.display = "none";
+            return;
+        }
+        sessionStorage.setItem("duqm_splash_seen", "1");
+    } catch (e) {}
+    setTimeout(function () {
+        sp.style.opacity = "0";
+        setTimeout(function () { sp.style.display = "none"; }, 510);
+    }, 1250);
+})();
+</script>
 <header class="topbar">
     <div class="topbar-right">
         {% if user.is_authenticated %}
@@ -19,50 +56,43 @@
         </button>
         {% endif %}
         <a href="{% url 'core:dashboard' %}" class="topbar-brand">
-            <span class="brand-crest" aria-hidden="true">
-                <svg width="38" height="38" viewBox="0 0 64 64" fill="none">
-                    <circle cx="32" cy="32" r="29" fill="#072530" stroke="#15A39B" stroke-width="2.5"/>
-                    <g class="anim-boat">
-                        <path d="M14 32C21 20 38 19 49 30C38 40 21 37 14 32Z" fill="#15A39B" stroke="#fff" stroke-width="1.8"/>
-                        <path d="M48 30L55 23V37L48 30Z" fill="#B9DFD8"/>
-                        <circle cx="24" cy="28" r="2" fill="#fff"/>
-                    </g>
-                    <path class="anim-wave-1" d="M12 44C19 40 27 45 35 41C42 38 47 42 53 40" stroke="#B9DFD8" stroke-width="2.2" stroke-linecap="round"/>
-                    <path class="anim-wave-2" d="M15 50C22 47 28 51 36 48C42 45 46 49 50 47" stroke="#15A39B" stroke-width="1.8" stroke-linecap="round"/>
-                </svg>
+            <span class="brand-logo" aria-hidden="true" style="padding:0;overflow:hidden;border-radius:50%;background:#072530;border:2px solid #15A39B;box-shadow:0 2px 8px rgba(21,163,155,0.28);flex-shrink:0;">
+                <img src="{% static 'img/logo.png' %}" alt="أسماك الدقم الطيبة" style="width:44px;height:44px;object-fit:cover;border-radius:50%;display:block;">
             </span>
             <span>
-                ربوع الوطن
-                <span class="brand-sub">مصنع الأسماك والتجميد والتصدير</span>
+                أسماك الدقم الطيبة
+                <span class="brand-sub">DUQM GOOD FISH LLC</span>
             </span>
         </a>
     </div>
     {% if user.is_authenticated %}
-    <div class="topbar-actions">
-        <a href="{% url 'receiving:batch_create' %}" class="topbar-quick-link">
-            <i data-feather="plus-circle"></i>
-            <span>استلام جديد</span>
-        </a>
-        <a href="{% url 'inventory:batch_create' %}" class="topbar-quick-link">
-            <i data-feather="layers"></i>
-            <span>دفعة إنتاج</span>
-        </a>
-        <a href="{% url 'core:settings' %}" class="topbar-quick-link">
-            <i data-feather="settings"></i>
-            <span>الإعدادات</span>
-        </a>
-        <span class="topbar-user">
-            <i data-feather="user"></i>
-            <span>{{ user.full_name|default:user.username }}</span>
-        </span>
-        <form method="post" action="{% url 'logout' %}" class="logout-form">
-            {% csrf_token %}
-            <button type="submit" class="btn-topbar-logout" title="تسجيل الخروج">
-                <i data-feather="log-out"></i>
-                <span class="logout-label">خروج</span>
-            </button>
-        </form>
-    </div>
+    <nav class="topbar-actions topbar-station-nav" aria-label="أقسام التشغيل الموحدة">
+        {% if ns == 'core' and url_name == 'dashboard' or request.resolver_match.url_name == 'home' %}
+        <button type="button" class="topbar-nav-btn f3d-station-btn" data-station="overview">🏠 نظرة عامة</button>
+        <button type="button" class="topbar-nav-btn f3d-station-btn" data-station="receiving">🚛 الاستلام</button>
+        <button type="button" class="topbar-nav-btn f3d-station-btn" data-station="qc">🧪 الجودة</button>
+        <button type="button" class="topbar-nav-btn f3d-station-btn" data-station="production">🏭 الإنتاج</button>
+        <button type="button" class="topbar-nav-btn f3d-station-btn" data-station="freezers">❄️ الفريزرات</button>
+        <button type="button" id="f3d-all-products-btn" class="topbar-nav-btn">📦 كل المنتجات</button>
+        <button type="button" class="topbar-nav-btn f3d-station-btn" data-station="sales">🧾 المبيعات</button>
+        <button type="button" class="topbar-nav-btn f3d-station-btn" data-station="analytics" id="f3d-analytics-nav-btn">📊 التقارير <span id="f3d-unread-badge" class="badge badge-danger" style="display:none;font-size:0.68rem;">0 🔔</span></button>
+        <button type="button" class="topbar-nav-btn f3d-station-btn" data-station="accounts">📒 الحسابات</button>
+        <a href="{% url 'parties:waste_company_list' %}" class="topbar-nav-btn">🏢 شركات الهارس</a>
+        <a href="{% url 'parties:freezing_company_list' %}" class="topbar-nav-btn">🧊 شركات التجميد</a>
+        {% else %}
+        <a href="{% url 'core:dashboard' %}?station=overview#f3d-workspace-panel" class="topbar-nav-btn">🏠 نظرة عامة</a>
+        <a href="{% url 'core:dashboard' %}?station=receiving#f3d-workspace-panel" class="topbar-nav-btn">🚛 الاستلام</a>
+        <a href="{% url 'core:dashboard' %}?station=qc#f3d-workspace-panel" class="topbar-nav-btn">🧪 الجودة</a>
+        <a href="{% url 'core:dashboard' %}?station=production#f3d-workspace-panel" class="topbar-nav-btn">🏭 الإنتاج</a>
+        <a href="{% url 'core:dashboard' %}?station=freezers#f3d-workspace-panel" class="topbar-nav-btn">❄️ الفريزرات</a>
+        <a href="{% url 'core:dashboard' %}?station=products#f3d-workspace-panel" class="topbar-nav-btn">📦 كل المنتجات</a>
+        <a href="{% url 'core:dashboard' %}?station=sales#f3d-workspace-panel" class="topbar-nav-btn">🧾 المبيعات</a>
+        <a href="{% url 'core:dashboard' %}?station=analytics#f3d-workspace-panel" class="topbar-nav-btn">📊 التقارير</a>
+        <a href="{% url 'core:dashboard' %}?station=accounts#f3d-workspace-panel" class="topbar-nav-btn">📒 الحسابات</a>
+        <a href="{% url 'parties:waste_company_list' %}" class="topbar-nav-btn {% if ns == 'parties' and url_name == 'waste_company_list' %}is-active{% endif %}">🏢 شركات الهارس</a>
+        <a href="{% url 'parties:freezing_company_list' %}" class="topbar-nav-btn {% if ns == 'parties' and url_name == 'freezing_company_list' %}is-active{% endif %}">🧊 شركات التجميد</a>
+        {% endif %}
+    </nav>
     {% endif %}
 </header>
 
@@ -89,100 +119,241 @@
 
         <div class="sidebar-section">العمليات الرئيسية</div>
         <a href="{% url 'core:dashboard' %}" class="{% if ns == 'core' and url_name == 'dashboard' or request.resolver_match.url_name == 'home' %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="activity" class="nav-icon"></i>لوحة المصنع</span>
+            <span class="nav-label-wrap"><i data-feather="activity" class="nav-icon"></i>لوحة المصنع (2D)</span>
         </a>
-
-        <div class="sidebar-section">1. الاستلام وفحص الجودة</div>
-        <a href="{% url 'receiving:dashboard' %}" class="{% if ns == 'receiving' and url_name == 'dashboard' %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="anchor" class="nav-icon"></i>لوحة الاستلام</span>
-        </a>
-        <a href="{% url 'receiving:batch_list' %}" class="{% if ns == 'receiving' and 'batch_' in url_name %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="inbox" class="nav-icon"></i>دفعات الاستلام</span>
-        </a>
-        <a href="{% url 'receiving:inspection_list' %}" class="{% if ns == 'receiving' and 'inspection_' in url_name %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="check-square" class="nav-icon"></i>فحوصات الجودة</span>
-        </a>
-        <a href="{% url 'receiving:item_list' %}" class="{% if ns == 'receiving' and 'item_' in url_name %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="sliders" class="nav-icon"></i>الفرز والكميات</span>
-        </a>
-
-        <div class="sidebar-section">2 و 3. الإنتاج والتجميد والتبريد</div>
         <a href="{% url 'inventory:cold_storage_3d' %}" class="{% if ns == 'inventory' and url_name == 'cold_storage_3d' %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="layers" class="nav-icon"></i>جولة الثلاجات 3D</span>
+            <span class="nav-label-wrap"><i data-feather="layers" class="nav-icon"></i>جولة المصنع 3D</span>
         </a>
-        <a href="{% url 'inventory:dashboard' %}" class="{% if ns == 'inventory' and url_name == 'dashboard' %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="box" class="nav-icon"></i>لوحة المخزون والإنتاج</span>
-        </a>
-        <a href="{% url 'inventory:batch_list' %}" class="{% if ns == 'inventory' and 'batch_' in url_name %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="cpu" class="nav-icon"></i>دفعات الإنتاج والتجميد</span>
-        </a>
-        <a href="{% url 'inventory:lot_list' %}" class="{% if ns == 'inventory' and 'lot_' in url_name %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="package" class="nav-icon"></i>لوطات المخزون</span>
-        </a>
-        <a href="{% url 'inventory:balance_list' %}" class="{% if ns == 'inventory' and 'balance_' in url_name %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="archive" class="nav-icon"></i>أرصدة المستودعات</span>
-        </a>
-        <a href="{% url 'inventory:transfer_create' %}" class="{% if ns == 'inventory' and url_name == 'transfer_create' %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="repeat" class="nav-icon"></i>نقل للفريزر وغرف التبريد</span>
-        </a>
-        <a href="{% url 'inventory:movement_list' %}" class="{% if ns == 'inventory' and 'movement_' in url_name or url_name == 'adjustment_create' or url_name == 'sale_issue_create' %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="list" class="nav-icon"></i>سجل الحركات والتسويات</span>
+        <a href="{% url 'core:factory_costs' %}" class="{% if ns == 'core' and url_name == 'factory_costs' %}active{% endif %}">
+            <span class="nav-label-wrap"><i data-feather="pie-chart" class="nav-icon"></i>تكاليف وأصول المصنع</span>
         </a>
 
-        <div class="sidebar-section">4. المبيعات والتصدير</div>
-        <a href="{% url 'sales:dashboard' %}" class="{% if ns == 'sales' and url_name == 'dashboard' %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="trending-up" class="nav-icon"></i>لوحة المبيعات</span>
-        </a>
-        <a href="{% url 'sales:invoice_list' %}" class="{% if ns == 'sales' and 'invoice' in url_name or url_name == 'item_dispatch' %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="file-text" class="nav-icon"></i>فواتير البيع والتصدير</span>
+        <details class="sidebar-group" {% if ns == 'receiving' and 'batch_' in url_name or ns == 'parties' and 'supplier' in url_name or request.GET.station == 'receiving' %}open{% endif %}>
+            <summary class="sidebar-section sidebar-group-toggle">
+                <span>1. الاستلام والتوريدات</span>
+                <span class="sidebar-chevron">▾</span>
+            </summary>
+            <div class="sidebar-group-body">
+                <a href="{% url 'core:dashboard' %}?station=receiving&rcv_tab=new#f3d-workspace-panel" class="{% if request.GET.station == 'receiving' and request.GET.rcv_tab != 'invoices' and request.GET.rcv_tab != 'stats' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="inbox" class="nav-icon"></i>تسجيل كمية مستلمة (BOXs)</span>
+                </a>
+                <a href="{% url 'core:dashboard' %}?station=receiving&rcv_tab=invoices#f3d-workspace-panel" class="{% if request.GET.station == 'receiving' and request.GET.rcv_tab == 'invoices' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="file-text" class="nav-icon"></i>فواتير الاستلام وتعديلها</span>
+                </a>
+                <a href="{% url 'core:dashboard' %}?station=receiving&rcv_tab=stats#f3d-workspace-panel" class="{% if request.GET.station == 'receiving' and request.GET.rcv_tab == 'stats' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="bar-chart-2" class="nav-icon"></i>إحصائيات وحسابات الموردين</span>
+                </a>
+                <a href="{% url 'receiving:batch_list' %}" class="{% if ns == 'receiving' and 'batch_' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="list" class="nav-icon"></i>سجل الكميات المستلمة</span>
+                </a>
+            </div>
+        </details>
+
+        <details class="sidebar-group" {% if ns == 'receiving' and 'inspection_' in url_name or ns == 'receiving' and 'item_' in url_name or request.GET.station == 'qc' %}open{% endif %}>
+            <summary class="sidebar-section sidebar-group-toggle">
+                <span>2. الجودة والفرز</span>
+                <span class="sidebar-chevron">▾</span>
+            </summary>
+            <div class="sidebar-group-body">
+                <a href="{% url 'core:dashboard' %}?station=qc#f3d-workspace-panel" class="{% if request.GET.station == 'qc' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="shield" class="nav-icon"></i>لوحة الجودة والفرز (2D)</span>
+                </a>
+                <a href="{% url 'receiving:inspection_list' %}" class="{% if ns == 'receiving' and 'inspection_' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="check-square" class="nav-icon"></i>فحوصات الجودة</span>
+                </a>
+                <a href="{% url 'receiving:item_list' %}" class="{% if ns == 'receiving' and 'item_' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="sliders" class="nav-icon"></i>الفرز والكميات</span>
+                </a>
+            </div>
+        </details>
+
+        <details class="sidebar-group" {% if ns == 'inventory' and url_name != 'cold_storage_3d' %}open{% endif %}>
+            <summary class="sidebar-section sidebar-group-toggle">
+                <span>2 و 3. الإنتاج والتبريد</span>
+                <span class="sidebar-chevron">▾</span>
+            </summary>
+            <div class="sidebar-group-body">
+                <a href="{% url 'inventory:batch_list' %}" class="{% if ns == 'inventory' and 'batch_' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="cpu" class="nav-icon"></i>دفعات الإنتاج والتجميد</span>
+                </a>
+                <a href="{% url 'inventory:lot_list' %}" class="{% if ns == 'inventory' and 'lot_' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="package" class="nav-icon"></i>بالتات المخزون</span>
+                </a>
+                <a href="{% url 'inventory:balance_list' %}" class="{% if ns == 'inventory' and 'balance_' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="archive" class="nav-icon"></i>أرصدة المستودعات</span>
+                </a>
+                <a href="{% url 'inventory:transfer_create' %}" class="{% if ns == 'inventory' and url_name == 'transfer_create' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="repeat" class="nav-icon"></i>نقل للفريزر وغرف التبريد</span>
+                </a>
+                <a href="{% url 'inventory:movement_list' %}" class="{% if ns == 'inventory' and 'movement_' in url_name or url_name == 'adjustment_create' or url_name == 'sale_issue_create' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="list" class="nav-icon"></i>سجل الحركات والتسويات</span>
+                </a>
+            </div>
+        </details>
+
+        <details class="sidebar-group" {% if ns == 'sales' or url_name == 'products_report' or url_name == 'product_price_list' or url_name == 'customer_account' %}open{% endif %}>
+            <summary class="sidebar-section sidebar-group-toggle">
+                <span>4. المبيعات والتقارير</span>
+                <span class="sidebar-chevron">▾</span>
+            </summary>
+            <div class="sidebar-group-body">
+                <a href="{% url 'sales:dashboard' %}" class="{% if ns == 'sales' and url_name == 'dashboard' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="trending-up" class="nav-icon"></i>لوحة المبيعات</span>
+                </a>
+                <a href="{% url 'core:dashboard' %}?station=accounts#f3d-workspace-panel" class="{% if ns == 'parties' and url_name == 'customer_account' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="dollar-sign" class="nav-icon"></i>الفواتير وحسابات العملاء</span>
+                </a>
+                <a href="{% url 'parties:waste_company_list' %}" class="{% if ns == 'parties' and url_name == 'waste_company_list' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="trash-2" class="nav-icon"></i>سجل شركات الهارس</span>
+                </a>
+                <a href="{% url 'parties:freezing_company_list' %}" class="{% if ns == 'parties' and url_name == 'freezing_company_list' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="wind" class="nav-icon"></i>سجل شركات التجميد</span>
+                </a>
+                <a href="{% url 'core:dashboard' %}?station=analytics#f3d-workspace-panel">
+                    <span class="nav-label-wrap"><i data-feather="bell" class="nav-icon"></i>الإحصاء والتقارير المجدولة</span>
+                </a>
+                <a href="{% url 'core:products_report' %}" class="{% if ns == 'core' and url_name == 'products_report' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="bar-chart-2" class="nav-icon"></i>تقارير المنتجات والدول</span>
+                </a>
+                <a href="{% url 'catalog:product_price_list' %}" class="{% if ns == 'catalog' and url_name == 'product_price_list' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="tag" class="nav-icon"></i>أسعار البيع والشراء</span>
+                </a>
+            </div>
+        </details>
+
+        <details class="sidebar-group" {% if ns == 'hr' %}open{% endif %}>
+            <summary class="sidebar-section sidebar-group-toggle">
+                <span>👥 الموارد البشرية</span>
+                <span class="sidebar-chevron">▾</span>
+            </summary>
+            <div class="sidebar-group-body">
+                <a href="{% url 'hr:dashboard' %}" class="{% if ns == 'hr' and url_name == 'dashboard' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="users" class="nav-icon"></i>لوحة الموارد البشرية</span>
+                </a>
+                <a href="{% url 'hr:departments' %}" class="{% if ns == 'hr' and url_name == 'departments' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="layers" class="nav-icon"></i>الأقسام</span>
+                </a>
+                <a href="{% url 'hr:employees' %}" class="{% if ns == 'hr' and 'employee' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="user-check" class="nav-icon"></i>الموظفون</span>
+                </a>
+                <a href="{% url 'hr:attendance' %}" class="{% if ns == 'hr' and url_name == 'attendance' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="calendar" class="nav-icon"></i>دفتر الحضور والانصراف</span>
+                </a>
+                <a href="{% url 'hr:adjustments' %}" class="{% if ns == 'hr' and url_name == 'adjustments' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="sliders" class="nav-icon"></i>الخصومات والكومشن</span>
+                </a>
+                <a href="{% url 'hr:payroll' %}" class="{% if ns == 'hr' and 'payroll' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="dollar-sign" class="nav-icon"></i>الرواتب ومعادلة الاستلام</span>
+                </a>
+                <a href="{% url 'hr:reports' %}" class="{% if ns == 'hr' and url_name == 'reports' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="bar-chart-2" class="nav-icon"></i>تقارير الموارد البشرية</span>
+                </a>
+            </div>
+        </details>
+
+        <a href="{% url 'assistant:chat' %}" class="sidebar-top-link {% if ns == 'assistant' %}active{% endif %}" style="margin:0.25rem 0.5rem;padding:0.55rem 0.75rem;border-radius:10px;display:flex;align-items:center;background:{% if ns == 'assistant' %}#15A39B{% else %}rgba(21,163,155,0.16){% endif %};color:#ffffff;font-weight:700;text-decoration:none;">
+            <span class="nav-label-wrap"><i data-feather="message-square" class="nav-icon"></i>🤖 المساعد الذكي</span>
         </a>
 
-        <div class="sidebar-section">الشركاء والإعدادات</div>
-        <a href="{% url 'parties:supplier_list' %}" class="{% if ns == 'parties' and 'supplier' in url_name %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="truck" class="nav-icon"></i>الموردون</span>
-        </a>
-        <a href="{% url 'parties:customer_list' %}" class="{% if ns == 'parties' and 'customer' in url_name %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="briefcase" class="nav-icon"></i>العملاء</span>
-        </a>
-        <a href="{% url 'core:settings' %}" class="{% if ns == 'core' and url_name == 'settings' or ns == 'catalog' or ns == 'accounts' or ns == 'sales' and 'expense_type' in url_name %}active{% endif %}">
-            <span class="nav-label-wrap"><i data-feather="settings" class="nav-icon"></i>الإعدادات والبيانات الأساسية</span>
-        </a>
+        <details class="sidebar-group" {% if ns == 'parties' and url_name != 'customer_account' or ns == 'core' and url_name == 'settings' or ns == 'catalog' and url_name != 'product_price_list' or ns == 'accounts' %}open{% endif %}>
+            <summary class="sidebar-section sidebar-group-toggle">
+                <span>الشركاء والإعدادات</span>
+                <span class="sidebar-chevron">▾</span>
+            </summary>
+            <div class="sidebar-group-body">
+                <a href="{% url 'parties:supplier_list' %}" class="{% if ns == 'parties' and 'supplier' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="truck" class="nav-icon"></i>الموردون</span>
+                </a>
+                <a href="{% url 'parties:customer_list' %}" class="{% if ns == 'parties' and 'customer' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="briefcase" class="nav-icon"></i>العملاء</span>
+                </a>
+                <a href="{% url 'core:settings' %}" class="{% if ns == 'core' and url_name == 'settings' or ns == 'catalog' or ns == 'accounts' or ns == 'sales' and 'expense_type' in url_name %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="settings" class="nav-icon"></i>الإعدادات والبيانات الأساسية</span>
+                </a>
+                <a href="{% url 'core:data_exchange' %}" class="{% if ns == 'core' and url_name == 'data_exchange' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="upload-cloud" class="nav-icon"></i>تصدير واستيراد (XLSX / PDF)</span>
+                </a>
+                {% if user.is_superuser %}
+                <a href="{% url 'core:superuser_monitor' %}" class="{% if ns == 'core' and url_name == 'superuser_monitor' %}active{% endif %}">
+                    <span class="nav-label-wrap"><i data-feather="shield" class="nav-icon"></i>مراقبة النظام (Superuser)</span>
+                </a>
+                {% endif %}
+            </div>
+        </details>
+
+        <div class="sidebar-user-footer">
+            <button type="button" id="pwa-install-btn" class="sidebar-logout-btn" style="display:none;background:#0f766e;color:#fff;margin-bottom:0.45rem;">
+                <i data-feather="download" class="nav-icon"></i>
+                <span>📲 تثبيت التطبيق</span>
+            </button>
+            <div class="sidebar-user-badge">
+                <i data-feather="user" class="nav-icon"></i>
+                <span>{{ user.full_name|default:user.username }}</span>
+            </div>
+            <form method="post" action="{% url 'logout' %}" class="sidebar-logout-form">
+                {% csrf_token %}
+                <button type="submit" class="sidebar-logout-btn">
+                    <i data-feather="log-out" class="nav-icon"></i>
+                    <span>تسجيل الخروج</span>
+                </button>
+            </form>
+        </div>
     </aside>
 
     <main class="main-content anim-enter{% if ns == 'inventory' and url_name == 'cold_storage_3d' %} is-immersive-3d{% endif %}">
-        {% block breadcrumbs %}{% endblock %}
+        {% block breadcrumbs %}
+        {% if ns != 'core' or url_name != 'dashboard' %}
+        <nav class="breadcrumbs" aria-label="مسار التنقل">
+            <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+            <span class="sep">/</span>
+            {% if ns == 'receiving' %}
+                <a href="{% url 'receiving:batch_list' %}">الاستلام والجودة</a>
+            {% elif ns == 'inventory' %}
+                <a href="{% url 'inventory:balance_list' %}">الإنتاج والتبريد والمخزون</a>
+            {% elif ns == 'sales' %}
+                <a href="{% url 'sales:invoice_list' %}">المبيعات والفواتير</a>
+            {% elif ns == 'parties' %}
+                <a href="{% url 'parties:customer_list' %}">الموردون والعملاء</a>
+            {% elif ns == 'catalog' %}
+                <a href="{% url 'catalog:product_list' %}">البيانات الأساسية والأسعار</a>
+            {% elif ns == 'accounts' %}
+                <span>الحسابات والمستخدمون</span>
+            {% elif ns == 'hr' %}
+                <a href="{% url 'hr:dashboard' %}">الموارد البشرية والرواتب</a>
+            {% elif ns == 'assistant' %}
+                <a href="{% url 'assistant:chat' %}">المساعد الذكي</a>
+            {% else %}
+                <span>مركز المصنع</span>
+            {% endif %}
+            <span class="sep">/</span>
+            <span class="current" id="ff-bc-current">جاري التحميل...</span>
+        </nav>
+        <script>
+        (function () {
+            var el = document.getElementById("ff-bc-current");
+            if (!el) return;
+            var t = (document.title || "").split("—")[0].split("|")[0].trim();
+            el.textContent = t || "الصفحة الحالية";
+        })();
+        </script>
+        {% endif %}
+        {% endblock %}
         {% block workflow_stepper %}{% endblock %}
         {% include "includes/messages.html" %}
         {% block content %}{% endblock %}
         <footer class="app-footer">
-            <span>ربوع الوطن &mdash; نظام إدارة عمليات مصنع الأسماك (الاستلام &larr; الفحص &larr; الإنتاج &larr; التجميد &larr; التخزين &larr; المبيعات)</span>
+            <span>أسماك الدقم الطيبة &mdash; نظام إدارة عمليات مصنع الأسماك (الاستلام &larr; الفحص &larr; الإنتاج &larr; التجميد &larr; التخزين &larr; المبيعات)</span>
             <span>توقيت التشغيل: <span class="mono">Asia/Muscat</span></span>
         </footer>
     </main>
 </div>
 
-<nav class="mobile-station-dock" aria-label="شريط محطات المصنع السريع">
-    <a href="{% url 'core:dashboard' %}" class="dock-item {% if ns == 'core' and url_name == 'dashboard' or request.resolver_match.url_name == 'home' %}is-active{% endif %}">
-        <i data-feather="activity"></i>
-        <span>الرحلة</span>
-    </a>
-    <a href="{% url 'receiving:batch_list' %}" class="dock-item {% if ns == 'receiving' %}is-active{% endif %}">
-        <i data-feather="anchor"></i>
-        <span>استلام</span>
-    </a>
-    <a href="{% url 'inventory:batch_list' %}" class="dock-item {% if ns == 'inventory' and 'batch_' in url_name %}is-active{% endif %}">
-        <i data-feather="cpu"></i>
-        <span>إنتاج</span>
-    </a>
-    <a href="{% url 'inventory:balance_list' %}" class="dock-item {% if ns == 'inventory' and 'balance' in url_name or ns == 'inventory' and 'lot' in url_name or ns == 'inventory' and url_name == 'transfer_create' %}is-active{% endif %}">
-        <i data-feather="archive"></i>
-        <span>تبريد</span>
-    </a>
-    <a href="{% url 'sales:invoice_list' %}" class="dock-item {% if ns == 'sales' %}is-active{% endif %}">
-        <i data-feather="file-text"></i>
-        <span>مبيعات</span>
-    </a>
-</nav>
+{% if ns != 'assistant' %}
+<a href="{% url 'assistant:chat' %}" class="no-print" title="المساعد الذكي FishFactory" aria-label="فتح المساعد الذكي" style="position:fixed;bottom:18px;left:18px;z-index:990;display:inline-flex;align-items:center;gap:0.4rem;padding:0.6rem 0.95rem;border-radius:999px;background:linear-gradient(135deg,#072530,#0f766e);color:#fff;font-weight:800;font-size:0.84rem;text-decoration:none;box-shadow:0 8px 20px rgba(7,37,48,0.28);border:1.5px solid #15A39B;">
+    <span>🤖</span>
+    <span>المساعد الذكي</span>
+</a>
+{% endif %}
 {% else %}
 <main class="main-content">
     {% include "includes/messages.html" %}
@@ -192,7 +363,38 @@
 {% endwith %}
 
 <script src="{% static 'vendor/js/feather.min.js' %}"></script>
-<script src="{% static 'js/app.js' %}"></script>
+<script src="{% static 'js/app.js' %}?v=20261219a"></script>
+<script>
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js").catch(function () {});
+    });
+}
+(function () {
+    var deferredPrompt = null;
+    var installBtn = document.getElementById("pwa-install-btn");
+    window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (installBtn) {
+            installBtn.style.display = "flex";
+        }
+    });
+    if (installBtn) {
+        installBtn.addEventListener("click", function () {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(function () {
+                deferredPrompt = null;
+                installBtn.style.display = "none";
+            });
+        });
+    }
+    window.addEventListener("appinstalled", function () {
+        if (installBtn) installBtn.style.display = "none";
+    });
+})();
+</script>
 {% block extra_scripts %}{% endblock %}
 </body>
 </html>

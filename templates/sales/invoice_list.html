@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}فواتير البيع - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}فواتير البيع - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
@@ -89,6 +89,7 @@
                 <th class="col-hide-tablet">العملة</th>
                 <th class="col-hide-tablet">البنود</th>
                 <th>الإجمالي</th>
+                <th>السداد / الباقي</th>
                 <th>الحالة</th>
                 <th>الإجراءات</th>
             </tr>
@@ -103,6 +104,10 @@
                 <td class="mono col-hide-tablet">{{ inv.currency.code }}</td>
                 <td class="mono col-hide-tablet">{{ inv.items_count }}</td>
                 <td class="mono"><strong>{{ inv.total_amount }}</strong></td>
+                <td>
+                    <span class="badge {% if inv.payment_type == 'PAID' or inv.remaining_amount == 0 %}badge-success{% else %}badge-warning{% endif %}">{{ inv.get_payment_type_display }}</span>
+                    <div class="mono" style="font-size:0.75rem;color:var(--text-muted);">مسدد: {{ inv.paid_amount }} | باقي: {{ inv.remaining_amount }}</div>
+                </td>
                 <td>
                     {% if inv.status == 'APPROVED' %}
                         <span class="badge badge-success">{{ inv.get_status_display }}</span>

@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
@@ -241,8 +239,18 @@ class DeliveryTermAdmin(admin.ModelAdmin):
 @admin.register(SalesInvoice)
 class SalesInvoiceAdmin(admin.ModelAdmin):
     form = SalesInvoiceAdminForm
-    list_display = ("invoice_number", "customer", "sale_type", "currency", "total_amount", "status", "invoice_date")
-    list_filter = ("status", "sale_type", "currency")
+    list_display = (
+        "invoice_number",
+        "customer",
+        "sale_type",
+        "payment_type",
+        "currency",
+        "total_amount",
+        "paid_amount",
+        "status",
+        "invoice_date",
+    )
+    list_filter = ("status", "payment_type", "sale_type", "currency")
     search_fields = ("invoice_number", "customer__name", "customer__code", "container_number")
     readonly_fields = (
         "status",
@@ -290,6 +298,8 @@ class SalesInvoiceAdmin(admin.ModelAdmin):
         obj.subtotal_amount = saved.subtotal_amount
         obj.additional_expense_total = saved.additional_expense_total
         obj.total_amount = saved.total_amount
+        obj.payment_type = saved.payment_type
+        obj.paid_amount = saved.paid_amount
 
     def delete_model(self, request, obj):
         try:

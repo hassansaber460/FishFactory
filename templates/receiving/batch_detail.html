@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}دفعة الاستلام: {{ batch.batch_code }} - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}دفعة الاستلام: {{ batch.batch_code }} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
 
 {% block breadcrumbs %}
 <nav class="breadcrumbs" aria-label="مسار التنقل">
     <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
     <span class="sep">/</span>
-    <a href="{% url 'receiving:dashboard' %}">الاستلام والجودة</a>
+    <a href="{% url 'core:dashboard' %}?station=receiving">الاستلام والتوريدات</a>
     <span class="sep">/</span>
-    <a href="{% url 'receiving:batch_list' %}">دفعات الاستلام</a>
+    <a href="{% url 'receiving:batch_list' %}">سجل الكميات المستلمة</a>
     <span class="sep">/</span>
     <span class="current mono">{{ batch.batch_code }}</span>
 </nav>
@@ -47,6 +47,27 @@
 {% endblock %}
 
 {% block content %}
+<div class="card" style="margin-bottom:1rem;">
+    <div class="card-header"><h2 class="card-title">🔗 متابعة المسار (الجودة والإنتاج)</h2></div>
+    <div style="display:flex;gap:1.25rem;flex-wrap:wrap;padding:0.25rem 0;">
+        <div>
+            <strong>🧪 فحوصات الجودة:</strong>
+            {% for qi in inspections %}
+                <a href="{% url 'receiving:inspection_detail' qi.pk %}" class="badge badge-info" style="margin:2px;">فحص-{{ qi.pk }}</a>
+            {% empty %}
+                <span class="muted">لم يدخل الجودة بعد</span>
+            {% endfor %}
+        </div>
+        <div>
+            <strong>🏭 دفعات الإنتاج:</strong>
+            {% for pb in tracked_productions %}
+                <a href="{% url 'inventory:batch_detail' pb.pk %}" class="badge badge-primary" style="margin:2px;">{{ pb.batch_code }}</a>
+            {% empty %}
+                <span class="muted">لم يدخل الإنتاج بعد</span>
+            {% endfor %}
+        </div>
+    </div>
+</div>
 <div class="page-header">
     <div>
         <h1 class="page-title">دفعة الاستلام: <span class="mono">{{ batch.batch_code }}</span></h1>
