@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% block title %}مراقبة النظام والتحليلات — للمشرف العام{% endblock %}
+{% block page_title %}🛡️ مراقبة النظام والتحليلات (للمشرف العام فقط){% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <span class="badge bg-dark">Superuser Console</span>
+        <span class="text-muted small ms-2">آخر تحديث: {{ sync_status.server_time|date:"Y-m-d H:i:s" }}</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'core:superuser_monitor' %}" class="btn btn-sm btn-outline-secondary">🔄 تحديث</a>
+        <a href="{% url 'core:export_xlsx' 'activity_logs' %}?action={{ filters.action|urlencode }}&country={{ filters.country|urlencode }}&device={{ filters.device|urlencode }}&q={{ filters.q|urlencode }}" class="btn btn-sm btn-success">
+            📥 تصدير سجل النشاط XLSX
+        </a>
+        <a href="{% url 'core:export_xlsx' 'inventory' %}" class="btn btn-sm btn-outline-primary">📥 المخزون XLSX</a>
+        <a href="{% url 'core:export_xlsx' 'sales' %}" class="btn btn-sm btn-outline-primary">📥 المبيعات XLSX</a>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">المتصلون حاليًا (آخر 5 دقائق)</div>
+                <div class="fs-3 fw-bold text-success">{{ live_count }}</div>
+                <div class="small text-muted">جلسة نشطة</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">الزيارات (اليوم / الإجمالي)</div>
+                <div class="fs-3 fw-bold text-primary">{{ today_visits }} <span class="fs-6 text-muted">/ {{ total_visits }}</span></div>
+                <div class="small text-muted">إجمالي الأحداث: {{ total_events }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">الأخطاء المسجلة (4xx/5xx)</div>
+                <div class="fs-3 fw-bold {% if errors_count > 0 %}text-danger{% else %}text-success{% endif %}">{{ errors_count }}</div>
+                <div class="small text-muted">أخطاء HTTP والخادم</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">حالة المزامنة وقاعدة البيانات</div>
+                <div class="fs-5 fw-bold {% if sync_status.db_ok %}text-success{% else %}text-danger{% endif %}">
+                    {% if sync_status.db_ok %}✅ قاعدة البيانات متصلة{% else %}❌ خطأ في القاعدة{% endif %}
+                </div>
+                <div class="small text-muted">
+                    أسعار الصرف:
+                    {% if sync_status.latest_rate %}
+                        {{ sync_status.latest_rate.effective_at|date:"Y-m-d H:i" }}
+                    {% else %}
+                        غير متوفر
+                    {% endif %}
+                    • تقارير مجدولة نشطة: {{ sync_status.active_reports_count }}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 1. Live Users -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">🟢 المستخدمون المتصلون حاليًا (Live Users)</h5>
+        <span class="badge bg-success">{{ live_count }} متصل</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>المستخدم</th>
+                    <th>الدولة</th>
+                    <th>الجهاز</th>
+                    <th>المتصفح / النظام</th>
+                    <th>IP</th>
+                    <th>آخر صفحة</th>
+                    <th>آخر ظهور</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in live_sessions %}
+                <tr>
+                    <td>
+                        <strong>{{ s.user.full_name|default:s.user.username }}</strong>
+                        <span class="text-muted small">({{ s.user.username }})</span>
+                    </td>
+                    <td><span class="badge bg-light text-dark border">{{ s.country }}</span></td>
+                    <td>{{ s.device_type }}</td>
+                    <td>{{ s.browser }} / {{ s.os_name }}</td>
+                    <td><code>{{ s.ip_address|default:"—" }}</code></td>
+                    <td><code>{{ s.last_path }}</code></td>
+                    <td class="text-muted small">{{ s.last_seen_at|date:"Y-m-d H:i:s" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-3">لا يوجد مستخدمون متصلون خلال آخر 5 دقائق.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 3. System Analytics: Countries, Devices, Browsers, Errors -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white"><h6 class="mb-0">🌍 الدول (النشاط والزيارات)</h6></div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        {% for c in countries_stats %}
+                        <tr>
+                            <td class="ps-3">{{ c.country }}</td>
+                            <td class="text-end pe-3 fw-bold">{{ c.cnt }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="2" class="text-center text-muted py-3">لا توجد بيانات بعد</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white"><h6 class="mb-0">📱 الأجهزة والمتصفحات</h6></div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        {% for d in devices_stats %}
+                        <tr>
+                            <td class="ps-3">جهاز: {{ d.device_type }}</td>
+                            <td class="text-end pe-3 fw-bold">{{ d.cnt }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% for b in browsers_stats %}
+                        <tr class="table-light">
+                            <td class="ps-3 text-muted">متصفح: {{ b.browser }}</td>
+                            <td class="text-end pe-3">{{ b.cnt }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">⚠️ أحدث الأخطاء</h6>
+                <span class="badge bg-danger">{{ errors_count }}</span>
+            </div>
+            <div class="card-body p-0" style="max-height: 260px; overflow-y: auto;">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        {% for err in recent_errors %}
+                        <tr>
+                            <td class="ps-3">
+                                <span class="badge bg-danger">{{ err.status_code }}</span>
+                                <code class="small">{{ err.path }}</code>
+                                <div class="small text-muted">{{ err.username_snapshot }} • {{ err.created_at|date:"m-d H:i" }}</div>
+                                {% if err.error_detail %}
+                                <div class="small text-danger">{{ err.error_detail|truncatechars:120 }}</div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td class="text-center text-muted py-3">لا توجد أخطاء مسجلة 🎉</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Activity Logs -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0">📜 سجل نشاط المستخدمين (Activity Logs)</h5>
+            <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
+                <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" style="width: 170px;" placeholder="بحث مستخدم أو مسار...">
+                <select name="action" class="form-select form-select-sm" style="width: 120px;">
+                    <option value="">كل الإجراءات</option>
+                    {% for act in available_actions %}
+                    <option value="{{ act }}" {% if filters.action == act %}selected{% endif %}>{{ act }}</option>
+                    {% endfor %}
+                </select>
+                <select name="device" class="form-select form-select-sm" style="width: 115px;">
+                    <option value="">كل الأجهزة</option>
+                    {% for dev in available_devices %}
+                    <option value="{{ dev }}" {% if filters.device == dev %}selected{% endif %}>{{ dev }}</option>
+                    {% endfor %}
+                </select>
+                <select name="country" class="form-select form-select-sm" style="width: 120px;">
+                    <option value="">كل الدول</option>
+                    {% for c in available_countries %}
+                    <option value="{{ c }}" {% if filters.country == c %}selected{% endif %}>{{ c }}</option>
+                    {% endfor %}
+                </select>
+                <div class="form-check form-check-inline mb-0">
+                    <input class="form-check-input" type="checkbox" id="errorsOnlyChk" name="errors_only" value="1" {% if filters.errors_only %}checked{% endif %}>
+                    <label class="form-check-label small" for="errorsOnlyChk">أخطاء فقط</label>
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary">تصفية</button>
+            </form>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>الوقت</th>
+                    <th>المستخدم</th>
+                    <th>الإجراء</th>
+                    <th>الطريقة</th>
+                    <th>المسار</th>
+                    <th>الحالة</th>
+                    <th>الدولة</th>
+                    <th>الجهاز / المتصفح</th>
+                    <th>IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr class="{% if log.status_code >= 400 %}table-danger{% endif %}">
+                    <td class="text-muted small text-nowrap">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+                    <td><strong>{{ log.username_snapshot|default:"زائر" }}</strong></td>
+                    <td><span class="badge bg-secondary">{{ log.action_type }}</span></td>
+                    <td><code>{{ log.method }}</code></td>
+                    <td><code>{{ log.path }}</code></td>
+                    <td>
+                        <span class="badge {% if log.status_code >= 400 %}bg-danger{% elif log.status_code >= 300 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                            {{ log.status_code }}
+                        </span>
+                    </td>
+                    <td>{{ log.country }}</td>
+                    <td class="small">{{ log.device_type }} • {{ log.browser }}</td>
+                    <td><code class="small">{{ log.ip_address|default:"—" }}</code></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" class="text-center text-muted py-4">لا توجد سجلات مطابقة.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

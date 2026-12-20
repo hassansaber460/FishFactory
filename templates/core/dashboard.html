@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block content %}
+<section id="f3d-workspace-panel" class="f3d-pro-shell" aria-label="لوحة عمليات المصنع المتكاملة">
+    <header class="f3d-hero-bar">
+        <div class="f3d-hero-identity">
+            <div class="f3d-hero-status-pill"><span class="f3d-live-dot"></span> نظام التشغيل الحي</div>
+            <h1 class="f3d-hero-title">مركز عمليات مصنع الأسماك — أسماك الدقم الطيبة</h1>
+            <p class="f3d-hero-sub">متابعة لحظية من استلام الصيد والفحص حتى التجميد والتخزين وإصدار الفواتير والطباعة</p>
+        </div>
+        <div class="f3d-hero-actions">
+            <span class="f3d-hero-clock mono" title="الساعة الحية في مسقط">🕒 <span id="f3d-live-clock" data-server-now="{{ freezer_tree.server_now_iso }}">{{ freezer_tree.server_time_str }}</span></span>
+            <button type="button" id="f3d-notif-quick-btn" class="btn btn-sm btn-warning">🔔 تفعيل الإشعارات</button>
+        </div>
+    </header>
+
+    <div id="f3d-kpi-row" class="f3d-kpi-strip" aria-label="مؤشرات الأداء الفورية"></div>
+
+    <div id="f3d-live-toast" class="f3d-workspace-toast" style="display: none;"></div>
+    <div id="f3d-breadcrumbs" class="f3d-workspace-crumbs"></div>
+
+    <div class="f3d-pro-stage">
+        <div class="f3d-workspace-subhead">
+            <h2 id="ins-title" class="f3d-stage-title">مركز التشغيل</h2>
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                <a id="f3d-add-child-btn" href="{% url 'catalog:storage_location_create' %}" class="btn btn-sm btn-teal" style="display: none;">+ تقسيم فرعي</a>
+                <a id="f3d-balances-btn" href="{% url 'inventory:balance_list' %}" class="btn btn-sm btn-outline" style="display: none;">الأرصدة</a>
+                <span id="ins-badge" class="badge badge-primary">مباشر</span>
+            </div>
+        </div>
+
+        <div class="f3d-workspace-grid">
+            <div id="ins-summary" class="f3d-workspace-main-col"></div>
+            <aside id="f3d-tree-col" class="f3d-workspace-tree-col">
+                <h3 class="f3d-workspace-tree-title">السجلات والوحدات المباشرة</h3>
+                <div id="ins-tree"></div>
+            </aside>
+        </div>
+    </div>
+
+    <footer class="f3d-workspace-footer">
+        <span>إجمالي المخزون المشغول: <strong id="f3d-footer-used" class="mono">0</strong> كجم</span>
+        <span>السعة الكلية للفريزرات: <strong id="f3d-footer-cap" class="mono">—</strong></span>
+    </footer>
+</section>
+
+<div id="f3d-notif-popup-stack" style="position:fixed;bottom:1.2rem;left:1rem;z-index:1200;display:flex;flex-direction:column;gap:0.5rem;max-width:340px;width:calc(100vw - 2rem);pointer-events:auto;"></div>
+{% include "includes/factory_workspace_data.html" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/duqm_charts.js' %}?v=20261218k"></script>
+<script src="{% static 'js/factory3d.js' %}?v=20261218k"></script>
+{% endblock %}

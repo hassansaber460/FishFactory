@@ -1,0 +1,190 @@
+{% load static qr_tags %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>طباعة فاتورة البيع {{ invoice.invoice_number }} — أسماك الدقم الطيبة | DUQM GOOD FISH LLC</title>
+    {% include "includes/invoice_print_theme.html" %}
+</head>
+<body class="inv-tpl-{{ active_invoice_template|default:'CLASSIC' }}">
+    <div class="actions-bar no-print" style="max-width: 820px; margin: 0 auto 0.75rem; display: flex; justify-content: space-between; gap: 0.5rem;">
+        <a href="{% url 'sales:invoice_detail' invoice.pk %}" class="btn btn-secondary">عودة لتفاصيل الفاتورة</a>
+        <button type="button" onclick="window.print()" class="btn btn-teal">🖨️ طباعة الآن (صفحة واحدة)</button>
+    </div>
+
+    <div class="print-sheet">
+        <div class="inv-corner-top"></div>
+        <div class="inv-corner-bottom"></div>
+        <div class="inv-watermark" aria-hidden="true">
+            <img src="{% static 'img/logo.png' %}" alt="">
+            <span>أسماك الدقم الطيبة • DUQM GOOD FISH LLC</span>
+        </div>
+        <div class="inv-content-layer">
+        <header class="print-header">
+            <div class="print-brand">
+                <img src="{% static 'img/logo.png' %}" alt="أسماك الدقم الطيبة" class="inv-logo">
+                <div>
+                    <div style="font-size: 1.15rem; font-weight: 800; color: #072530;">أسماك الدقم الطيبة</div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #0f766e;">DUQM GOOD FISH LLC</div>
+                </div>
+            </div>
+            <div style="text-align:left;">
+                <div style="font-size: 1.25rem; font-weight: 900; color: #072530;">فاتورة مبيعات</div>
+                <div style="font-size: 0.85rem; font-weight: 800; color: #475569;">{% if invoice.sale_type == 'EXPORT' %}EXPORT INVOICE{% else %}SALES INVOICE{% endif %}</div>
+                <span class="inv-title-badge">{{ invoice.get_status_display }}</span>
+            </div>
+        </header>
+
+        <div class="inv-body-pad">
+        <div class="inv-meta-strip">
+            <div class="inv-meta-list">
+                <div>رقم الفاتورة / Invoice No: <strong class="mono">{{ invoice.invoice_number }}</strong></div>
+                <div>تاريخ الإصدار / Date: <strong dir="ltr">{{ invoice.invoice_date|date:"Y-m-d H:i" }}</strong></div>
+                <div>تاريخ الاستحقاق / Due Date: <strong dir="ltr">{{ invoice.due_date|date:"Y-m-d"|default:"—" }}</strong></div>
+                <div>العملة / Currency: <strong class="mono">{{ invoice.currency.code }} ({{ invoice.exchange_rate }})</strong></div>
+                <div>نوع البيع / Type: <strong>{{ invoice.get_sale_type_display }}</strong></div>
+                <div>الوجهة / الحاوية: <strong>{{ invoice.destination_country|default:"—" }} / {{ invoice.container_number|default:"—" }}</strong></div>
+            </div>
+            {% if qr_url %}
+            <div class="inv-qr-box">
+                {% qr_svg qr_url 78 %}
+                <div class="inv-qr-caption">امسح لفتح الفاتورة</div>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="inv-parties-grid">
+            <div class="inv-party-box">
+                <div class="inv-ribbon-title">بيانات المُصدر / FROM</div>
+                <div style="font-weight:800;font-size:12px;">أسماك الدقم الطيبة | DUQM GOOD FISH LLC</div>
+                <div class="muted" style="font-size:10.5px;">سلطنة عُمان — المنطقة الاقتصادية الخاصة بالدقم</div>
+                <div class="muted" style="font-size:10.5px;">الاعتماد: {% if invoice.approved_by %}{{ invoice.approved_by.full_name|default:invoice.approved_by.username }}{% else %}مسودة{% endif %}</div>
+            </div>
+            <div class="inv-party-box">
+                <div class="inv-ribbon-title is-teal">بيانات العميل / BILL TO</div>
+                <div style="font-weight:800;font-size:12px;">{{ invoice.customer.name }} (<span class="mono">{{ invoice.customer.code }}</span>)</div>
+                <div class="muted" style="font-size:10.5px;">{{ invoice.customer.country|default:"سلطنة عُمان" }} {% if invoice.customer.phone %}• {{ invoice.customer.phone }}{% endif %}</div>
+                <div class="muted" style="font-size:10.5px;">نوع السداد: {{ invoice.get_payment_type_display }} • إنكوترمز: {{ invoice.incoterm|default:"—" }}</div>
+            </div>
+        </div>
+
+        <h2 class="print-section-title">بنود المنتجات</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>المنتج والمواصفات</th>
+                    <th>الكمية (كجم)</th>
+                    <th>سعر الوحدة</th>
+                    <th>الخصم</th>
+                    <th>الإجمالي ({{ invoice.currency.code }})</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td class="mono">{{ forloop.counter }}</td>
+                    <td>
+                        <span class="mono">{{ item.product.code }}</span> —
+                        {{ item.product.fish_size.fish_species.name_ar }}
+                        ({{ item.product.fish_size.size.name_ar }} / {{ item.product.fish_grade.name_ar }})
+                    </td>
+                    <td class="mono">{{ item.quantity }}</td>
+                    <td class="mono">{{ item.unit_price }}</td>
+                    <td class="mono">{{ item.discount_amount }}</td>
+                    <td class="mono"><strong>{{ item.line_total }}</strong></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align: center;">لا توجد بنود مسجلة في الفاتورة.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if expenses %}
+        <h2 class="print-section-title">المصروفات الإضافية</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>نوع المصروف</th>
+                    <th>الكمية</th>
+                    <th>سعر الوحدة</th>
+                    <th>الإجمالي ({{ invoice.currency.code }})</th>
+                    <th>ملاحظات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for exp in expenses %}
+                <tr>
+                    <td>{{ exp.expense_type.name_ar }} (<span class="mono">{{ exp.expense_type.code }}</span>)</td>
+                    <td class="mono">{{ exp.quantity }}</td>
+                    <td class="mono">{{ exp.unit_price }}</td>
+                    <td class="mono"><strong>{{ exp.line_total }}</strong></td>
+                    <td>{{ exp.notes|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        <div class="print-totals">
+            <div class="print-totals-box">
+                <div class="print-totals-row">
+                    <span>المجموع الفرعي للبنود</span>
+                    <strong class="mono">{{ invoice.subtotal_amount }} {{ invoice.currency.symbol }}</strong>
+                </div>
+                <div class="print-totals-row">
+                    <span>إجمالي المصروفات الإضافية</span>
+                    <strong class="mono">{{ invoice.additional_expense_total }} {{ invoice.currency.symbol }}</strong>
+                </div>
+                <div class="print-totals-row grand">
+                    <span>الإجمالي النهائي للفاتورة</span>
+                    <span class="mono">{{ invoice.total_amount }} {{ invoice.currency.symbol }}</span>
+                </div>
+            </div>
+        </div>
+
+        <section class="print-terms-box">
+            <div class="print-info-label">شروط التسليم</div>
+            {% if delivery_terms_list %}
+                <ul style="margin: .35rem 0 0; padding-inline-start: 1.25rem;">
+                    {% for term in delivery_terms_list %}
+                    <li style="margin-bottom: .25rem;">
+                        <strong>{{ term.name_ar }}</strong>
+                        {% if term.description %}<span style="color: #475569;"> — {{ term.description }}</span>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p style="margin: .3rem 0 0; color: #64748b; font-weight: 600;">لا توجد شروط تسليم</p>
+            {% endif %}
+            {% if invoice.notes %}
+            <div style="margin-top: .85rem; padding-top: .7rem; border-top: 1px solid #e2e8f0;">
+                <div class="print-info-label">ملاحظات الفاتورة</div>
+                <div>{{ invoice.notes }}</div>
+            </div>
+            {% endif %}
+        </section>
+
+        <footer class="print-signatures">
+            <div>إعداد الفاتورة<br><br>....................</div>
+            <div>الاعتماد والمراجعة<br><br>....................</div>
+            <div>التوقيع والختم<br><img src="{% static 'img/logo.png' %}" alt="" style="width:32px;height:32px;border-radius:50%;opacity:0.35;margin-top:4px;"></div>
+        </footer>
+        </div>
+        </div>
+    </div>
+    <script src="{% static 'js/app.js' %}?v=20261212bt"></script>
+    <script>
+    (function () {
+        if (window.location && /(?:^|[?&])autoprint=1(?:&|$)/.test(window.location.search || "")) {
+            window.addEventListener("load", function () {
+                setTimeout(function () { window.print(); }, 250);
+            });
+        }
+    })();
+    </script>
+</body>
+</html>

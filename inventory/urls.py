@@ -1,0 +1,66 @@
+from django.urls import path
+
+from inventory import views
+
+app_name = "inventory"
+
+urlpatterns = [
+    path("", views.InventoryDashboardView.as_view(), name="dashboard"),
+    path("cold-storage-3d/", views.ColdStorage3DView.as_view(), name="cold_storage_3d"),
+    path("cold-storage-3d/state/", views.cold_storage_3d_state_api, name="cold_storage_3d_state"),
+    path("cold-storage-3d/quick-receive/", views.cold_storage_3d_receive_api, name="cold_storage_3d_receive"),
+    path("cold-storage-3d/receiving-stats/", views.cold_storage_3d_receiving_stats_api, name="cold_storage_3d_receiving_stats"),
+    path("cold-storage-3d/receive/<int:pk>/update/", views.cold_storage_3d_receive_update_api, name="cold_storage_3d_receive_update"),
+    path("cold-storage-3d/quick-receive-invoice/", views.cold_storage_3d_receive_invoice_api, name="cold_storage_3d_receive_invoice"),
+    path("cold-storage-3d/receive-invoice/<int:pk>/update/", views.cold_storage_3d_receive_invoice_update_api, name="cold_storage_3d_receive_invoice_update"),
+    path("cold-storage-3d/receive-invoice/<int:pk>/payment/", views.cold_storage_3d_receive_invoice_payment_api, name="cold_storage_3d_receive_invoice_payment"),
+    path("cold-storage-3d/inspection/create/", views.cold_storage_3d_inspection_create_api, name="cold_storage_3d_inspection_create"),
+    path("cold-storage-3d/inspection-item/create/", views.cold_storage_3d_inspection_item_create_api, name="cold_storage_3d_inspection_item_create"),
+    path("cold-storage-3d/receiving-batch/<int:pk>/complete/", views.cold_storage_3d_receiving_complete_api, name="cold_storage_3d_receiving_complete"),
+    path("cold-storage-3d/production/create/", views.cold_storage_3d_production_create_api, name="cold_storage_3d_production_create"),
+    path("cold-storage-3d/production/<int:pk>/add-input/", views.cold_storage_3d_production_input_add_api, name="cold_storage_3d_production_input_add"),
+    path("cold-storage-3d/production/<int:pk>/issue-lots/", views.cold_storage_3d_production_issue_lots_api, name="cold_storage_3d_production_issue_lots"),
+    path("cold-storage-3d/production/<int:pk>/complete/", views.cold_storage_3d_production_complete_api, name="cold_storage_3d_production_complete"),
+    path("cold-storage-3d/quick-transfer/", views.cold_storage_3d_transfer_api, name="cold_storage_3d_transfer"),
+    path("cold-storage-3d/reserve-lot/", views.cold_storage_3d_reserve_lot_api, name="cold_storage_3d_reserve_lot"),
+    path("cold-storage-3d/sales/invoice/create/", views.cold_storage_3d_sales_invoice_create_api, name="cold_storage_3d_sales_invoice_create"),
+    path("cold-storage-3d/sales/invoice/quick-create/", views.cold_storage_3d_sales_invoice_quick_create_api, name="cold_storage_3d_sales_invoice_quick_create"),
+    path("cold-storage-3d/sales/invoice/<int:pk>/add-item/", views.cold_storage_3d_sales_item_add_api, name="cold_storage_3d_sales_item_add"),
+    path("cold-storage-3d/sales/invoice/<int:pk>/add-expense/", views.cold_storage_3d_sales_expense_add_api, name="cold_storage_3d_sales_expense_add"),
+    path("cold-storage-3d/sales/invoice/<int:pk>/update-meta/", views.cold_storage_3d_sales_invoice_update_meta_api, name="cold_storage_3d_sales_invoice_update_meta"),
+    path("cold-storage-3d/sales/invoice/<int:pk>/approve/", views.cold_storage_3d_sales_invoice_approve_api, name="cold_storage_3d_sales_invoice_approve"),
+    path("cold-storage-3d/sales/invoice/<int:pk>/cancel/", views.cold_storage_3d_sales_invoice_cancel_api, name="cold_storage_3d_sales_invoice_cancel"),
+    path("cold-storage-3d/sales/invoice/<int:pk>/payment/", views.cold_storage_3d_sales_payment_api, name="cold_storage_3d_sales_payment"),
+    path("cold-storage-3d/sales/item/<int:pk>/dispatch/", views.cold_storage_3d_sales_dispatch_api, name="cold_storage_3d_sales_dispatch"),
+    path("cold-storage-3d/analytics/", views.cold_storage_3d_analytics_period_api, name="cold_storage_3d_analytics_period"),
+    path("cold-storage-3d/reports/create/", views.cold_storage_3d_report_create_api, name="cold_storage_3d_report_create"),
+    path("cold-storage-3d/reports/<int:pk>/run-now/", views.cold_storage_3d_report_run_now_api, name="cold_storage_3d_report_run_now"),
+    path("cold-storage-3d/reports/<int:pk>/toggle/", views.cold_storage_3d_report_toggle_api, name="cold_storage_3d_report_toggle"),
+    path("cold-storage-3d/reports/<int:pk>/delete/", views.cold_storage_3d_report_delete_api, name="cold_storage_3d_report_delete"),
+    path("cold-storage-3d/reports/check/", views.cold_storage_3d_reports_check_api, name="cold_storage_3d_reports_check"),
+    path("cold-storage-3d/reports/notifications/read/", views.cold_storage_3d_notification_read_api, name="cold_storage_3d_notification_read"),
+    # ProductionBatches & Inputs
+    path("batches/", views.ProductionBatchListView.as_view(), name="batch_list"),
+    path("batches/create/", views.batch_create_view, name="batch_create"),
+    path("batches/<int:pk>/", views.ProductionBatchDetailView.as_view(), name="batch_detail"),
+    path("batches/<int:pk>/edit/", views.batch_update_view, name="batch_update"),
+    path("batches/<int:pk>/complete/", views.batch_complete_view, name="batch_complete"),
+    path("batches/<int:pk>/cancel/", views.batch_cancel_view, name="batch_cancel"),
+    path("batches/<int:batch_pk>/inputs/add/", views.batch_input_create_view, name="batch_input_create"),
+    path("batches/<int:batch_pk>/inputs/<int:pk>/edit/", views.batch_input_update_view, name="batch_input_update"),
+    path("batches/<int:batch_pk>/inputs/<int:pk>/delete/", views.batch_input_delete_view, name="batch_input_delete"),
+    # StockLots (Read-only + controlled status transitions)
+    path("lots/", views.StockLotListView.as_view(), name="lot_list"),
+    path("lots/<int:pk>/", views.StockLotDetailView.as_view(), name="lot_detail"),
+    path("lots/<int:pk>/change-status/", views.lot_change_status_view, name="lot_change_status"),
+    # StockBalances (Read-only)
+    path("balances/", views.StockBalanceListView.as_view(), name="balance_list"),
+    path("balances/<int:pk>/", views.StockBalanceDetailView.as_view(), name="balance_detail"),
+    # StockMovements (Immutable ledger + TRANSFER, ADJUSTMENT, REVERSAL)
+    path("movements/", views.StockMovementListView.as_view(), name="movement_list"),
+    path("movements/transfer/", views.stock_transfer_view, name="transfer_create"),
+    path("movements/adjust/", views.stock_adjustment_view, name="adjustment_create"),
+    path("movements/sale-issue/", views.stock_sale_issue_view, name="sale_issue_create"),
+    path("movements/<int:pk>/", views.StockMovementDetailView.as_view(), name="movement_detail"),
+    path("movements/<int:pk>/reverse/", views.stock_reversal_view, name="movement_reverse"),
+]

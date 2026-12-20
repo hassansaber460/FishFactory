@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}تقارير المنتجات والدول الأكثر استهلاكاً - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'inventory:cold_storage_3d' %}">المصنع التفاعلي 3D</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <span class="current">تقارير المنتجات والدول الأكثر استهلاكاً</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">📦 تقارير كل المنتجات والدول الأكثر استهلاكاً</h1>
+        <p class="page-subtitle">
+            تحليل شامل للكميات المستلمة والمقبولة، الإنتاج، أرصدة الثلاجات، المبيعات المعتمدة، والدولة الأكثر استهلاكاً لكل منتج
+            &bull; النطاق: <strong>{{ report.period_label }}</strong>
+        </p>
+    </div>
+    <div class="actions-bar no-print">
+        <a href="{% url 'core:export_xlsx' 'products_report' %}?mode={{ selected_mode }}&date={{ selected_date }}" class="btn btn-primary">📥 تصدير XLSX</a>
+        <a href="{% url 'core:export_pdf' 'products_report' %}?mode={{ selected_mode }}&date={{ selected_date }}" class="btn btn-danger">📄 تصدير PDF</a>
+        <button type="button" onclick="window.print()" class="btn btn-teal">🖨️ طباعة التقرير</button>
+        <a href="{% url 'inventory:cold_storage_3d' %}" class="btn btn-primary">العودة للمصنع 3D</a>
+    </div>
+</div>
+
+<!-- Period Filter -->
+<div class="card no-print" style="margin-bottom: 1rem;">
+    <form method="get" class="filter-form" style="align-items: flex-end; gap: 0.65rem; flex-wrap: wrap;">
+        <div class="actions-bar" style="margin: 0;">
+            <a href="?mode=day&date={{ selected_date }}" class="btn btn-sm {% if selected_mode == 'day' %}btn-primary{% else %}btn-secondary{% endif %}">اليوم</a>
+            <a href="?mode=month&date={{ selected_date }}" class="btn btn-sm {% if selected_mode == 'month' %}btn-primary{% else %}btn-secondary{% endif %}">الشهر</a>
+            <a href="?mode=year&date={{ selected_date }}" class="btn btn-sm {% if selected_mode == 'year' %}btn-primary{% else %}btn-secondary{% endif %}">السنة</a>
+            <a href="?mode=all" class="btn btn-sm {% if selected_mode == 'all' %}btn-primary{% else %}btn-secondary{% endif %}">الإجمالي الكلي</a>
+        </div>
+        <div class="filter-field" style="min-width: 170px;">
+            <label for="id_rep_date">التاريخ المرجعي</label>
+            <input id="id_rep_date" type="date" name="date" value="{{ selected_date }}" class="form-control">
+        </div>
+        <input type="hidden" name="mode" value="{% if selected_mode == 'all' %}day{% else %}{{ selected_mode }}{% endif %}">
+        <button type="submit" class="btn btn-teal btn-sm">تطبيق الفترة</button>
+    </form>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="stats-grid" style="margin-bottom: 1.15rem;">
+    <div class="stat-card" style="border-right-color: #0f766e;">
+        <div class="stat-label">عدد المنتجات المسجلة</div>
+        <div class="stat-value mono">{{ report.total_products_count }}</div>
+        <div class="stat-hint">{{ report.period_label }}</div>
+    </div>
+    <div class="stat-card" style="border-right-color: #2563eb;">
+        <div class="stat-label">إجمالي المبيعات المعتمدة</div>
+        <div class="stat-value mono">{{ report.total_sold_kg }} كجم</div>
+        <div class="stat-hint">على مستوى جميع المنتجات</div>
+    </div>
+    <div class="stat-card" style="border-right-color: #16a34a;">
+        <div class="stat-label">المنتج الأكثر مبيعاً</div>
+        <div class="stat-value" style="font-size: 0.96rem;">{{ report.top_product_label }}</div>
+        <div class="stat-hint mono">{{ report.top_product_sold_kg }} كجم</div>
+    </div>
+    <div class="stat-card" style="border-right-color: #d97706;">
+        <div class="stat-label">الدولة الأكثر استهلاكاً</div>
+        <div class="stat-value" style="font-size: 1.05rem; color: #b45309;">🌍 {{ report.top_country_name }}</div>
+        <div class="stat-hint mono">{{ report.top_country_qty_kg }} كجم ({{ report.top_country_share_pct }}%)</div>
+    </div>
+</div>
+
+<!-- Table 1: Countries Ranking -->
+<div class="card table-wrap" style="margin-bottom: 1.25rem; border-right: 4px solid #d97706;">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">🌍 الدول الأكثر استهلاكاً للمنتجات</h2>
+            <p class="muted" style="font-size: 0.82rem; margin: 0.15rem 0 0;">مرتبة تنازلياً حسب إجمالي الكمية المستهلكة (كجم) من الفواتير المعتمدة</p>
+        </div>
+        <span class="badge badge-warning">{{ report.country_rows|length }} دولة</span>
+    </div>
+    {% if report.country_rows %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>الترتيب</th>
+                <th>الدولة</th>
+                <th>الكمية المستهلكة (كجم)</th>
+                <th>نسبة الاستهلاك</th>
+                <th>إجمالي المبيعات ({{ report.base_currency_code }})</th>
+                <th>عدد الفواتير</th>
+                <th>المنتج الأكثر استهلاكاً فيها</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cr in report.country_rows %}
+            <tr>
+                <td class="mono"><strong>#{{ forloop.counter }}</strong></td>
+                <td><strong>{{ cr.country }}</strong></td>
+                <td class="mono"><strong>{{ cr.total_qty_kg }}</strong></td>
+                <td class="mono">
+                    <span class="badge {% if forloop.first %}badge-warning{% else %}badge-primary{% endif %}">{{ cr.share_pct }}%</span>
+                </td>
+                <td class="mono">{{ cr.total_base_amount }}</td>
+                <td class="mono">{{ cr.invoices_count }}</td>
+                <td>{{ cr.top_product_label }} <span class="muted mono">({{ cr.top_product_kg }} كجم)</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد مبيعات معتمدة في هذه الفترة لتحديد الدول الأكثر استهلاكاً.</div>
+    {% endif %}
+</div>
+
+<!-- Table 2: All Products Full Breakdown -->
+<div class="card table-wrap" style="margin-bottom: 1.25rem; border-right: 4px solid #0f766e;">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">📦 تقرير كل المنتجات (المستلم / الإنتاج / المتاح / المبيعات / الدولة الأكثر استهلاكاً)</h2>
+            <p class="muted" style="font-size: 0.82rem; margin: 0.15rem 0 0;">يوضح إجمالي المستلم لنوع السمك (قبل الفرز للمقاسات والدرجات)، الإنتاج، رصيد الثلاجات، المبيعات، وتوزيع الدول</p>
+        </div>
+        <span class="badge badge-primary">{{ report.product_rows|length }} منتج</span>
+    </div>
+    {% if report.product_rows %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>المنتج</th>
+                <th>مستلم النوع (كجم)</th>
+                <th>مقبول النوع (كجم)</th>
+                <th>الإنتاج (كجم / صناديق)</th>
+                <th>الرصيد المتاح (كجم)</th>
+                <th>المبيعات المعتمدة (كجم)</th>
+                <th>قيمة المبيعات ({{ report.base_currency_code }})</th>
+                <th>المنصرف الفعلي (كجم)</th>
+                <th>الدولة الأكثر استهلاكاً وتوزيع الدول</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pr in report.product_rows %}
+            <tr>
+                <td>
+                    <strong>{{ pr.product_label }}</strong>
+                    <div class="muted mono" style="font-size: 0.74rem;">{{ pr.product_code }}</div>
+                </td>
+                <td class="mono">{{ pr.species_received_kg }}</td>
+                <td class="mono" style="color: #047857;">{{ pr.species_accepted_kg }}</td>
+                <td class="mono">{{ pr.produced_kg }} <span class="muted">({{ pr.produced_boxes }})</span></td>
+                <td class="mono"><strong>{{ pr.on_hand_kg }}</strong></td>
+                <td class="mono" style="color: #1d4ed8;"><strong>{{ pr.sold_qty_kg }}</strong></td>
+                <td class="mono">{{ pr.sold_base_amount }}</td>
+                <td class="mono">{{ pr.dispatched_kg }}</td>
+                <td>
+                    {% if pr.top_country != '—' %}
+                        <span class="badge badge-warning">🌍 {{ pr.top_country }} — {{ pr.top_country_kg }} كجم ({{ pr.top_country_pct }}%)</span>
+                        {% if pr.countries_breakdown|length > 1 %}
+                        <div class="muted" style="font-size: 0.75rem; margin-top: 0.25rem;">
+                            {% for cb in pr.countries_breakdown %}
+                                {{ cb.country }}: <span class="mono">{{ cb.qty_kg }}</span> ({{ cb.share_pct }}%){% if not forloop.last %} &bull; {% endif %}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    {% else %}
+                        <span class="muted">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد منتجات مسجلة في النظام بعد.</div>
+    {% endif %}
+</div>
+
+<!-- Table 3: Receiving & QC by Species -->
+<div class="card table-wrap" style="border-right: 4px solid #0284c7;">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">🚚 الكميات المستلمة والمقبولة والمرفوضة حسب نوع السمك</h2>
+        </div>
+        <span class="badge badge-primary">{{ report.species_receiving_rows|length }} نوع</span>
+    </div>
+    {% if report.species_receiving_rows %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>نوع السمك</th>
+                <th>عدد الدفعات</th>
+                <th>إجمالي المستلم (كجم)</th>
+                <th>المقبول للإنتاج (كجم)</th>
+                <th>المرفوض (كجم)</th>
+                <th>الهالك (كجم)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for sr in report.species_receiving_rows %}
+            <tr>
+                <td><strong>{{ sr.species_name }}</strong> <span class="muted mono">({{ sr.species_code }})</span></td>
+                <td class="mono">{{ sr.batches_count }}</td>
+                <td class="mono"><strong>{{ sr.received_kg }}</strong></td>
+                <td class="mono" style="color: #047857;"><strong>{{ sr.accepted_kg }}</strong></td>
+                <td class="mono">{{ sr.rejected_kg }}</td>
+                <td class="mono" style="color: #dc2626;">{{ sr.waste_kg }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">لا توجد كميات مستلمة مفحوصة في هذه الفترة.</div>
+    {% endif %}
+</div>
+{% endblock %}

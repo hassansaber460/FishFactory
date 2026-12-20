@@ -1,17 +1,13 @@
 {% if is_paginated %}
 <nav class="pagination" aria-label="التنقل بين الصفحات">
     {% if page_obj.has_previous %}
-        <a class="btn btn-secondary btn-sm" href="?{% if filter_querystring %}{{ filter_querystring }}&{% endif %}page=1">الأولى</a>
-        <a class="btn btn-secondary btn-sm" href="?{% if filter_querystring %}{{ filter_querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">السابقة</a>
+        <a href="?page=1{% if querystring %}&{{ querystring }}{% endif %}">الأولى</a>
+        <a href="?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">السابقة</a>
     {% endif %}
-
-    <span class="badge badge-muted">
-        صفحة {{ page_obj.number }} من {{ page_obj.paginator.num_pages }}
-    </span>
-
+    <span class="current">صفحة {{ page_obj.number }} من {{ page_obj.paginator.num_pages }}</span>
     {% if page_obj.has_next %}
-        <a class="btn btn-secondary btn-sm" href="?{% if filter_querystring %}{{ filter_querystring }}&{% endif %}page={{ page_obj.next_page_number }}">التالية</a>
-        <a class="btn btn-secondary btn-sm" href="?{% if filter_querystring %}{{ filter_querystring }}&{% endif %}page={{ page_obj.paginator.num_pages }}">الأخيرة</a>
+        <a href="?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">التالية</a>
+        <a href="?page={{ page_obj.paginator.num_pages }}{% if querystring %}&{{ querystring }}{% endif %}">الأخيرة</a>
     {% endif %}
 </nav>
 {% endif %}

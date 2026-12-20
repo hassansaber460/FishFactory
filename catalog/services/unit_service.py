@@ -1,10 +1,11 @@
 from decimal import Decimal, InvalidOperation
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.db.models import ProtectedError
 
 from catalog.models import UnitOfMeasure
 from catalog.services.exceptions import CatalogProtectedError, CatalogValidationError
+from core.db import immediate_tx
 
 # Single source of truth: the model's choices (WEIGHT, COUNT, PACKAGING).
 ALLOWED_UNIT_TYPES = tuple(UnitOfMeasure.UnitType.values)
@@ -45,7 +46,7 @@ def _validate_unit_rules(*, code: str, name: str, symbol: str, unit_type: str, f
     return _parse_positive_factor(factor_to_base)
 
 
-@transaction.atomic
+@immediate_tx
 def create_unit(
     *,
     code: str,
@@ -82,7 +83,7 @@ def create_unit(
     return unit
 
 
-@transaction.atomic
+@immediate_tx
 def update_unit(
     unit: UnitOfMeasure,
     *,
@@ -120,7 +121,7 @@ def update_unit(
     return unit
 
 
-@transaction.atomic
+@immediate_tx
 def delete_unit(unit: UnitOfMeasure) -> None:
     if unit.fish_sizes.exists():
         raise CatalogProtectedError(

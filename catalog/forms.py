@@ -1,6 +1,7 @@
 from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from catalog.models import (
     Currency,
     ExchangeRate,
@@ -9,6 +10,7 @@ from catalog.models import (
     FishSpecies,
     Product,
     Size,
+    StorageLocation,
     UnitOfMeasure,
 )
 from catalog.services.product_service import product_has_stock_lots
@@ -282,7 +284,12 @@ class FishSizeForm(ArabicModelFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["fish_species"].queryset = FishSpecies.objects.order_by("name_ar")
+        species_qs = FishSpecies.objects.filter(is_active=True)
+        if self.instance.pk and self.instance.fish_species_id:
+            species_qs = FishSpecies.objects.filter(
+                Q(is_active=True) | Q(pk=self.instance.fish_species_id)
+            )
+        self.fields["fish_species"].queryset = species_qs.order_by("name_ar")
         self.fields["size"].queryset = Size.objects.order_by("sort_order", "name_ar")
         # Weights can only be expressed in WEIGHT units. Restricting the queryset
         # also makes the field reject a tampered POST naming another unit type.
@@ -358,31 +365,83 @@ class ProductForm(ArabicModelFormMixin, forms.ModelForm):
 
     class Meta:
         model = Product
-        fields = ["code", "fish_size", "fish_grade", "net_weight_per_box", "description", "is_active"]
+        fields = [
+            "code",
+            "fish_size",
+            "fish_grade",
+            "net_weight_per_box",
+            "selling_price",
+            "purchase_price",
+            "min_box_weight",
+            "max_box_weight",
+            "description",
+            "is_active",
+        ]
         widgets = {
             "code": forms.TextInput(attrs={"class": "form-control", "dir": "ltr"}),
             "fish_grade": forms.Select(attrs={"class": "form-select"}),
             "net_weight_per_box": forms.NumberInput(
                 attrs={"class": "form-control", "step": "0.001", "min": "0.001"}
             ),
+            "selling_price": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.001", "min": "0", "dir": "ltr"}
+            ),
+            "purchase_price": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.001", "min": "0", "dir": "ltr"}
+            ),
+            "min_box_weight": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.001", "min": "0.001", "placeholder": "اختياري"}
+            ),
+            "max_box_weight": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.001", "min": "0.001", "placeholder": "اختياري"}
+            ),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
         help_texts = {
-            "net_weight_per_box": "صافي وزن الصندوق بالكيلوجرام (الوزن القياسي في المصنع 10 كجم).",
+            "net_weight_per_box": "صافي وزن الصندوق القياسي بالكيلوجرام (الوزن القياسي في المصنع 10 كجم).",
+            "selling_price": "سعر البيع الافتراضي الذي يدخل تلقائياً في فواتير البيع (يُسجل في جدول سجل أسعار البيع).",
+            "purchase_price": "سعر الشراء المرجعي للمنتج (يُسجل في جدول سجل أسعار الشراء مع اليوم والتاريخ).",
+            "min_box_weight": "الحد الأدنى لوزن الصندوق بالكيلوجرام (اختياري؛ الكميات الأقل توضع في صندوق منفصل).",
+            "max_box_weight": "الحد الأقصى المسموح لوزن الصندوق بالكيلوجرام (اختياري).",
         }
         error_messages = {
             "code": {"unique": "يوجد منتج مسجل بهذا الكود بالفعل.", "required": "كود المنتج مطلوب."},
             "fish_grade": {"required": "درجة الجودة مطلوبة."},
             "net_weight_per_box": {"required": "صافي وزن الصندوق مطلوب."},
+            "min_box_weight": {"invalid": "صيغة الحد الأدنى لوزن الصندوق غير صالحة."},
+            "max_box_weight": {"invalid": "صيغة الحد الأقصى لوزن الصندوق غير صالحة."},
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["fish_grade"].queryset = FishGrade.objects.order_by("sort_order", "name_ar")
+        size_qs = FishSize.objects.filter(fish_species__is_active=True)
+        if self.instance.pk and self.instance.fish_size_id:
+            size_qs = FishSize.objects.filter(
+                Q(fish_species__is_active=True) | Q(pk=self.instance.fish_size_id)
+            )
+        self.fields["fish_size"].queryset = size_qs.select_related(
+            "fish_species", "size", "unit_of_measure"
+        ).order_by("fish_species__name_ar", "size__sort_order")
+
+        grade_qs = FishGrade.objects.filter(is_active=True)
+        if self.instance.pk and self.instance.fish_grade_id:
+            grade_qs = FishGrade.objects.filter(
+                Q(is_active=True) | Q(pk=self.instance.fish_grade_id)
+            )
+        self.fields["fish_grade"].queryset = grade_qs.order_by("sort_order", "name_ar")
         if not self.instance.pk and "is_active" not in self.data:
             self.fields["is_active"].initial = True
-            self.fields["net_weight_per_box"].initial = Decimal("10.000")
+            self.fields["net_weight_per_box"].initial = Decimal("10")
+            self.fields["selling_price"].initial = Decimal("0")
+            self.fields["purchase_price"].initial = Decimal("0")
+        elif self.instance.pk:
+            for fname in ("net_weight_per_box", "selling_price", "purchase_price"):
+                val = getattr(self.instance, fname, None)
+                if val is not None:
+                    self.initial[fname] = val.normalize() if val != 0 else Decimal("0")
+        self.fields["selling_price"].required = False
+        self.fields["purchase_price"].required = False
 
         self.has_stock_lots = product_has_stock_lots(self.instance)
         if self.has_stock_lots:
@@ -393,6 +452,22 @@ class ProductForm(ArabicModelFormMixin, forms.ModelForm):
 
     def clean_code(self):
         return (self.cleaned_data.get("code") or "").strip()
+
+    def clean_selling_price(self):
+        val = self.cleaned_data.get("selling_price")
+        if val is None:
+            return self.instance.selling_price if self.instance.pk else Decimal("0.0000")
+        if val < Decimal("0"):
+            raise ValidationError("سعر البيع لا يمكن أن يكون سالباً.")
+        return val
+
+    def clean_purchase_price(self):
+        val = self.cleaned_data.get("purchase_price")
+        if val is None:
+            return self.instance.purchase_price if self.instance.pk else Decimal("0.0000")
+        if val < Decimal("0"):
+            raise ValidationError("سعر الشراء لا يمكن أن يكون سالباً.")
+        return val
 
     def clean_net_weight_per_box(self):
         val = self.cleaned_data.get("net_weight_per_box")
@@ -419,4 +494,109 @@ class ProductForm(ArabicModelFormMixin, forms.ModelForm):
                     "net_weight_per_box",
                     "لا يمكن تغيير صافي وزن الصندوق بعد ارتباط المنتج بلوطات مخزون.",
                 )
+        return cleaned
+
+
+class ProductPriceEntryForm(forms.Form):
+    PRICE_TYPE_CHOICES = [
+        ("SELLING", "سعر البيع"),
+        ("PURCHASE", "سعر الشراء"),
+    ]
+    product = forms.ModelChoiceField(
+        label="المنتج",
+        queryset=Product.objects.select_related("fish_size__fish_species", "fish_size__size", "fish_grade").order_by("code"),
+        widget=forms.Select(attrs={"class": "form-select"}),
+        error_messages={"required": "المنتج مطلوب."},
+    )
+    price_type = forms.ChoiceField(
+        label="نوع السعر",
+        choices=PRICE_TYPE_CHOICES,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    price = forms.DecimalField(
+        label="السعر الجديد",
+        min_value=Decimal("0"),
+        max_digits=18,
+        decimal_places=4,
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "0.001", "min": "0", "dir": "ltr"}),
+        error_messages={"required": "السعر مطلوب.", "invalid": "صيغة السعر غير صالحة.", "min_value": "السعر لا يمكن أن يكون سالباً."},
+    )
+    notes = forms.CharField(
+        label="ملاحظات",
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "مثال: تحديث سعر السوق اليوم"}),
+    )
+
+
+class StorageLocationForm(ArabicModelFormMixin, forms.ModelForm):
+    class Meta:
+        model = StorageLocation
+        fields = [
+            "parent",
+            "code",
+            "name",
+            "location_type",
+            "capacity_kg",
+            "temperature_min",
+            "temperature_max",
+            "is_active",
+        ]
+        widgets = {
+            "parent": forms.Select(attrs={"class": "form-select"}),
+            "code": forms.TextInput(attrs={"class": "form-control", "dir": "ltr"}),
+            "name": forms.TextInput(attrs={"class": "form-control"}),
+            "location_type": forms.Select(attrs={"class": "form-select"}),
+            "capacity_kg": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.001", "min": "0"}
+            ),
+            "temperature_min": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.01"}
+            ),
+            "temperature_max": forms.NumberInput(
+                attrs={"class": "form-control", "step": "0.01"}
+            ),
+            "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+        help_texts = {
+            "parent": "«الفريزر» و«المخزن» مواقع مستقلة؛ ويمكن ربط غرف التبريد والصفوف والرفوف تحت الفريزر أو غرفة التبريد.",
+            "capacity_kg": "اترك الحقل فارغاً إذا كانت السعة غير محدودة.",
+        }
+        error_messages = {
+            "code": {"unique": "يوجد موقع تخزين مسجل بهذا الكود بالفعل.", "required": "كود الموقع مطلوب."},
+            "name": {"required": "اسم الموقع مطلوب."},
+            "location_type": {"required": "نوع الموقع مطلوب."},
+            "capacity_kg": {
+                "invalid": "صيغة السعة غير صالحة.",
+                "min_value": "السعة لا يمكن أن تكون سالبة.",
+            },
+            "temperature_min": {"invalid": "صيغة درجة الحرارة الدنيا غير صالحة."},
+            "temperature_max": {"invalid": "صيغة درجة الحرارة القصوى غير صالحة."},
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        parent_qs = StorageLocation.objects.order_by("code")
+        if self.instance.pk:
+            parent_qs = parent_qs.exclude(pk=self.instance.pk)
+        self.fields["parent"].queryset = parent_qs
+        self.fields["parent"].required = False
+        if not self.instance.pk and "is_active" not in self.data:
+            self.fields["is_active"].initial = True
+
+    def clean_code(self):
+        return (self.cleaned_data.get("code") or "").strip()
+
+    def clean_name(self):
+        return (self.cleaned_data.get("name") or "").strip()
+
+    def clean(self):
+        cleaned = super().clean()
+        code = cleaned.get("code")
+        if code:
+            qs = StorageLocation.objects.filter(code=code)
+            if self.instance.pk:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                self.add_error("code", "يوجد موقع تخزين مسجل بهذا الكود بالفعل.")
         return cleaned

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}تغطية قاعدة البيانات — المساعد الذكي | FishFactory{% endblock %}
+
+{% block content %}
+<div class="card" style="padding:1.25rem;max-width:1280px;margin:0 auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+        <div>
+            <h1 style="margin:0;color:#072530;font-size:1.3rem;">🗄️ تغطية قاعدة البيانات والطبقة الدلالية</h1>
+            <p style="margin:0.2rem 0 0;color:#475569;font-size:0.85rem;">بصمة المخطط (Fingerprint): <code dir="ltr">{{ cov.fingerprint }}</code></p>
+        </div>
+        <a href="{% url 'assistant:quality_dashboard' %}" class="btn btn-outline btn-sm">↩ لوحة الجودة</a>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.7rem;margin-bottom:1.25rem;">
+        <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:0.7rem;">
+            <div style="font-size:0.75rem;color:#0f766e;font-weight:700;">إجمالي الموديلات</div>
+            <div style="font-size:1.3rem;font-weight:800;color:#072530;">{{ cov.stats.models_count }}</div>
+        </div>
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:0.7rem;">
+            <div style="font-size:0.75rem;color:#1d4ed8;font-weight:700;">إجمالي الحقول</div>
+            <div style="font-size:1.3rem;font-weight:800;color:#1e40af;">{{ cov.stats.fields_count }}</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.7rem;">
+            <div style="font-size:0.75rem;color:#475569;font-weight:700;">العلاقات المباشرة</div>
+            <div style="font-size:1.3rem;font-weight:800;color:#072530;">{{ cov.stats.forward_relations_count }}</div>
+        </div>
+        <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:0.7rem;">
+            <div style="font-size:0.75rem;color:#0f766e;font-weight:700;">موديلات موثّقة دلالياً</div>
+            <div style="font-size:1.3rem;font-weight:800;color:#115e59;">{{ cov.covered_count }}</div>
+        </div>
+        <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:0.7rem;">
+            <div style="font-size:0.75rem;color:#c2410c;font-weight:700;">موديلات بدون وصف دلالي</div>
+            <div style="font-size:1.3rem;font-weight:800;color:#9a3412;">{{ cov.missing_semantics|length }}</div>
+        </div>
+    </div>
+
+    <form method="get" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-bottom:1.15rem;background:#f8fafc;padding:0.75rem;border-radius:10px;border:1px solid #e2e8f0;">
+        <strong style="font-size:0.84rem;">🔗 اختبار مسار الربط (BFS):</strong>
+        <select name="src" class="form-select" style="width:auto;">
+            <option value="">من موديل...</option>
+            {% for lbl in all_labels %}
+            <option value="{{ lbl }}" {% if src == lbl %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+        </select>
+        <select name="dst" class="form-select" style="width:auto;">
+            <option value="">إلى موديل...</option>
+            {% for lbl in all_labels %}
+            <option value="{{ lbl }}" {% if dst == lbl %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-teal btn-sm">اكتشاف المسار</button>
+    </form>
+
+    {% if src and dst %}
+    <div style="margin-bottom:1rem;padding:0.75rem 1rem;border-radius:10px;background:#f0fdfa;border:1px solid #99f6e4;font-size:0.86rem;">
+        {% if path_result %}
+        <strong>المسار المكتشف تلقائياً:</strong>
+        {% for hop in path_result %}
+            <code dir="ltr">{{ hop.from }}.{{ hop.via }} → {{ hop.to }}</code>{% if not forloop.last %} &nbsp;⟹&nbsp; {% endif %}
+        {% endfor %}
+        {% else %}
+        لا يوجد مسار ربط مباشر خلال 5 قفزات بين <code>{{ src }}</code> و<code>{{ dst }}</code>.
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <h2 style="font-size:1.02rem;color:#072530;margin:0 0 0.5rem;">الموديلات المغطاة بالطبقة الدلالية</h2>
+    <div style="overflow-x:auto;border:1px solid #cbd5e1;border-radius:10px;margin-bottom:1.25rem;">
+        <table class="data-table" style="width:100%;font-size:0.84rem;">
+            <thead><tr style="background:#f1f5f9;"><th>الموديل</th><th>الاسم</th><th>الحقول</th><th>العلاقات</th><th>القواعد</th><th>المعنى التجاري</th></tr></thead>
+            <tbody>
+                {% for m in cov.covered_models %}
+                <tr>
+                    <td><code dir="ltr">{{ m.label }}</code></td>
+                    <td>{{ m.verbose_name }}</td>
+                    <td>{{ m.fields_count }}</td>
+                    <td>{{ m.relations_count }}</td>
+                    <td>{{ m.rules_count }}</td>
+                    <td>{{ m.meaning_ar }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if cov.missing_semantics %}
+    <h2 style="font-size:1.02rem;color:#9a3412;margin:0 0 0.5rem;">موديلات لم يُضَف لها وصف دلالي بعد</h2>
+    <div style="overflow-x:auto;border:1px solid #fed7aa;border-radius:10px;">
+        <table class="data-table" style="width:100%;font-size:0.84rem;">
+            <thead><tr style="background:#fff7ed;"><th>الموديل</th><th>الاسم</th><th>عدد الحقول</th></tr></thead>
+            <tbody>
+                {% for m in cov.missing_semantics %}
+                <tr><td><code dir="ltr">{{ m.label }}</code></td><td>{{ m.verbose_name }}</td><td>{{ m.fields_count }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

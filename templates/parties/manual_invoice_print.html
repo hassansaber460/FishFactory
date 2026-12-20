@@ -1,0 +1,109 @@
+{% load static qr_tags %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>طباعة فاتورة {{ invoice.invoice_number }} — أسماك الدقم الطيبة | DUQM GOOD FISH LLC</title>
+    {% include "includes/invoice_print_theme.html" %}
+</head>
+<body class="inv-tpl-{{ active_invoice_template|default:'CLASSIC' }}">
+    <div class="actions-bar no-print" style="max-width:820px;margin:0 auto 0.75rem;display:flex;justify-content:space-between;gap:0.5rem;">
+        <a href="{% url 'parties:manual_invoice_detail' invoice.pk %}" class="btn btn-secondary">← العودة لتفاصيل الفاتورة</a>
+        <button type="button" onclick="window.print()" class="btn btn-teal">🖨️ طباعة الآن (صفحة واحدة)</button>
+    </div>
+
+    <div class="print-sheet">
+        <div class="inv-corner-top"></div>
+        <div class="inv-corner-bottom"></div>
+        <div class="inv-watermark" aria-hidden="true">
+            <img src="{% static 'img/logo.png' %}" alt="">
+            <span>أسماك الدقم الطيبة • DUQM GOOD FISH LLC</span>
+        </div>
+        <div class="inv-content-layer">
+        <header class="print-header">
+            <div class="print-brand">
+                <img src="{% static 'img/logo.png' %}" alt="أسماك الدقم الطيبة" class="inv-logo">
+                <div>
+                    <div style="font-size:1.15rem;font-weight:800;color:#072530;">أسماك الدقم الطيبة</div>
+                    <div style="font-size:0.78rem;font-weight:700;color:#0f766e;">DUQM GOOD FISH LLC</div>
+                </div>
+            </div>
+            <div style="text-align:left;">
+                <div style="font-size:1.15rem;font-weight:900;color:#072530;">فاتورة {{ invoice.customer.get_customer_segment_display }}</div>
+                <span class="inv-title-badge">{{ invoice.get_payment_type_display }}</span>
+            </div>
+        </header>
+
+        <div class="inv-body-pad">
+            <div class="inv-meta-strip">
+                <div class="inv-meta-list">
+                    <div>رقم الفاتورة / Invoice No: <strong class="mono">{{ invoice.invoice_number }}</strong></div>
+                    <div>تاريخ الفاتورة / Date: <strong dir="ltr">{{ invoice.invoice_date|date:"Y-m-d H:i" }}</strong></div>
+                    <div>الصناديق والوزن: <strong>{% if invoice.box_count %}{{ invoice.box_count }} صندوق &times; {{ invoice.box_weight_kg|floatformat:0 }} كجم = {% endif %}{{ invoice.quantity_kg|floatformat:3 }} كجم</strong></div>
+                    <div>العملة / Currency: <strong class="mono">{{ invoice.currency.code }}</strong></div>
+                </div>
+                {% if qr_url %}
+                <div class="inv-qr-box">
+                    {% qr_svg qr_url 78 %}
+                    <div class="inv-qr-caption">امسح لفتح الفاتورة</div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="inv-parties-grid">
+                <div class="inv-party-box">
+                    <div class="inv-ribbon-title">بيانات المُصدر / FROM</div>
+                    <div style="font-weight:800;font-size:12px;">أسماك الدقم الطيبة | DUQM GOOD FISH LLC</div>
+                    <div class="muted" style="font-size:10.5px;">سلطنة عُمان — المنطقة الاقتصادية الخاصة بالدقم</div>
+                </div>
+                <div class="inv-party-box">
+                    <div class="inv-ribbon-title is-teal">بيانات الشركة / BILL TO</div>
+                    <div style="font-weight:800;font-size:12px;">{{ invoice.customer.name }}</div>
+                    <div class="muted" style="font-size:10.5px;">{{ invoice.customer.get_customer_segment_display }} {% if invoice.customer.phone %}• {{ invoice.customer.phone }}{% endif %}</div>
+                </div>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>البيان / نوع السمك</th>
+                        <th>الكمية (كجم)</th>
+                        <th>سعر البيع ({{ invoice.currency.code }})</th>
+                        <th>الإجمالي ({{ invoice.currency.code }})</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for it in items %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td><strong>{{ it.description }}</strong></td>
+                        <td class="mono">{{ it.quantity_kg|floatformat:3 }}</td>
+                        <td class="mono">{{ it.unit_price|floatformat:3 }}</td>
+                        <td class="mono"><strong>{{ it.line_total|floatformat:3 }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div class="print-totals">
+                <div class="print-totals-box">
+                    <div class="print-totals-row"><span>إجمالي الفاتورة</span><strong class="mono">{{ invoice.total_amount|floatformat:3 }} {{ invoice.currency.code }}</strong></div>
+                    <div class="print-totals-row"><span>المسدد</span><strong class="mono" style="color:#047857;">{{ invoice.paid_amount|floatformat:3 }} {{ invoice.currency.code }}</strong></div>
+                    <div class="print-totals-row grand"><span>المتبقي (آجل)</span><span class="mono">{{ invoice.remaining_amount|floatformat:3 }} {{ invoice.currency.code }}</span></div>
+                </div>
+            </div>
+            {% if invoice.notes %}
+            <div class="print-terms-box"><strong>ملاحظات:</strong> {{ invoice.notes }}</div>
+            {% endif %}
+            <footer class="print-signatures">
+                <div>إعداد الفاتورة<br><br>....................</div>
+                <div>الاعتماد والمراجعة<br><br>....................</div>
+                <div>التوقيع والختم<br><img src="{% static 'img/logo.png' %}" alt="" style="width:32px;height:32px;border-radius:50%;opacity:0.35;margin-top:4px;"></div>
+            </footer>
+        </div>
+        </div>
+    </div>
+</body>
+</html>

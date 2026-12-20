@@ -1,8 +1,9 @@
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.db.models import ProtectedError
 
 from catalog.models import Size
 from catalog.services.exceptions import CatalogProtectedError, CatalogValidationError
+from core.db import immediate_tx
 
 
 def _validate_size_rules(*, code: str, name_ar: str, sort_order: int, instance_pk=None):
@@ -20,7 +21,7 @@ def _validate_size_rules(*, code: str, name_ar: str, sort_order: int, instance_p
         raise CatalogValidationError("يوجد مقاس مسجل بنفس الرمز بالفعل.", field="code")
 
 
-@transaction.atomic
+@immediate_tx
 def create_size(*, code: str, name_ar: str, sort_order: int) -> Size:
     normalized_code = (code or "").strip()
     normalized_name_ar = (name_ar or "").strip()
@@ -39,7 +40,7 @@ def create_size(*, code: str, name_ar: str, sort_order: int) -> Size:
     return size
 
 
-@transaction.atomic
+@immediate_tx
 def update_size(size: Size, *, code: str, name_ar: str, sort_order: int) -> Size:
     normalized_code = (code or "").strip()
     normalized_name_ar = (name_ar or "").strip()
@@ -62,7 +63,7 @@ def update_size(size: Size, *, code: str, name_ar: str, sort_order: int) -> Size
     return size
 
 
-@transaction.atomic
+@immediate_tx
 def delete_size(size: Size) -> None:
     if size.fish_sizes.exists():
         raise CatalogProtectedError(

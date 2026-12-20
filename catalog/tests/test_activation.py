@@ -82,10 +82,20 @@ class ActivationServiceTests(TestCase):
     def test_create_services_honour_is_active(self):
         species = create_species(code="s1", name_ar="نوع", is_active=False)
         grade = create_grade(code="g1", name_ar="درجة", is_active=False)
-        product = create_product(code="p1", fish_size=make_fish_size(), fish_grade=grade,
-                                 net_weight_per_box="10", is_active=False)
-        self.assertEqual([species.is_active, grade.is_active, product.is_active], [False] * 3)
-        self.assertEqual(create_species(code="s2", name_ar="نوع 2").is_active, True)  # default
+        active_species = create_species(code="s2", name_ar="نوع 2")
+        active_grade = create_grade(code="g2", name_ar="درجة 2")
+        product = create_product(
+            code="p1",
+            fish_size=make_fish_size(species=active_species),
+            fish_grade=active_grade,
+            net_weight_per_box="10",
+            is_active=False,
+        )
+        self.assertEqual([species.is_active, grade.is_active, product.is_active], [False, False, False])
+        self.assertEqual([active_species.is_active, active_grade.is_active], [True, True])  # default
+        self.assertFalse(FishSpecies.objects.get(pk=species.pk).is_active)
+        self.assertFalse(FishGrade.objects.get(pk=grade.pk).is_active)
+        self.assertFalse(Product.objects.get(pk=product.pk).is_active)
 
     def test_update_services_can_toggle_the_flag_too(self):
         from catalog.services import update_species

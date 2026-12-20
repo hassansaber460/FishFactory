@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}الموارد البشرية — نظرة عامة{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+        <div>
+            <h1 style="margin:0 0 0.25rem 0;">👥 إدارة الموارد البشرية</h1>
+            <p class="muted" style="margin:0;">الأقسام، الموظفون، دفتر الحضور والانصراف، الخصومات والكومشن، ومعادلة رواتب الاستلام</p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <a href="{% url 'hr:attendance' %}" class="btn btn-primary">📋 دفتر الحضور اليومي</a>
+            <a href="{% url 'hr:reports' %}" class="btn btn-teal">📊 تقارير الموارد البشرية</a>
+            <a href="{% url 'hr:payroll' %}" class="btn btn-secondary">💰 حساب الرواتب</a>
+            <a href="{% url 'hr:employees' %}" class="btn btn-secondary">👷 الموظفون</a>
+            <a href="{% url 'hr:adjustments' %}" class="btn btn-secondary">⚖️ السلف والكومشن</a>
+        </div>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:0.75rem;margin-top:0.85rem;">
+    <div class="card" style="border-right:4px solid #10b981;">
+        <div class="muted" style="font-size:0.82rem;">الموظفون الحضور اليوم</div>
+        <div style="font-size:1.75rem;font-weight:800;color:#059669;">{{ today_present_total }} <span style="font-size:0.9rem;color:#64748b;">/ {{ active_employees }}</span></div>
+        <div class="muted" style="font-size:0.78rem;">حاضر: {{ att_counts.PRESENT }} • متأخر: {{ att_counts.LATE }}</div>
+    </div>
+    <div class="card" style="border-right:4px solid #ef4444;">
+        <div class="muted" style="font-size:0.82rem;">الغياب والإجازات اليوم</div>
+        <div style="font-size:1.75rem;font-weight:800;color:#dc2626;">{{ att_counts.ABSENT }} <span style="font-size:0.9rem;color:#64748b;">غائب</span></div>
+        <div class="muted" style="font-size:0.78rem;">إجازة: {{ att_counts.LEAVE }}</div>
+    </div>
+    <div class="card" style="border-right:4px solid #2563eb;">
+        <div class="muted" style="font-size:0.82rem;">إجمالي الموظفين النشطين</div>
+        <div style="font-size:1.75rem;font-weight:800;color:#1d4ed8;">{{ active_employees }}</div>
+        <div class="muted" style="font-size:0.78rem;">في {{ departments_count }} أقسام</div>
+    </div>
+    <div class="card" style="border-right:4px solid #f59e0b;">
+        <div class="muted" style="font-size:0.82rem;">استلام اليوم (أساس الحصة)</div>
+        <div style="font-size:1.75rem;font-weight:800;color:#d97706;">{{ today_received_kg|floatformat:0 }} <span style="font-size:0.9rem;">كجم</span></div>
+        <div class="muted" style="font-size:0.78rem;">{{ today }}</div>
+    </div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <div id="hr-charts-wrap"></div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;flex-wrap:wrap;gap:0.5rem;">
+        <h3 style="margin:0;">📋 حضور الموظفين اليوم حسب الأقسام ({{ today }})</h3>
+        <a href="{% url 'hr:attendance' %}" class="btn btn-secondary btn-sm">تحديث الحضور</a>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>القسم</th>
+                    <th>إجمالي النشطين</th>
+                    <th>الحضور</th>
+                    <th>متأخر</th>
+                    <th>غائب</th>
+                    <th>إجازة</th>
+                    <th>نسبة الحضور</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in dept_attendance_summary %}
+                <tr>
+                    <td><strong>{{ item.department.name }}</strong></td>
+                    <td>{{ item.total }}</td>
+                    <td style="color:#059669;"><strong>{{ item.attended }}</strong></td>
+                    <td style="color:#d97706;">{{ item.late }}</td>
+                    <td style="color:#dc2626;">{{ item.absent }}</td>
+                    <td>{{ item.leave }}</td>
+                    <td><span class="badge {% if item.pct >= 80 %}badge-success{% elif item.pct >= 50 %}badge-warning{% else %}badge-danger{% endif %}">{{ item.pct }}%</span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="muted" style="text-align:center;">لا توجد أقسام.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0.85rem;margin-top:0.85rem;">
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+            <h3 style="margin:0;">⚙️ معادلة الاستلام الحالية</h3>
+            <a href="{% url 'hr:payroll' %}" class="btn btn-secondary btn-sm">تعديل المعادلة</a>
+        </div>
+        <p style="margin:0.25rem 0;">كل <strong>{{ config.kg_per_unit|floatformat:3 }} كجم</strong> استلام = <strong>{{ config.rate_per_unit|floatformat:4 }} {{ base_currency_code|default:"OMR" }}</strong></p>
+        <p class="muted" style="margin:0.25rem 0;">استلام اليوم ({{ today }}): <strong>{{ today_received_kg|floatformat:3 }} كجم</strong></p>
+        <p class="muted" style="margin:0.25rem 0;">احتساب المتأخرين ضمن الحضور: <strong>{% if config.include_late_as_present %}نعم{% else %}لا{% endif %}</strong></p>
+    </div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+            <h3 style="margin:0;">🧾 آخر كشوف الرواتب المعتمدة</h3>
+            <a href="{% url 'hr:payroll' %}" class="btn btn-secondary btn-sm">عرض الكل</a>
+        </div>
+        {% if recent_runs %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>الكشف</th>
+                        <th>الفترة</th>
+                        <th>الصافي</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in recent_runs %}
+                    <tr>
+                        <td><a href="{% url 'hr:payroll_run_detail' r.pk %}">{{ r.title }}</a></td>
+                        <td>{{ r.date_from }} → {{ r.date_to }}</td>
+                        <td><strong>{{ r.total_payroll_net|floatformat:3 }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="muted">لم يتم اعتماد كشوف رواتب بعد.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+        <h3 style="margin:0;">⚖️ أحدث الخصومات والكومشن</h3>
+        <a href="{% url 'hr:adjustments' %}" class="btn btn-secondary btn-sm">إدارة الكل</a>
+    </div>
+    {% if recent_adjustments %}
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>التاريخ</th>
+                    <th>الموظف</th>
+                    <th>القسم</th>
+                    <th>النوع</th>
+                    <th>المبلغ</th>
+                    <th>السبب</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for adj in recent_adjustments %}
+                <tr>
+                    <td>{{ adj.date }}</td>
+                    <td><a href="{% url 'hr:employee_detail' adj.employee.pk %}">{{ adj.employee.full_name }}</a></td>
+                    <td>{{ adj.employee.department.name }}</td>
+                    <td>
+                        {% if adj.adjustment_type == 'COMMISSION' %}
+                        <span class="badge badge-success">كومشن / حافز</span>
+                        {% else %}
+                        <span class="badge badge-danger">خصم / سلفة</span>
+                        {% endif %}
+                    </td>
+                    <td><strong>{{ adj.amount|floatformat:3 }}</strong></td>
+                    <td>{{ adj.reason }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="muted">لا توجد حركات خصم أو كومشن مسجلة بعد.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/duqm_charts.js' %}?v=20261218m"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const wrap = document.getElementById("hr-charts-wrap");
+    if (!wrap || !window.DuqmCharts) return;
+
+    const totalEmp = {{ total_employees|default:0 }};
+    const activeEmp = {{ active_employees|default:0 }};
+    const depts = {{ departments_count|default:0 }};
+    const presentToday = {{ att_counts.PRESENT|default:0 }};
+    const lateToday = {{ att_counts.LATE|default:0 }};
+    const absentToday = {{ att_counts.ABSENT|default:0 }};
+    const attPct = activeEmp > 0 ? Math.round(((presentToday + lateToday) / activeEmp) * 100) : 0;
+
+    const gaugesHtml = window.DuqmCharts.renderRadialGaugeGrid({
+        cards: [
+            { title: "نسبة الحضور اليوم", percent: attPct, centerText: attPct + "%", subtitle: (presentToday + lateToday) + " من " + activeEmp + " موظف", color: "#10b981" },
+            { title: "الموظفون النشطون", percent: totalEmp > 0 ? Math.round((activeEmp / totalEmp) * 100) : 100, centerText: String(activeEmp), subtitle: "إجمالي المسجلين: " + totalEmp, color: "#2563eb" },
+            { title: "أقسام المصنع", percent: 100, centerText: String(depts), subtitle: "أقسام تشغيلية وإدارية", color: "#8b5cf6" },
+            { title: "استلام اليوم (كجم)", percent: 100, centerText: "{{ today_received_kg|floatformat:0 }}", subtitle: "أساس حصة اليوم", color: "#f59e0b" }
+        ]
+    });
+
+    const deptSlices = [
+        {% for d in dept_chart %}
+        { label: "{{ d.label|escapejs }}", value: {{ d.value }}, color: ["#2563eb","#10b981","#f59e0b","#8b5cf6","#ec4899","#06b6d4"][{{ forloop.counter0 }} % 6] }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+    const donutHtml = window.DuqmCharts.renderPieOrDonut({
+        title: "توزيع الموظفين على الأقسام",
+        subtitle: "الموظفون النشطون حسب القسم",
+        isDonut: true,
+        slices: deptSlices
+    });
+
+    const runLabels = [{% for r in runs_chart %}"{{ r.label|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+    const runPools = [{% for r in runs_chart %}{{ r.pool }}{% if not forloop.last %},{% endif %}{% endfor %}];
+    const runNets = [{% for r in runs_chart %}{{ r.net }}{% if not forloop.last %},{% endif %}{% endfor %}];
+
+    const barHtml = runLabels.length ? window.DuqmCharts.renderGroupedColumns({
+        title: "آخر كشوف الرواتب المعتمدة",
+        subtitle: "حصة الاستلام مقابل صافي الرواتب",
+        yTitle: "المبلغ",
+        categories: runLabels,
+        series: [
+            { name: "حصة الاستلام", color: "#0ea5e9", data: runPools },
+            { name: "صافي الرواتب", color: "#10b981", data: runNets }
+        ]
+    }) : window.DuqmCharts.renderPieOrDonut({
+        title: "حالة الحضور اليوم",
+        subtitle: "{{ today }}",
+        isDonut: false,
+        slices: [
+            { label: "حاضر", value: presentToday, color: "#10b981" },
+            { label: "متأخر", value: lateToday, color: "#f59e0b" },
+            { label: "غائب", value: absentToday, color: "#ef4444" }
+        ]
+    });
+
+    wrap.innerHTML = gaugesHtml + '<div class="duqm-charts-2col" style="margin-top:0.75rem;">' + donutHtml + barHtml + '</div>';
+});
+</script>
+{% endblock %}

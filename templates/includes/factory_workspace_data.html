@@ -1,0 +1,72 @@
+{{ freezer_tree|json_script:"freezer-3d-data" }}
+{{ factory_hud|json_script:"factory-hud-data" }}
+{{ period_stats|json_script:"period-stats-data" }}
+{{ scheduled_reports|json_script:"scheduled-reports-data" }}
+{{ report_notifications|json_script:"report-notifications-data" }}
+{{ newly_triggered_reports|json_script:"newly-triggered-reports-data" }}
+{{ receiving_trucks|json_script:"receiving-trucks-data" }}
+{{ receiving_batches|json_script:"receiving-batches-data" }}
+{{ receiving_invoices|json_script:"receiving-invoices-data" }}
+{{ receiving_stats|json_script:"receiving-stats-data" }}
+{{ recent_transfers|json_script:"recent-transfers-data" }}
+{{ recent_dispatches|json_script:"recent-dispatches-data" }}
+{{ active_suppliers|json_script:"active-suppliers-data" }}
+{{ active_species|json_script:"active-species-data" }}
+{{ active_users|json_script:"active-users-data" }}
+{{ eligible_production_inputs|json_script:"eligible-inputs-data" }}
+{{ production_batches|json_script:"production-batches-data" }}
+{{ freezer_locations|json_script:"freezer-locations-data" }}
+{{ active_products|json_script:"active-products-data" }}
+{{ product_availability|json_script:"product-availability-data" }}
+{{ active_customers|json_script:"active-customers-data" }}
+{{ currencies|json_script:"currencies-data" }}
+{{ delivery_terms|json_script:"delivery-terms-data" }}
+{{ expense_types|json_script:"expense-types-data" }}
+{{ sales_invoices|json_script:"sales-invoices-data" }}
+{{ accounting_invoices|json_script:"accounting-invoices-data" }}
+{{ customer_accounts|json_script:"customer-accounts-data" }}
+{{ transfer_locations|json_script:"transfer-locations-data" }}
+<input type="hidden" id="f3d-csrf-token" value="{{ csrf_token }}">
+<script id="cold3d-config" type="application/json">
+{
+    "stateUrl": "{% url 'inventory:cold_storage_3d_state' %}",
+    "receiveUrl": "{% url 'inventory:cold_storage_3d_receive' %}",
+    "receivingStatsUrl": "{% url 'inventory:cold_storage_3d_receiving_stats' %}",
+    "receiveUpdateUrlTpl": "/inventory/cold-storage-3d/receive/__ID__/update/",
+    "receiveInvoiceUrl": "{% url 'inventory:cold_storage_3d_receive_invoice' %}",
+    "receiveInvoiceUpdateUrlTpl": "/inventory/cold-storage-3d/receive-invoice/__ID__/update/",
+    "receiveInvoicePaymentUrlTpl": "/inventory/cold-storage-3d/receive-invoice/__ID__/payment/",
+    "inspectionCreateUrl": "{% url 'inventory:cold_storage_3d_inspection_create' %}",
+    "inspectionItemCreateUrl": "{% url 'inventory:cold_storage_3d_inspection_item_create' %}",
+    "receivingCompleteUrlTpl": "/inventory/cold-storage-3d/receiving-batch/__ID__/complete/",
+    "productionCreateUrl": "{% url 'inventory:cold_storage_3d_production_create' %}",
+    "productionInputAddUrlTpl": "/inventory/cold-storage-3d/production/__ID__/add-input/",
+    "productionIssueLotsUrlTpl": "/inventory/cold-storage-3d/production/__ID__/issue-lots/",
+    "productionCompleteUrlTpl": "/inventory/cold-storage-3d/production/__ID__/complete/",
+    "transferUrl": "{% url 'inventory:cold_storage_3d_transfer' %}",
+    "salesInvoiceCreateUrl": "{% url 'inventory:cold_storage_3d_sales_invoice_create' %}",
+    "salesQuickCreateUrl": "{% url 'inventory:cold_storage_3d_sales_invoice_quick_create' %}",
+    "salesItemAddUrlTpl": "/inventory/cold-storage-3d/sales/invoice/__ID__/add-item/",
+    "salesExpenseAddUrlTpl": "/inventory/cold-storage-3d/sales/invoice/__ID__/add-expense/",
+    "salesUpdateMetaUrlTpl": "/inventory/cold-storage-3d/sales/invoice/__ID__/update-meta/",
+    "salesApproveUrlTpl": "/inventory/cold-storage-3d/sales/invoice/__ID__/approve/",
+    "salesCancelUrlTpl": "/inventory/cold-storage-3d/sales/invoice/__ID__/cancel/",
+    "salesPaymentUrlTpl": "/inventory/cold-storage-3d/sales/invoice/__ID__/payment/",
+    "salesDispatchUrlTpl": "/inventory/cold-storage-3d/sales/item/__ID__/dispatch/",
+    "analyticsPeriodUrl": "{% url 'inventory:cold_storage_3d_analytics_period' %}",
+    "productsReportUrl": "{% url 'core:products_report' %}",
+    "reportCreateUrl": "{% url 'inventory:cold_storage_3d_report_create' %}",
+    "reportRunNowUrlTpl": "/inventory/cold-storage-3d/reports/__ID__/run-now/",
+    "reportToggleUrlTpl": "/inventory/cold-storage-3d/reports/__ID__/toggle/",
+    "reportDeleteUrlTpl": "/inventory/cold-storage-3d/reports/__ID__/delete/",
+    "reportsCheckUrl": "{% url 'inventory:cold_storage_3d_reports_check' %}",
+    "reportNotifReadUrl": "{% url 'inventory:cold_storage_3d_notification_read' %}",
+    "defaultReceivedAt": "{{ default_received_at }}",
+    "defaultExp8h": "{{ default_exp_8h }}",
+    "currentUserId": {{ current_user_id|default:"null" }},
+    "receivingBatchCreateUrl": "{% url 'receiving:batch_create' %}",
+    "transferPageUrl": "{% url 'inventory:transfer_create' %}",
+    "reserveLotUrl": "{% url 'inventory:cold_storage_3d_reserve_lot' %}",
+    "balancesPageUrl": "{% url 'inventory:balance_list' %}"
+}
+</script>

@@ -1,0 +1,522 @@
+<style>
+    @page {
+        size: A4 portrait;
+        margin: 6mm 8mm;
+    }
+
+    * {
+        box-sizing: border-box;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .no-print .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.45rem 0.9rem;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: inherit;
+    }
+    .no-print .btn-teal,
+    .no-print .btn-primary {
+        background: #0f766e;
+        border-color: #0f766e;
+        color: #ffffff;
+    }
+    .no-print .btn-sm {
+        padding: 0.32rem 0.65rem;
+        font-size: 0.78rem;
+    }
+    .no-print .form-control {
+        padding: 0.32rem 0.5rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        background: #ffffff;
+        font-family: inherit;
+    }
+    .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .muted {
+        color: #64748b;
+    }
+
+    body {
+        font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
+        color: #0f172a;
+        background: #e2e8f0;
+        padding: 0.85rem;
+        margin: 0;
+        font-size: 11.5px;
+        line-height: 1.38;
+    }
+
+    .print-sheet,
+    .rcv-inv-sheet {
+        position: relative;
+        max-width: 810px;
+        margin: 0 auto;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        padding: 1.15rem 1.35rem 1.25rem;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.10);
+        overflow: hidden;
+        page-break-inside: avoid;
+    }
+
+    /* Decorative diagonal corner ribbons (Executive style) */
+    .inv-corner-top,
+    .inv-corner-bottom {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 14px;
+        pointer-events: none;
+        z-index: 1;
+    }
+    .inv-corner-top {
+        top: 0;
+        background: linear-gradient(105deg, #072530 0%, #072530 34%, #15A39B 34%, #15A39B 48%, transparent 48%);
+    }
+    .inv-corner-bottom {
+        bottom: 0;
+        background: linear-gradient(105deg, transparent 52%, #15A39B 52%, #15A39B 66%, #072530 66%, #072530 100%);
+    }
+
+    /* Watermark (visible on screen & in print) */
+    .inv-watermark {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0.055;
+        transform: rotate(-24deg);
+        user-select: none;
+    }
+    .inv-watermark img {
+        width: 210px;
+        height: 210px;
+        border-radius: 50%;
+        object-fit: cover;
+        filter: grayscale(20%);
+    }
+    .inv-watermark span {
+        margin-top: 8px;
+        font-size: 20px;
+        font-weight: 900;
+        letter-spacing: 1px;
+        color: #072530;
+        white-space: nowrap;
+    }
+
+    .inv-content-layer {
+        position: relative;
+        z-index: 2;
+    }
+
+    .inv-logo {
+        width: 58px;
+        height: 58px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2.5px solid #15A39B;
+        background: #072530;
+        flex-shrink: 0;
+    }
+
+    .inv-qr-box {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 4px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #ffffff;
+        text-align: center;
+        flex-shrink: 0;
+    }
+    .inv-qr-caption {
+        font-size: 8.5px;
+        color: #475569;
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    .print-header,
+    .rcv-inv-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.85rem;
+        padding-bottom: 0.55rem;
+        margin-bottom: 0.55rem;
+        border-bottom: 2px solid #0f766e;
+    }
+
+    .print-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+    }
+
+    .inv-title-badge {
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: #0f766e;
+        color: #ffffff;
+        font-size: 10px;
+        font-weight: 700;
+        margin-top: 3px;
+    }
+
+    /* Tinted Metadata + QR Strip (matching reference) */
+    .inv-meta-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.85rem;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 0.5rem 0.75rem;
+        margin-bottom: 0.6rem;
+    }
+    .inv-meta-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.2rem 1.25rem;
+        flex: 1;
+        font-size: 11px;
+    }
+    .inv-meta-list div strong {
+        color: #072530;
+    }
+
+    /* 2-Column FROM / BILL TO with slanted ribbon header */
+    .inv-parties-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.85rem;
+        margin-bottom: 0.6rem;
+    }
+    .inv-party-box {
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 0.45rem 0.7rem;
+        background: rgba(248, 250, 252, 0.85);
+    }
+    .inv-ribbon-title {
+        display: inline-block;
+        background: #072530;
+        color: #ffffff;
+        font-size: 10.5px;
+        font-weight: 800;
+        padding: 2px 12px;
+        border-radius: 4px;
+        margin-bottom: 0.35rem;
+    }
+    .inv-ribbon-title.is-teal {
+        background: #0f766e;
+    }
+
+    .print-info-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.45rem;
+        margin-bottom: 0.6rem;
+    }
+
+    .print-info-card {
+        background: rgba(248, 250, 252, 0.9);
+        border: 1px solid #e2e8f0;
+        border-right: 3px solid #0f766e;
+        border-radius: 6px;
+        padding: 0.38rem 0.6rem;
+    }
+
+    .print-info-label {
+        font-size: 9.5px;
+        color: #64748b;
+        font-weight: 700;
+        margin-bottom: 1px;
+    }
+
+    .print-info-value {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .print-section-title {
+        font-size: 12px;
+        font-weight: 800;
+        color: #072530;
+        margin: 0.45rem 0 0.3rem;
+    }
+
+    .print-sheet .data-table,
+    .rcv-inv-sheet .data-table,
+    .rcv-inv-sheet table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 0.5rem;
+        font-size: 11px;
+    }
+
+    .print-sheet .data-table th,
+    .print-sheet .data-table td,
+    .rcv-inv-sheet .data-table th,
+    .rcv-inv-sheet .data-table td,
+    .rcv-inv-sheet th,
+    .rcv-inv-sheet td {
+        padding: 0.3rem 0.48rem !important;
+        border: 1px solid #cbd5e1;
+    }
+
+    .print-sheet .data-table thead th,
+    .rcv-inv-sheet thead th {
+        background: #072530;
+        color: #ffffff;
+        font-weight: 700;
+        border-color: #072530;
+    }
+
+    .print-sheet .data-table tbody tr:nth-child(even),
+    .rcv-inv-sheet tbody tr:nth-child(even) {
+        background: rgba(241, 245, 249, 0.75);
+    }
+
+    .inv-bottom-grid {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        margin-top: 0.5rem;
+        page-break-inside: avoid;
+    }
+
+    .print-totals {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 0.45rem;
+        page-break-inside: avoid;
+    }
+
+    .print-totals-box {
+        width: 100%;
+        max-width: 310px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #ffffff;
+    }
+
+    .print-totals-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.32rem 0.7rem;
+        border-bottom: 1px solid #e2e8f0;
+        font-size: 11px;
+    }
+
+    .print-totals-row.grand {
+        background: #072530;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #ffffff;
+        border-bottom: 0;
+    }
+
+    .print-terms-box {
+        margin-top: 0.45rem;
+        padding: 0.4rem 0.65rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        background: rgba(248, 250, 252, 0.85);
+        font-size: 10.5px;
+        page-break-inside: avoid;
+    }
+
+    .print-signatures {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.85rem;
+        margin-top: 0.7rem;
+        padding-top: 0.45rem;
+        border-top: 1px dashed #cbd5e1;
+        text-align: center;
+        font-size: 10.5px;
+        color: #475569;
+        page-break-inside: avoid;
+    }
+
+    /* ========== 1. CLASSIC (Executive Diagonal - Reference Style) ========== */
+    .inv-tpl-CLASSIC .print-sheet,
+    .inv-tpl-CLASSIC .rcv-inv-sheet {
+        padding-top: 1.45rem;
+        padding-bottom: 1.35rem;
+    }
+
+    /* ========== 2. MODERN (Royal Gradient Full-Bleed Header) ========== */
+    .inv-tpl-MODERN .inv-corner-top,
+    .inv-tpl-MODERN .inv-corner-bottom { display: none; }
+    .inv-tpl-MODERN .print-sheet,
+    .inv-tpl-MODERN .rcv-inv-sheet {
+        padding: 0;
+        border: 1px solid #94a3b8;
+    }
+    .inv-tpl-MODERN .print-header,
+    .inv-tpl-MODERN .rcv-inv-hdr {
+        background: linear-gradient(135deg, #072530 0%, #0f766e 100%);
+        color: #ffffff;
+        padding: 0.9rem 1.35rem;
+        margin-bottom: 0;
+        border-bottom: 4px solid #15A39B;
+    }
+    .inv-tpl-MODERN .print-header h1,
+    .inv-tpl-MODERN .rcv-inv-hdr h1,
+    .inv-tpl-MODERN .print-header div,
+    .inv-tpl-MODERN .rcv-inv-hdr div { color: #ffffff; }
+    .inv-tpl-MODERN .inv-qr-caption { color: #334155 !important; }
+    .inv-tpl-MODERN .inv-body-pad { padding: 0.85rem 1.35rem 1rem; }
+    .inv-tpl-MODERN .data-table thead th { background: #0f766e; border-color: #0f766e; }
+    .inv-tpl-MODERN .print-totals-row.grand { background: #0f766e; }
+
+    /* ========== 3. OCEANIC (Ocean Cyan Double Frame) ========== */
+    .inv-tpl-OCEANIC .inv-corner-top {
+        background: linear-gradient(105deg, #0c4a6e 0%, #0c4a6e 38%, #06b6d4 38%, #06b6d4 52%, transparent 52%);
+    }
+    .inv-tpl-OCEANIC .inv-corner-bottom {
+        background: linear-gradient(105deg, transparent 48%, #06b6d4 48%, #06b6d4 62%, #0c4a6e 62%, #0c4a6e 100%);
+    }
+    .inv-tpl-OCEANIC .print-sheet,
+    .inv-tpl-OCEANIC .rcv-inv-sheet {
+        border: 2px solid #0284c7;
+        padding-top: 1.45rem;
+        padding-bottom: 1.35rem;
+    }
+    .inv-tpl-OCEANIC .print-header,
+    .inv-tpl-OCEANIC .rcv-inv-hdr { border-bottom-color: #0284c7; }
+    .inv-tpl-OCEANIC .data-table thead th { background: #0c4a6e; border-color: #0c4a6e; }
+    .inv-tpl-OCEANIC .inv-ribbon-title { background: #0c4a6e; }
+    .inv-tpl-OCEANIC .inv-ribbon-title.is-teal { background: #0284c7; }
+    .inv-tpl-OCEANIC .print-totals-row.grand { background: #0c4a6e; }
+
+    /* ========== 4. GOLD (Executive Charcoal & Gold) ========== */
+    .inv-tpl-GOLD .inv-corner-top {
+        background: linear-gradient(105deg, #1e293b 0%, #1e293b 35%, #d97706 35%, #d97706 49%, transparent 49%);
+    }
+    .inv-tpl-GOLD .inv-corner-bottom {
+        background: linear-gradient(105deg, transparent 51%, #d97706 51%, #d97706 65%, #1e293b 65%, #1e293b 100%);
+    }
+    .inv-tpl-GOLD .print-sheet,
+    .inv-tpl-GOLD .rcv-inv-sheet {
+        border: 2px solid #b45309;
+        padding-top: 1.45rem;
+        padding-bottom: 1.35rem;
+    }
+    .inv-tpl-GOLD .print-header,
+    .inv-tpl-GOLD .rcv-inv-hdr { border-bottom-color: #d97706; }
+    .inv-tpl-GOLD .inv-logo { border-color: #d97706; }
+    .inv-tpl-GOLD .data-table thead th { background: #1e293b; border-color: #1e293b; }
+    .inv-tpl-GOLD .inv-ribbon-title { background: #1e293b; }
+    .inv-tpl-GOLD .inv-ribbon-title.is-teal { background: #b45309; }
+    .inv-tpl-GOLD .print-info-card { border-right-color: #d97706; }
+    .inv-tpl-GOLD .print-totals-row.grand { background: #1e293b; color: #fef3c7; }
+
+    /* ========== 5. MINIMAL (Clean Monochrome Accounting) ========== */
+    .inv-tpl-MINIMAL .inv-corner-top,
+    .inv-tpl-MINIMAL .inv-corner-bottom { display: none; }
+    .inv-tpl-MINIMAL .print-sheet,
+    .inv-tpl-MINIMAL .rcv-inv-sheet {
+        border: 1.5px solid #0f172a;
+        border-radius: 2px;
+        box-shadow: none;
+    }
+    .inv-tpl-MINIMAL .print-header,
+    .inv-tpl-MINIMAL .rcv-inv-hdr { border-bottom: 2px solid #0f172a; }
+    .inv-tpl-MINIMAL .print-info-card {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-right: 1px solid #cbd5e1;
+        border-radius: 2px;
+    }
+    .inv-tpl-MINIMAL .data-table thead th {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+        border-color: #94a3b8 !important;
+    }
+    .inv-tpl-MINIMAL .inv-ribbon-title,
+    .inv-tpl-MINIMAL .inv-ribbon-title.is-teal { background: #334155; }
+    .inv-tpl-MINIMAL .print-totals-row.grand { background: #f1f5f9; color: #0f172a; border-top: 2px solid #0f172a; }
+
+    /* ========== 6. THERMAL / COMPACT ========== */
+    .inv-tpl-THERMAL .inv-corner-top,
+    .inv-tpl-THERMAL .inv-corner-bottom { display: none; }
+    .inv-tpl-THERMAL .print-sheet,
+    .inv-tpl-THERMAL .rcv-inv-sheet {
+        max-width: 480px !important;
+        padding: 0.75rem 0.9rem !important;
+        border: 1px dashed #334155;
+        border-radius: 4px;
+    }
+    .inv-tpl-THERMAL .inv-parties-grid,
+    .inv-tpl-THERMAL .print-info-grid { grid-template-columns: 1fr !important; gap: 0.35rem; }
+    .inv-tpl-THERMAL .print-totals-box { max-width: 100% !important; }
+
+    @media print {
+        html, body {
+            background: #ffffff !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            width: 100% !important;
+        }
+        .no-print {
+            display: none !important;
+        }
+        .print-sheet,
+        .rcv-inv-sheet {
+            max-width: none !important;
+            width: 100% !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+            border-radius: 0 !important;
+        }
+        .inv-parties-grid {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+        }
+        .print-info-grid {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        }
+        .print-signatures {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        }
+        .inv-meta-strip {
+            display: flex !important;
+            flex-direction: row !important;
+        }
+        .print-header,
+        .rcv-inv-hdr {
+            display: flex !important;
+            flex-direction: row !important;
+        }
+    }
+</style>

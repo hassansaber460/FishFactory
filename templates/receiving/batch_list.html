@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}سجل الكميات المستلمة - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:dashboard' %}?station=receiving">الاستلام والتوريدات</a>
+    <span class="sep">/</span>
+    <span class="current">سجل الكميات المستلمة</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">📦 سجل الكميات المستلمة</h1>
+        <p class="page-subtitle">متابعة الكميات المستلمة من الموردين، وتحديد دخولها ضمن فحص الجودة ودفعات الإنتاج مع إمكانية التعديل والحذف</p>
+    </div>
+    <div class="actions-bar">
+        <a href="{% url 'receiving:batch_create' %}" class="btn btn-primary">+ تسجيل كمية مستلمة</a>
+        <a href="{% url 'core:dashboard' %}?station=receiving&rcv_tab=invoices" class="btn btn-teal">🧾 فواتير الاستلام</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="get" class="filter-form">
+        <div class="filter-field" style="flex: 1;">
+            <label for="id_q">بحث</label>
+            <input id="id_q" type="text" name="q" value="{{ q }}" class="form-control" placeholder="ابحث بكود الكمية المستلمة أو رقم المركبة أو اسم المورّد">
+        </div>
+        <div class="filter-field">
+            <label for="id_status">الحالة</label>
+            <select id="id_status" name="status" class="form-select">
+                <option value="">الكل</option>
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_supplier">المورّد</label>
+            <select id="id_supplier" name="supplier" class="form-select">
+                <option value="">الكل</option>
+                {% for sup in supplier_options %}
+                <option value="{{ sup.pk }}" {% if selected_supplier == sup.pk|stringformat:"s" %}selected{% endif %}>{{ sup.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="id_date_from">من تاريخ</label>
+            <input id="id_date_from" type="date" name="date_from" value="{{ date_from }}" class="form-control">
+        </div>
+        <div class="filter-field">
+            <label for="id_date_to">إلى تاريخ</label>
+            <input id="id_date_to" type="date" name="date_to" value="{{ date_to }}" class="form-control">
+        </div>
+        <button type="submit" class="btn btn-teal">تصفية</button>
+        <a href="{% url 'receiving:batch_list' %}" class="btn btn-secondary">إعادة ضبط</a>
+    </form>
+</div>
+
+<div class="card table-wrap">
+    {% if batches %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>كود الكمية المستلمة</th>
+                <th>المورّد</th>
+                <th>عدد الصناديق (BOXs)</th>
+                <th>إجمالي الوزن (كجم)</th>
+                <th>تاريخ الاستلام</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for batch in batches %}
+            <tr>
+                <td class="mono" style="white-space:nowrap;"><a href="{% url 'receiving:batch_detail' batch.pk %}"><strong>{{ batch.batch_code }}</strong></a></td>
+                <td style="white-space:nowrap;">
+                    <strong>{{ batch.supplier.name }}</strong>
+                    {% if batch.supplier.source_type == 'FISHING_TRIP' %}
+                        <span class="badge badge-primary" style="font-size:0.72rem;margin-right:0.35rem;">{{ batch.supplier.get_source_type_display }}</span>
+                    {% else %}
+                        <span class="badge" style="font-size:0.72rem;margin-right:0.35rem;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:0.15rem 0.55rem;">{{ batch.supplier.get_source_type_display }}</span>
+                    {% endif %}
+                </td>
+                <td class="mono" style="white-space:nowrap;">
+                    <span title="وزن الصندوق: {{ batch.box_weight_kg|floatformat:0 }} كجم" style="cursor:help;"><strong>{{ batch.box_count }}</strong></span>
+                </td>
+                <td class="mono" style="white-space:nowrap;">
+                    <span class="badge badge-teal">{{ batch.received_weight_kg|floatformat:0 }} كجم</span>
+                </td>
+                <td dir="ltr" style="white-space:nowrap;">{{ batch.received_at|date:"Y-m-d H:i" }}</td>
+                <td style="white-space:nowrap;">
+                    {% if batch.status == 'COMPLETED' %}
+                        <span class="badge badge-success">{{ batch.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge badge-warning">{{ batch.get_status_display }}</span>
+                    {% endif %}
+                </td>
+                <td style="white-space:nowrap;">
+                    <div class="ff-action-dropdown">
+                        <button type="button" class="ff-action-trigger" aria-expanded="false">الإجراءات ▾</button>
+                        <div class="ff-action-menu">
+                            <a href="{% url 'receiving:batch_detail' batch.pk %}" class="ff-action-item">👁️ متابعة</a>
+                            <a href="{% url 'receiving:batch_update' batch.pk %}" class="ff-action-item">✏️ تعديل</a>
+                            <a href="{% url 'receiving:batch_delete' batch.pk %}" class="ff-action-item text-danger">🗑️ حذف</a>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "includes/pagination.html" %}
+    {% else %}
+    <div class="empty-state">لا توجد دفعات استلام مطابقة لمعايير البحث.</div>
+    {% endif %}
+</div>
+{% endblock %}

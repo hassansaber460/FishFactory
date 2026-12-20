@@ -1,5 +1,15 @@
 {% extends "base.html" %}
-{% block title %}سجل أسعار الصرف - نظام مصنع الأسماك ERP{% endblock %}
+{% block title %}سجل أسعار الصرف - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'core:settings' %}">الإعدادات المركزية</a>
+    <span class="sep">/</span>
+    <span class="current">أسعار الصرف</span>
+</nav>
+{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -8,7 +18,12 @@
         <p class="page-subtitle">سجل تاريخي غير قابل للتعديل أو الحذف للحفاظ على نزاهة الفواتير التاريخية</p>
     </div>
     <div class="actions-bar">
+        <form method="post" action="{% url 'catalog:exchange_rate_sync' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-teal">🔄 تحديث الأسعار الآن (API)</button>
+        </form>
         <a href="{% url 'catalog:exchange_rate_create' %}" class="btn btn-primary">+ تسجيل سعر صرف</a>
+        <a href="{% url 'core:settings' %}" class="btn btn-outline">الإعدادات</a>
     </div>
 </div>
 
@@ -40,7 +55,7 @@
             <label for="id_effective_to">إلى تاريخ سريان</label>
             <input id="id_effective_to" type="date" name="effective_to" value="{{ effective_to }}" class="form-control">
         </div>
-        <button type="submit" class="btn btn-secondary">تصفية</button>
+        <button type="submit" class="btn btn-teal">تصفية</button>
         <a href="{% url 'catalog:exchange_rate_list' %}" class="btn btn-secondary">إعادة ضبط</a>
     </form>
 </div>

@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}عرض المصنع والفريزرات 3D - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block content %}
+<div id="ff-fishing-splash" class="ff-fishing-splash" role="status" aria-live="polite" aria-label="جاري تحميل مصنع الأسماك">
+    <div class="ff-splash-scene">
+        <svg class="ff-splash-svg" viewBox="0 0 420 210" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+                <linearGradient id="ffSkyGlow" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.24"/>
+                    <stop offset="100%" stop-color="#0284c7" stop-opacity="0.02"/>
+                </linearGradient>
+                <linearGradient id="ffHull" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#0f766e"/>
+                    <stop offset="100%" stop-color="#14b8a6"/>
+                </linearGradient>
+            </defs>
+            <!-- Night Harbor Moon & Lighthouse Glow -->
+            <circle cx="68" cy="36" r="16" fill="#fef08a" opacity="0.88"/>
+            <circle cx="68" cy="36" r="28" fill="url(#ffSkyGlow)"/>
+            <circle cx="348" cy="28" r="2" fill="#e0f2fe" opacity="0.7"/>
+            <circle cx="312" cy="44" r="1.5" fill="#bae6fd" opacity="0.6"/>
+            <circle cx="132" cy="24" r="1.8" fill="#e0f2fe" opacity="0.65"/>
+
+            <!-- Back Ocean Wave -->
+            <g class="ff-wave-back" opacity="0.55">
+                <path d="M-40 108 Q 0 98 40 108 T 120 108 T 200 108 T 280 108 T 360 108 T 440 108 T 520 108 L 520 210 L -40 210 Z" fill="#0369a1"/>
+            </g>
+
+            <!-- Fishing Trawler Boat + Casting Net -->
+            <g class="ff-boat-group">
+                <!-- Boat Cabin & Mast -->
+                <rect x="164" y="68" width="44" height="24" rx="5" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5"/>
+                <rect x="172" y="73" width="14" height="10" rx="2" fill="#38bdf8"/>
+                <rect x="190" y="73" width="12" height="10" rx="2" fill="#fde047"/>
+                <line x1="192" y1="68" x2="192" y2="44" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="192" cy="43" r="4" fill="#f59e0b" class="ff-radar-spin"/>
+                <!-- Crane Boom -->
+                <line x1="208" y1="74" x2="274" y2="84" stroke="#f59e0b" stroke-width="3.2" stroke-linecap="round"/>
+                <!-- Boat Hull -->
+                <path d="M132 90 L248 90 L234 114 L148 114 Z" fill="url(#ffHull)" stroke="#f8fafc" stroke-width="1.5"/>
+                <path d="M142 98 L240 98" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/>
+
+                <!-- Casting Fishing Line & Net -->
+                <g class="ff-net-group">
+                    <line x1="274" y1="84" x2="274" y2="128" stroke="#fde68a" stroke-width="1.8" stroke-dasharray="3 2"/>
+                    <path d="M250 128 Q274 176 298 128 Z" fill="rgba(45, 212, 191, 0.28)" stroke="#5eead4" stroke-width="1.8"/>
+                    <path d="M258 134 L290 134 M262 144 L286 144 M268 154 L280 154 M274 128 L274 162" stroke="#99f6e4" stroke-width="1.1" opacity="0.8"/>
+                </g>
+            </g>
+
+            <!-- Front Shimmering Ocean Wave -->
+            <g class="ff-wave-front" opacity="0.72">
+                <path d="M-40 116 Q 0 107 40 116 T 120 116 T 200 116 T 280 116 T 360 116 T 440 116 T 520 116 L 520 132 L -40 132 Z" fill="#0284c7"/>
+            </g>
+
+            <!-- Swimming Fish Under Water -->
+            <g class="ff-fish-1">
+                <path d="M334 152 Q316 141 300 152 Q316 163 334 152 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1"/>
+                <polygon points="333,152 344,144 344,160" fill="#0ea5e9"/>
+                <circle cx="309" cy="150" r="1.7" fill="#0f172a"/>
+            </g>
+            <g class="ff-fish-2">
+                <path d="M128 168 Q112 159 98 168 Q112 177 128 168 Z" fill="#2dd4bf" stroke="#ccfbf1" stroke-width="1"/>
+                <polygon points="127,168 136,161 136,175" fill="#14b8a6"/>
+                <circle cx="106" cy="166" r="1.5" fill="#0f172a"/>
+            </g>
+            <g class="ff-fish-3">
+                <path d="M214 182 Q198 173 184 182 Q198 191 214 182 Z" fill="#fde047" stroke="#fef9c3" stroke-width="1"/>
+                <polygon points="213,182 222,175 222,189" fill="#f59e0b"/>
+                <circle cx="192" cy="180" r="1.5" fill="#0f172a"/>
+            </g>
+
+            <!-- Rising Ocean Bubbles -->
+            <circle cx="268" cy="172" r="3" fill="#bae6fd" class="ff-bubble-1"/>
+            <circle cx="282" cy="176" r="2.2" fill="#99f6e4" class="ff-bubble-2"/>
+            <circle cx="152" cy="176" r="2.5" fill="#bae6fd" class="ff-bubble-3"/>
+        </svg>
+
+        <h2 class="ff-splash-title">ربوع الوطن — مصنع الأسماك واللوجستيات 3D</h2>
+        <p id="ff-splash-status" class="ff-splash-sub">جاري سحب الصيد وتجهيز محطات المصنع والثلاجات...</p>
+        <div class="ff-splash-bar-wrap"><div class="ff-splash-bar"></div></div>
+        <button type="button" id="ff-splash-skip" class="btn btn-sm btn-outline" style="color:#bae6fd;border-color:rgba(186,230,253,0.4);">دخول فوري للمصنع ↗</button>
+    </div>
+</div>
+<div class="cold3d-fullpage">
+    <!-- Full-Page 3D Factory, Receiving Trucks, Workers & Freezer Stage -->
+    <div id="cold3d-stage" class="cold3d-stage-full">
+        <div class="freezer3d-topbar">
+            <div class="freezer3d-topbar-main">
+                <a href="{% url 'core:dashboard' %}" class="btn btn-sm btn-secondary">&rarr; <span class="hide-mobile-text">لوحة </span>المصنع</a>
+                <div id="f3d-breadcrumbs" class="freezer3d-crumbs"></div>
+            </div>
+            <div class="freezer3d-controls">
+                <button type="button" id="f3d-back-btn" class="freezer3d-ctrl-btn" style="display: none;">&rarr; رجوع</button>
+                <button type="button" class="btn btn-sm btn-primary f3d-station-btn" data-station="receiving" id="f3d-quick-receive-btn">1. الاستلام</button>
+                <button type="button" class="btn btn-sm btn-teal f3d-station-btn" data-station="qc">2. الجودة والفرز</button>
+                <button type="button" class="btn btn-sm btn-secondary f3d-station-btn" data-station="production">3. الإنتاج</button>
+                <button type="button" class="btn btn-sm btn-secondary f3d-station-btn" data-station="freezers">4. الفريزرات</button>
+                <button type="button" class="btn btn-sm btn-secondary f3d-station-btn" data-station="sales">5. المبيعات والصرف</button>
+                <button type="button" class="btn btn-sm btn-secondary f3d-station-btn" data-station="analytics" id="f3d-analytics-nav-btn">6. الإحصاء والتقارير <span id="f3d-unread-badge" class="badge badge-danger" style="display:none;font-size:0.7rem;">0 🔔</span></button>
+                <button type="button" id="f3d-notif-quick-btn" class="btn btn-sm btn-warning" title="تفعيل أو اختبار إشعارات المتصفح">🔔 تفعيل الإشعارات</button>
+                <button type="button" class="btn btn-sm btn-secondary f3d-station-btn" data-station="accounts">7. الفواتير والحسابات</button>
+                <button type="button" id="f3d-all-products-btn" class="freezer3d-ctrl-btn">كل المنتجات</button>
+                <a id="f3d-add-child-btn" href="{% url 'catalog:storage_location_create' %}" class="btn btn-sm btn-teal hide-on-phone" style="display: none;">+ تقسيم فرعي</a>
+                <a id="f3d-balances-btn" href="{% url 'inventory:balance_list' %}" class="freezer3d-ctrl-btn hide-on-phone" style="display: none; text-decoration: none;">الأرصدة</a>
+                <button type="button" id="f3d-fullscreen-btn" class="freezer3d-ctrl-btn hide-on-phone">ملء الشاشة</button>
+                <button type="button" id="f3d-drawer-toggle" class="btn btn-sm btn-secondary">التفاصيل</button>
+            </div>
+        </div>
+
+        <div class="cold3d-canvas-wrap">
+            <canvas id="factory3d-canvas"></canvas>
+            <div class="cold3d-frost-vignette" aria-hidden="true"></div>
+
+            <div class="factory3d-hud-top">
+                <span id="f3d-hover-tip" class="factory3d-hud-pill is-highlight" style="display: none;"></span>
+                <span id="f3d-live-toast" class="factory3d-hud-pill is-highlight" style="display: none;"></span>
+            </div>
+            <div id="f3d-cam-dock" class="f3d-cam-dock" aria-label="أدوات الكاميرا وتغيير المنظور">
+                <button type="button" id="f3d-cam-cycle-btn" class="f3d-cam-main-btn" title="اضغط لتغيير زاوية الكاميرا والمنظور">
+                    <span style="font-size:1.25rem;line-height:1;">📷</span>
+                    <span id="f3d-cam-mode-label" style="font-size:0.68rem;font-weight:800;">متوازن</span>
+                </button>
+                <div class="f3d-cam-mini-row">
+                    <button type="button" id="f3d-cam-zoom-in" class="f3d-cam-mini-btn" title="تقريب">+</button>
+                    <button type="button" id="f3d-cam-zoom-out" class="f3d-cam-mini-btn" title="إبعاد">−</button>
+                </div>
+                <button type="button" id="f3d-cam-reset-btn" class="f3d-cam-mini-btn" style="width:100%;font-size:0.68rem;" title="إعادة ضبط الكاميرا">إعادة ↺</button>
+            </div>
+            <div id="f3d-notif-popup-stack" style="position:fixed;bottom:3.2rem;left:1rem;z-index:1200;display:flex;flex-direction:column;gap:0.5rem;max-width:340px;width:calc(100vw - 2rem);pointer-events:auto;"></div>
+
+            <!-- Slide-In Floating Glass Inspector & Live Actions Drawer -->
+            <aside id="f3d-drawer" class="cold3d-drawer" aria-label="تفاصيل المصنع والعمليات المباشرة">
+                <div class="card-header" style="margin-bottom: 0.75rem;">
+                    <div>
+                        <h2 class="card-title" id="ins-title" style="font-size: 1rem;">الفريزرات الرئيسية</h2>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.4rem;">
+                        <span id="ins-badge" class="badge badge-primary">FREEZER</span>
+                        <button type="button" id="f3d-drawer-close" class="btn btn-sm btn-secondary" title="إغلاق">×</button>
+                    </div>
+                </div>
+
+                <div id="ins-summary"></div>
+
+                <hr style="border: 0; border-top: 1px solid var(--border); margin: 0.9rem 0;">
+
+                <h3 style="font-size: 0.85rem; font-weight: 800; color: var(--navy); margin: 0 0 0.5rem;">شجرة التقسيم (اضغط للانتقال الفوري)</h3>
+                <div id="ins-tree"></div>
+            </aside>
+        </div>
+
+        <div class="freezer3d-hint-footer">
+            <span class="hint-desktop-only">مصنع تفاعلي 3D &bull; اضغط على شاحنة المورّد للاستلام، أو على أي ثلاجة ومنتج لعرض التفاصيل ونقل الكميات حياً بالرافعة</span>
+            <span class="mono">
+                الساعة الحية (مسقط): <strong id="f3d-live-clock" data-server-now="{{ freezer_tree.server_now_iso }}">{{ freezer_tree.server_time_str }}</strong>
+                &bull; الفريزرات: <strong id="f3d-footer-used">{{ freezer_tree.total_used_kg }}</strong> /
+                <strong id="f3d-footer-cap">{% if freezer_tree.total_capacity_kg %}{{ freezer_tree.total_capacity_kg }} كجم{% else %}مفتوحة{% endif %}</strong>
+            </span>
+        </div>
+    </div>
+</div>
+
+{% include "includes/factory_workspace_data.html" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/duqm_charts.js' %}?v=20261216e"></script>
+<script src="{% static 'js/factory3d.js' %}?v=20261216e"></script>
+<script>
+(function () {
+    const fsBtn = document.getElementById("f3d-fullscreen-btn");
+    const stage = document.getElementById("cold3d-stage");
+    if (fsBtn && stage) {
+        fsBtn.addEventListener("click", function () {
+            if (!document.fullscreenElement) {
+                if (stage.requestFullscreen) stage.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        });
+        document.addEventListener("fullscreenchange", function () {
+            fsBtn.textContent = document.fullscreenElement ? "إنهاء ملء الشاشة" : "ملء الشاشة";
+        });
+    }
+})();
+</script>
+{% endblock %}

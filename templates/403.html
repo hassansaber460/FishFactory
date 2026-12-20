@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}غير مصرح بالوصول (403) - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 560px; margin: 2.5rem auto; text-align: center;">
+    <h1 class="page-title" style="color: #dc2626;">403 — غير مصرح لك بالوصول</h1>
+    <p class="page-subtitle" style="margin: 0.75rem 0 1.25rem;">لا تملك صلاحية تنفيذ هذا الإجراء أو فتح هذه الصفحة.</p>
+    <div class="actions-bar" style="justify-content: center;">
+        <a href="{% url 'inventory:cold_storage_3d' %}" class="btn btn-primary">العودة للمصنع 3D</a>
+        <a href="{% url 'core:dashboard' %}" class="btn btn-secondary">لوحة المصنع</a>
+    </div>
+</div>
+{% endblock %}

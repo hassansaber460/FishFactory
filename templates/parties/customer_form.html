@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}عميل جديد{% else %}تعديل العميل: {{ customer.name }}{% endif %} - أسماك الدقم الطيبة | DUQM GOOD FISH LLC{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="مسار التنقل">
+    <a href="{% url 'core:dashboard' %}">لوحة المصنع</a>
+    <span class="sep">/</span>
+    <a href="{% url 'parties:customer_list' %}">العملاء</a>
+    <span class="sep">/</span>
+    <span class="current">{% if is_create %}عميل جديد{% else %}{{ customer.name }}{% endif %}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if is_create %}إضافة عميل جديد{% else %}تعديل العميل: {{ customer.name }}{% endif %}</h1>
+    </div>
+    <div class="actions-bar">
+        <a href="{% if customer %}{% url 'parties:customer_detail' customer.pk %}{% else %}{% url 'parties:customer_list' %}{% endif %}" class="btn btn-secondary">عودة</a>
+    </div>
+</div>
+
+<div class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions-bar" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-primary">حفظ البيانات</button>
+            <a href="{% if customer %}{% url 'parties:customer_detail' customer.pk %}{% else %}{% url 'parties:customer_list' %}{% endif %}" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+<script>
+(function () {
+    const typeSel = document.getElementById("id_customer_type");
+    const countryInp = document.getElementById("id_country");
+    if (!typeSel || !countryInp) return;
+    function syncCountry() {
+        if (typeSel.value === "LOCAL") {
+            if (!countryInp.value.trim()) countryInp.value = "عمان";
+        } else if (countryInp.value.trim() === "عمان") {
+            countryInp.value = "";
+        }
+    }
+    typeSel.addEventListener("change", syncCountry);
+    syncCountry();
+})();
+</script>
+{% endblock %}

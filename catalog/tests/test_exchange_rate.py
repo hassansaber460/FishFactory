@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
 
 import catalog.services as services
@@ -141,6 +141,7 @@ class ExchangeRateServiceTests(TestCase):
                 reverse(f"catalog:{name}", kwargs={"pk": rate.pk})
 
 
+@override_settings(TIME_ZONE="UTC")
 class ExchangeRateFormTests(TestCase):
     def setUp(self):
         self.usd = make_currency(code="USD")

@@ -11,21 +11,66 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 from pathlib import Path
+import importlib.util
+import os
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
+def _load_dotenv(dotenv_path: Path) -> None:
+    """Load simple KEY=VALUE pairs from .env without requiring external packages."""
+    if not dotenv_path.is_file():
+        return
+    for raw_line in dotenv_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-(eap@u9q5k525@d41idfsxkfzum)9wypu=5#h8rbl_1x4=&x=5'
+
+_load_dotenv(BASE_DIR / ".env")
+
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _env_list(name: str, default: list[str] | None = None) -> list[str]:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return list(default or [])
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = _env_bool("DJANGO_DEBUG", default=True)
 
-ALLOWED_HOSTS = []
+_DEV_INSECURE_KEY = "django-insecure-(eap@u9q5k525@d41idfsxkfzum)9wypu=5#h8rbl_1x4=&x=5"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = _DEV_INSECURE_KEY
+    else:
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set in production when DJANGO_DEBUG=False.")
+
+ALLOWED_HOSTS = _env_list(
+    "DJANGO_ALLOWED_HOSTS",
+    default=["localhost", "127.0.0.1"] if DEBUG else [],
+)
+if not DEBUG and not ALLOWED_HOSTS:
+    raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must not be empty when DJANGO_DEBUG=False.")
+
+CSRF_TRUSTED_ORIGINS = _env_list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
 
 
 # Application definition
@@ -37,23 +82,31 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'rest_framework',
+    'core.apps.CoreConfig',
     'catalog',
     'parties',
     'inventory',
     'accounts',
     'receiving',
-    'sales'
+    'sales',
+    'hr',
+    'assistant.apps.AssistantConfig',
 ]
+
+AUTH_USER_MODEL = 'accounts.AppUser'
+
+_HAS_WHITENOISE = importlib.util.find_spec("whitenoise") is not None
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    *(["whitenoise.middleware.WhiteNoiseMiddleware"] if _HAS_WHITENOISE else []),
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'core.middleware.SystemMonitoringMiddleware',
 ]
 
 ROOT_URLCONF = 'FishFactory.urls'
@@ -68,28 +121,43 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.context_processors.invoice_design_context',
             ],
         },
     },
 ]
-STATIC_URL = 'static/'
 
-STATICFILES_DIRS = [
-    BASE_DIR / 'static',
-]
-STATIC_ROOT = BASE_DIR / 'staticfiles'
 WSGI_APPLICATION = 'FishFactory.wsgi.application'
 
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+_DB_ENGINE = os.environ.get("DJANGO_DB_ENGINE", "django.db.backends.sqlite3").strip()
+if _DB_ENGINE == "django.db.backends.sqlite3":
+    _SQLITE_PATH = os.environ.get("DJANGO_SQLITE_PATH", "").strip()
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': Path(_SQLITE_PATH) if _SQLITE_PATH else (BASE_DIR / 'db.sqlite3'),
+            'OPTIONS': {
+                'timeout': 20,
+                'transaction_mode': 'IMMEDIATE',
+            },
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': _DB_ENGINE,
+            'NAME': os.environ.get("DJANGO_DB_NAME", "fishfactory"),
+            'USER': os.environ.get("DJANGO_DB_USER", ""),
+            'PASSWORD': os.environ.get("DJANGO_DB_PASSWORD", ""),
+            'HOST': os.environ.get("DJANGO_DB_HOST", "127.0.0.1"),
+            'PORT': os.environ.get("DJANGO_DB_PORT", "5432"),
+            'CONN_MAX_AGE': int(os.environ.get("DJANGO_DB_CONN_MAX_AGE", "60")),
+        }
+    }
 
 
 # Password validation
@@ -114,27 +182,128 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'ar'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Muscat'
+
+# Optional public base URL for absolute notification links (never defaults to localhost)
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
 
 USE_I18N = True
 
 USE_TZ = True
 
+FORMAT_MODULE_PATH = ['core.formats']
+
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATICFILES_DIRS = [
+    BASE_DIR / 'static',
+]
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = Path(os.environ.get("DJANGO_MEDIA_ROOT", str(BASE_DIR / "media")))
+try:
+    MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
+if _HAS_WHITENOISE and not DEBUG:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+    }
+
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'core:dashboard'
+LOGOUT_REDIRECT_URL = 'login'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# ============================================================================
+# FishFactory AI Chat Assistant (100% Free Configurable Provider Layer)
+# ============================================================================
+# Default 'local' is permanently free, offline, requires zero API keys.
+# Optional 'ollama' uses a free local open-weights LLM (no paid tokens).
+# Optional 'openai_compatible' lets you plug in another endpoint later.
+AI_ASSISTANT_PROVIDER = os.environ.get("AI_ASSISTANT_PROVIDER", "local").strip().lower()
+AI_ASSISTANT_MODEL = os.environ.get("AI_ASSISTANT_MODEL", "qwen2.5:7b").strip()
+AI_ASSISTANT_OLLAMA_URL = os.environ.get("AI_ASSISTANT_OLLAMA_URL", "http://127.0.0.1:11434/api/chat").strip()
+AI_ASSISTANT_BASE_URL = os.environ.get("AI_ASSISTANT_BASE_URL", "").strip()
+AI_ASSISTANT_API_KEY = os.environ.get("AI_ASSISTANT_API_KEY", "").strip()
+AI_ASSISTANT_TIMEOUT = int(os.environ.get("AI_ASSISTANT_TIMEOUT", "12"))
+
+# Security defaults (strict in production when DJANGO_DEBUG=False)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SESSION_COOKIE_HTTPONLY = True
+X_FRAME_OPTIONS = 'DENY'
+if not DEBUG:
+    SECURE_SSL_REDIRECT = _env_bool("DJANGO_SECURE_SSL_REDIRECT", default=True)
+    SECURE_REDIRECT_EXEMPT = [r"^healthz/$"]
+    SESSION_COOKIE_SECURE = _env_bool("DJANGO_SESSION_COOKIE_SECURE", default=True)
+    CSRF_COOKIE_SECURE = _env_bool("DJANGO_CSRF_COOKIE_SECURE", default=True)
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool("DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", default=True)
+    SECURE_HSTS_PRELOAD = _env_bool("DJANGO_SECURE_HSTS_PRELOAD", default=False)
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_REFERRER_POLICY = 'same-origin'
+
+_LOG_DIR = Path(os.environ.get("DJANGO_LOG_DIR", str(BASE_DIR / "logs")))
+try:
+    _LOG_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
+
+_LOGGING_HANDLERS = {
+    'console': {
+        'class': 'logging.StreamHandler',
+        'formatter': 'standard',
+    },
+}
+_ACTIVE_HANDLERS = ['console']
+if _LOG_DIR.is_dir() and os.access(_LOG_DIR, os.W_OK):
+    _LOGGING_HANDLERS['file'] = {
+        'class': 'logging.handlers.RotatingFileHandler',
+        'filename': str(_LOG_DIR / 'fishfactory.log'),
+        'maxBytes': 5 * 1024 * 1024,
+        'backupCount': 5,
+        'encoding': 'utf-8',
+        'formatter': 'standard',
+        'level': 'WARNING',
+    }
+    _ACTIVE_HANDLERS.append('file')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'standard': {
+            'format': '[{asctime}] {levelname} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': _LOGGING_HANDLERS,
+    'root': {
+        'handlers': _ACTIVE_HANDLERS,
+        'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO'),
+    },
+    'loggers': {
+        'django.request': {
+            'handlers': _ACTIVE_HANDLERS,
+            'level': 'WARNING',
+            'propagate': False,
+        },
+    },
+}
+
 # --- automatic exchange-rate sync (catalog app) ---
 # Development: syncs in a background thread while `runserver` is running.
-EXCHANGE_RATE_AUTO_SYNC = True
+EXCHANGE_RATE_AUTO_SYNC = _env_bool("DJANGO_EXCHANGE_RATE_AUTO_SYNC", default=True)
 EXCHANGE_RATE_SYNC_INTERVAL_HOURS = 6   # minimum 1; provider updates daily
 # Production: run `python manage.py run_exchange_rate_scheduler` as its own process.
 

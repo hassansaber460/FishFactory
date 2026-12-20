@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}أقسام المصنع — الموارد البشرية{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+        <div>
+            <h1 style="margin:0 0 0.25rem 0;">🏢 أقسام المصنع (الموارد البشرية)</h1>
+            <p class="muted" style="margin:0;">تنظيم الموظفين على أقسام المصنع وتفعيل أو إيقاف الأقسام</p>
+        </div>
+        <a href="{% url 'hr:employees' %}" class="btn btn-secondary">👷 الانتقال للموظفين</a>
+    </div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <h3 style="margin-top:0;">➕ إضافة قسم جديد</h3>
+    <form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.65rem;align-items:end;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <div>
+            <label class="form-label">كود القسم</label>
+            <input type="text" name="code" class="form-control" required placeholder="مثال: PKG">
+        </div>
+        <div>
+            <label class="form-label">اسم القسم</label>
+            <input type="text" name="name" class="form-control" required placeholder="مثال: قسم التعبئة والتغليف">
+        </div>
+        <div>
+            <label class="form-label">الوصف</label>
+            <input type="text" name="description" class="form-control" placeholder="وصف مختصر لمهام القسم">
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">حفظ القسم</button>
+        </div>
+    </form>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <form method="get" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-bottom:0.85rem;">
+        <input type="text" name="q" value="{{ q }}" placeholder="بحث بالاسم أو الكود..." class="form-control" style="max-width:260px;">
+        <select name="status" class="form-select" style="max-width:170px;">
+            <option value="">كل الحالات</option>
+            <option value="active" {% if status_filter == 'active' %}selected{% endif %}>نشط فقط</option>
+            <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>موقوف</option>
+        </select>
+        <button type="submit" class="btn btn-secondary">تصفية</button>
+        {% if q or status_filter %}
+        <a href="{% url 'hr:departments' %}" class="btn btn-secondary">مسح</a>
+        {% endif %}
+    </form>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>الكود</th>
+                    <th>اسم القسم</th>
+                    <th>الوصف</th>
+                    <th>الموظفون النشطون</th>
+                    <th>الحالة</th>
+                    <th>إجراءات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in departments %}
+                <tr>
+                    <td><code>{{ d.code }}</code></td>
+                    <td><strong>{{ d.name }}</strong></td>
+                    <td>{{ d.description|default:"—" }}</td>
+                    <td>{{ d.active_emp_count }} / {{ d.emp_count }}</td>
+                    <td>
+                        {% if d.is_active %}
+                        <span class="badge badge-success">نشط</span>
+                        {% else %}
+                        <span class="badge badge-danger">موقوف</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <form method="post" style="display:inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="toggle">
+                            <input type="hidden" name="dept_id" value="{{ d.pk }}">
+                            <button type="submit" class="btn btn-secondary btn-sm">
+                                {% if d.is_active %}إيقاف{% else %}تفعيل{% endif %}
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="muted" style="text-align:center;">لا توجد أقسام مطابقة.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

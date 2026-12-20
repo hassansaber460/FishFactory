@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}تحليل الموظف: {{ emp.full_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+        <div>
+            <h1 style="margin:0 0 0.25rem 0;">👤 {{ emp.full_name }} (<code>{{ emp.code }}</code>)</h1>
+            <p class="muted" style="margin:0;">{{ emp.department.name }} • {{ emp.job_title }} • {{ emp.get_salary_mode_display }}</p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <a href="{% url 'hr:reports' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}" class="btn btn-secondary">📊 تقارير الموارد البشرية</a>
+            <a href="{% url 'hr:employees' %}" class="btn btn-secondary">← قائمة الموظفين</a>
+        </div>
+    </div>
+
+    <form method="get" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid #e2e8f0;">
+        <div>
+            <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">تحليل الفترة من</label>
+            <input type="date" name="date_from" value="{{ date_from|date:'Y-m-d' }}" class="form-control" style="height:36px;">
+        </div>
+        <div>
+            <label class="form-label" style="font-size:0.76rem;margin-bottom:0.2rem;">إلى تاريخ</label>
+            <input type="date" name="date_to" value="{{ date_to|date:'Y-m-d' }}" class="form-control" style="height:36px;">
+        </div>
+        <button type="submit" class="btn btn-teal" style="height:36px;">عرض التحليل</button>
+    </form>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <h3 style="margin-top:0;">📊 التحليل التفصيلي للموظف ({{ date_from }} → {{ date_to }})</h3>
+    <div id="emp-charts-wrap"></div>
+    {% if emp_payroll %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.65rem;margin-top:0.85rem;padding:0.75rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+        <div><span class="muted">الراتب الثابت</span><br><strong>{{ emp_payroll.base_salary|floatformat:3 }}</strong></div>
+        <div><span class="muted">حصة الاستلام</span><br><strong style="color:#0284c7;">{{ emp_payroll.receiving_share|floatformat:4 }}</strong></div>
+        <div><span class="muted">الكومشن (+)</span><br><strong style="color:#059669;">+{{ total_comm|floatformat:3 }}</strong></div>
+        <div><span class="muted">السلف (−)</span><br><strong style="color:#d97706;">-{{ total_adv|floatformat:3 }}</strong></div>
+        <div><span class="muted">تحت الحساب (−)</span><br><strong style="color:#0284c7;">-{{ total_pay|floatformat:3 }}</strong></div>
+        <div><span class="muted">الخصومات (−)</span><br><strong style="color:#dc2626;">-{{ total_ded|floatformat:3 }}</strong></div>
+        <div><span class="muted">صافي المستحق</span><br><strong style="font-size:1.1rem;">{{ emp_payroll.net_salary|floatformat:3 }}</strong></div>
+    </div>
+    {% endif %}
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0.85rem;margin-top:0.85rem;">
+    <div class="card">
+        <h3 style="margin-top:0;">📋 سجل أيام الحضور بالتاريخ والوقت</h3>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>التاريخ</th>
+                        <th>الحالة</th>
+                        <th>وقت الحضور</th>
+                        <th>وقت الانصراف</th>
+                        <th>ساعات العمل</th>
+                        <th>ملاحظات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in attendance_rows %}
+                    <tr>
+                        <td><strong>{{ item.record.date }}</strong></td>
+                        <td>
+                            {% if item.record.status == 'PRESENT' %}
+                            <span class="badge badge-success">حاضر</span>
+                            {% elif item.record.status == 'LATE' %}
+                            <span class="badge badge-warning">متأخر</span>
+                            {% elif item.record.status == 'ABSENT' %}
+                            <span class="badge badge-danger">غائب</span>
+                            {% else %}
+                            <span class="badge badge-info">إجازة</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ item.record.check_in|time:"H:i"|default:"—" }}</td>
+                        <td>{{ item.record.check_out|time:"H:i"|default:"—" }}</td>
+                        <td><strong>{{ item.duration }}</strong></td>
+                        <td>{{ item.record.notes|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="muted" style="text-align:center;">لا توجد سجلات حضور في هذه الفترة.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">⚖️ حركات الكومشن والسلف والخصومات</h3>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>السبب</th></tr></thead>
+                <tbody>
+                    {% for a in adjustments %}
+                    <tr>
+                        <td>{{ a.date }}</td>
+                        <td>
+                            {% if a.adjustment_type == 'COMMISSION' %}
+                            <span class="badge badge-success">كومشن</span>
+                            {% elif a.adjustment_type == 'ADVANCE' %}
+                            <span class="badge badge-warning">سلفة</span>
+                            {% elif a.adjustment_type == 'SALARY_PAYMENT' %}
+                            <span class="badge badge-info">تحت الحساب</span>
+                            {% else %}
+                            <span class="badge badge-danger">خصم</span>
+                            {% endif %}
+                        </td>
+                        <td><strong>{{ a.amount|floatformat:3 }}</strong></td>
+                        <td>{{ a.reason }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="muted" style="text-align:center;">لا توجد حركات في هذه الفترة.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top:0.85rem;">
+    <h3 style="margin-top:0;">✏️ تعديل بيانات الموظف</h3>
+    <form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.65rem;align-items:end;">
+        {% csrf_token %}
+        <div>
+            <label class="form-label">الاسم الكامل</label>
+            <input type="text" name="full_name" class="form-control" value="{{ emp.full_name }}" required>
+        </div>
+        <div>
+            <label class="form-label">القسم</label>
+            <select name="department_id" class="form-select" required>
+                {% for d in departments %}
+                <option value="{{ d.pk }}" {% if d.pk == emp.department_id %}selected{% endif %}>{{ d.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="form-label">المسمى الوظيفي</label>
+            <input type="text" name="job_title" class="form-control" value="{{ emp.job_title }}">
+        </div>
+        <div>
+            <label class="form-label">نظام الراتب</label>
+            <select name="salary_mode" class="form-select">
+                {% for val, lbl in salary_modes %}
+                <option value="{{ val }}" {% if val == emp.salary_mode %}selected{% endif %}>{{ lbl }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="form-label">الراتب الثابت</label>
+            <input type="number" step="0.001" min="0" name="base_salary" class="form-control" value="{{ emp.base_salary }}">
+        </div>
+        <div>
+            <label class="form-label">الهاتف</label>
+            <input type="text" name="phone" class="form-control" value="{{ emp.phone }}">
+        </div>
+        <div>
+            <label class="form-label">رقم الهوية / الإقامة</label>
+            <input type="text" name="national_id" class="form-control" value="{{ emp.national_id }}">
+        </div>
+        <div>
+            <label class="form-label">الحالة</label>
+            <select name="is_active" class="form-select">
+                <option value="1" {% if emp.is_active %}selected{% endif %}>نشط بالخدمة</option>
+                <option value="0" {% if not emp.is_active %}selected{% endif %}>موقوف</option>
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">حفظ التعديلات</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/duqm_charts.js' %}?v=20261218m"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const wrap = document.getElementById("emp-charts-wrap");
+    if (!wrap || !window.DuqmCharts) return;
+
+    const attPct = {{ attendance_pct|default:0 }};
+    const attended = {{ attended_days|default:0 }};
+    const totalRec = {{ total_recorded|default:0 }};
+    const presentD = {{ present_days|default:0 }};
+    const lateD = {{ late_days|default:0 }};
+    const absentD = {{ absent_days|default:0 }};
+    const leaveD = {{ leave_days|default:0 }};
+    const totalHrs = Number("{{ total_hours|default:0 }}") || 0;
+    const netSal = Number("{{ emp_payroll.net_salary|default:0 }}") || 0;
+
+    const gaugesHtml = window.DuqmCharts.renderRadialGaugeGrid({
+        cards: [
+            { title: "نسبة الالتزام بالحضور", percent: attPct, centerText: attPct + "%", subtitle: attended + " من " + totalRec + " يوم مسجل", color: "#10b981" },
+            { title: "ساعات العمل المسجلة", percent: 100, centerText: totalHrs.toFixed(1), subtitle: "ساعة عمل فعلية", color: "#2563eb" },
+            { title: "أيام الغياب / الإجازة", percent: totalRec > 0 ? Math.round(((absentD + leaveD) / totalRec) * 100) : 0, centerText: String(absentD + leaveD), subtitle: "غائب: " + absentD + " • إجازة: " + leaveD, color: "#ef4444" },
+            { title: "صافي الراتب للفترة", percent: 100, centerText: netSal.toFixed(3), subtitle: "حصة + ثابت + إضافات", color: "#8b5cf6" }
+        ]
+    });
+
+    const donutHtml = window.DuqmCharts.renderPieOrDonut({
+        title: "توزيع حالات الحضور",
+        subtitle: "{{ date_from }} → {{ date_to }}",
+        isDonut: true,
+        slices: [
+            { label: "حاضر", value: presentD, color: "#10b981" },
+            { label: "متأخر", value: lateD, color: "#f59e0b" },
+            { label: "غائب", value: absentD, color: "#ef4444" },
+            { label: "إجازة", value: leaveD, color: "#0ea5e9" }
+        ]
+    });
+
+    const barHtml = window.DuqmCharts.renderGroupedColumns({
+        title: "الملخص المالي للموظف",
+        subtitle: "المستحقات مقابل الاستقطاعات",
+        yTitle: "المبلغ",
+        categories: ["حصة الاستلام", "الكومشن", "السلف", "تحت الحساب", "الخصومات"],
+        series: [{
+            name: "القيمة",
+            color: "#2563eb",
+            data: [
+                Number("{{ emp_payroll.receiving_share|default:0 }}") || 0,
+                Number("{{ total_comm|default:0 }}") || 0,
+                Number("{{ total_adv|default:0 }}") || 0,
+                Number("{{ total_pay|default:0 }}") || 0,
+                Number("{{ total_ded|default:0 }}") || 0
+            ]
+        }]
+    });
+
+    wrap.innerHTML = gaugesHtml + '<div class="duqm-charts-2col" style="margin-top:0.75rem;">' + donutHtml + barHtml + '</div>';
+});
+</script>
+{% endblock %}
